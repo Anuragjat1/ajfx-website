@@ -10,7 +10,7 @@
 const POINT_USD = 0.8;     // 1 point = $0.80
 const POINT_INR = 68;      // 1 point = ₹68 (≈ $0.80)
 const MIN_REDEEM = 10;     // smallest redemption, in points
-const REF_RATE = 0.10;     // referrers earn 10% of what their friends spend, as points
+const REF_RATE = 0.10;     // referrers earn 10% of the points their friends earn
 
 const PAYOUTS = [
   { id: "upi",   name: "UPI",           label: "UPI ID",                    ph: "yourname@okaxis",   cur: "inr" },
@@ -21,7 +21,7 @@ const PAYOUTS = [
 const PAYOUT_NAMES = { usdt: "USDT (TRC20)", paypal: "PayPal" };
 const payoutName = id => (PAYOUTS.find(p => p.id === id) || {}).name || PAYOUT_NAMES[id] || id;
 const payoutInr = id => (PAYOUTS.find(p => p.id === id) || {}).cur === "inr";
-const refPointsFor = amount => Math.round((+amount || 0) * REF_RATE / POINT_USD);
+const refPointsFor = pts => { const p = Math.max(0, +pts || 0); return p ? Math.max(1, Math.round(p * REF_RATE)) : 0; }; // at least 1 point when the friend earns any
 const refCodeOf = uid => String(uid || "").slice(0, 8);
 
 /* Referral links: ?ref=CODE on any page is remembered for 60 days,

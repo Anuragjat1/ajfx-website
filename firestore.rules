@@ -61,7 +61,7 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
-    // Referral points: 10% of what a referred friend spends. Written only by admins
+    // Referral points: 10% of the points a referred friend earns. Written only by admins
     // when they approve that friend's receipt (document ID = the receipt's claim ID).
     match /refcredits/{id} {
       allow read: if isAdmin() || (signedIn() && resource.data.uid == me());

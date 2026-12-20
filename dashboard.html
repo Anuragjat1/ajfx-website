@@ -7,7 +7,7 @@
 <meta name="description" content="Your AJFX reward points, receipts and payouts.">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#050507">
-<link rel="stylesheet" href="styles.css?v=50">
+<link rel="stylesheet" href="styles.css?v=51">
 </head>
 <body class="tf acct-page dashboard-page">
 <div class="bg"><div class="orb a"></div><div class="orb b"></div><div class="orb c"></div></div>
@@ -100,7 +100,7 @@
 
     <div class="glass refer" id="referCard">
       <div class="ref-top"><h2 class="card-h">Refer &amp; earn</h2><span class="ref-badge">10%</span></div>
-      <p class="ref-lead">Share your link. When a friend joins through it and buys a challenge, <b>you get 10% of what they paid</b> as points.</p>
+      <p class="ref-lead">Share your link. When a friend joins through it and earns reward points, <b>you get 10% of their points</b> too, on top of yours.</p>
       <div class="ref-link"><input id="refLink" readonly><button type="button" class="btn sm" id="refCopy">Copy</button></div>
       <div class="ref-share">
         <a id="shWa" target="_blank" rel="noopener">WhatsApp</a>
@@ -112,7 +112,7 @@
         <div><strong id="rfPts">0</strong><span>points earned</span></div>
         <div><strong id="rfVal">₹0</strong><span>worth</span></div>
       </div>
-      <p class="fine">Example: a friend buys a $200 challenge → you get <b id="refEx">25</b> points. Your friend needs to sign up from your link and submit their receipt; you're credited when it's approved.</p>
+      <p class="fine">Example: a friend earns 50 points → you get <b id="refEx">5</b> points (₹340). Your friend needs to sign up from your link and submit their receipt; you're credited when it's approved.</p>
     </div>
   </section>
 
@@ -125,15 +125,15 @@
 <footer class="tfoot" id="siteFooter"></footer>
 
 <div class="toast" id="toast">Code <b>AJFX</b> copied ✓</div>
-<script src="firebase-config.js?v=50"></script>
-<script src="auth.js?v=50"></script>
-<script src="firms.js?v=50"></script>
+<script src="firebase-config.js?v=51"></script>
+<script src="auth.js?v=51"></script>
+<script src="firms.js?v=51"></script>
 <script>
   buildNav(); buildFooter(); initFx();
   document.getElementById("demoNote").innerHTML = demoBanner();
   const $ = id => document.getElementById(id);
   $("minPts").textContent = MIN_REDEEM;
-  $("refEx").textContent = refPointsFor(200);
+  $("refEx").textContent = refPointsFor(50);
   let method = "upi", avail = 0, claims = [], reds = [], refs = [], tab = "claims", accF = "all", stop = null;
 
   /* ---------- payout form ---------- */
@@ -232,7 +232,7 @@
       $("histBody").innerHTML = refs.length ? `<div class="tbl"><div class="tr th"><span>Date</span><span>Friend</span><span>They bought</span><span>Points</span><span>Status</span></div>${byNew(refs).map(r => `
         <div class="tr"><span>${fmtDate(r.created)}</span><span><b>${esc(r.fromName || "A friend")}</b></span><span><b>${esc(r.firmName || r.firm)}</b><small>${esc(r.challenge)} · ${fmtUSD(r.amount)}</small></span>
         <span class="tpts">+${r.points}</span><span>${statusChip("approved")}</span></div>`).join("")}</div>`
-        : `<div class="empty"><b>No referrals yet</b><span>Share your link above. When a friend buys a challenge, you get 10% of it as points.</span></div>`;
+        : `<div class="empty"><b>No referrals yet</b><span>Share your link above. When a friend earns points, you get 10% of them.</span></div>`;
     }
   }
   document.querySelectorAll(".hist-tabs button").forEach(b => b.onclick = () => { tab = b.dataset.t; document.querySelectorAll(".hist-tabs button").forEach(x => x.classList.toggle("on", x === b)); paint(); });
