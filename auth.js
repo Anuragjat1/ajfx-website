@@ -76,14 +76,15 @@ const AJ = (() => {
   }
 
   /* ---------- totals from a user's receipts + redemptions ---------- */
-  function totals(claims, reds, refs = []) {
+  function totals(claims, reds, refs = [], adjs = []) {
     const own     = claims.filter(c => c.status === "approved").reduce((a, c) => a + (+c.points || 0), 0);
     const ref     = refs.reduce((a, r) => a + (+r.points || 0), 0);
-    const earned  = own + ref;
+    const bonus   = adjs.reduce((a, r) => a + (+r.points || 0), 0);
+    const earned  = own + ref + bonus;
     const pending = claims.filter(c => c.status === "pending").reduce((a, c) => a + (+c.estPoints || 0), 0);
     const spent   = reds.filter(r => r.status !== "rejected").reduce((a, r) => a + (+r.points || 0), 0);
     const paid    = reds.filter(r => r.status === "paid").reduce((a, r) => a + (+r.points || 0), 0);
-    return { earned, own, ref, pending, spent, paid, available: Math.max(0, earned - spent) };
+    return { earned, own, ref, bonus, pending, spent, paid, available: Math.max(0, earned - spent) };
   }
 
   /* ---------- receipt file → small data URL (no paid storage needed) ---------- */
@@ -100,6 +101,27 @@ const AJ = (() => {
     c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
     return c.toDataURL("image/jpeg", LIVE ? 0.72 : 0.6);
   }
+
+  /* ---------- giveaways: every approved purchase made during the giveaway = 1 entry ---------- */
+  function gwState(g, now = Date.now()) { return g.winners && g.winners.length ? "ended" : now < g.start ? "upcoming" : now <= g.end ? "live" : "closed"; }
+  function gwEntries(g, claims, statuses = ["approved"]) {
+    const min = +g.minAmount || 0, map = {};
+    claims.forEach(c => {
+      if (!statuses.includes(c.status) || c.created < g.start || c.created > g.end || (+c.amount || 0) < min) return;
+      (map[c.uid] ||= { uid: c.uid, name: c.name, email: c.email, n: 0 }).n++;
+    });
+    return Object.values(map);
+  }
+  function checkGiveaway(d) {
+    const g = { title: String(d.title || "").trim().slice(0, 80), prize: String(d.prize || "").trim().slice(0, 120), details: String(d.details || "").trim().slice(0, 600),
+      start: +d.start, end: +d.end, winnersCount: Math.floor(+d.winnersCount || 1), minAmount: Math.max(0, +d.minAmount || 0) };
+    if (g.title.length < 3) throw new Error("Give the giveaway a title.");
+    if (g.prize.length < 2) throw new Error("Say what the prize is.");
+    if (!g.start || !g.end || g.end <= g.start) throw new Error("The end date must be after the start date.");
+    if (g.winnersCount < 1 || g.winnersCount > 50) throw new Error("Number of winners must be between 1 and 50.");
+    return g;
+  }
+  const shortName = n => { const p = String(n || "Member").trim().split(/\s+/); return p[0] + (p[1] ? " " + p[1][0].toUpperCase() + "." : ""); };
 
   function checkRedeem(d, available) {
     const p = Math.floor(+d.points);
@@ -127,7 +149,7 @@ const AJ = (() => {
   const demo = (() => {
     const KEY = "ajfx_demo_v1";
     const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } };
-    const S = () => { const s = load(); s.users ||= {}; s.claims ||= []; s.reds ||= []; s.rcpt ||= {}; s.refs ||= []; return s; };
+    const S = () => { const s = load(); s.users ||= {}; s.claims ||= []; s.reds ||= []; s.rcpt ||= {}; s.refs ||= []; s.adjs ||= []; s.gives ||= []; return s; };
     const save = s => { localStorage.setItem(KEY, JSON.stringify(s)); dispatchEvent(new Event("ajfx-demo")); };
     const id = () => Math.random().toString(36).slice(2, 11);
     const hash = async t => { const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("ajfx:" + t)); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, "0")).join(""); };
@@ -152,8 +174,13 @@ const AJ = (() => {
       async reset() { throw new Error("Password reset emails work once Firebase is connected."); },
       async signOut() { const s = S(); delete s.session; save(s); setUser(null); },
       async isAdmin() { return true; },
-      watchMine(cb) { return subs(() => { const s = S(); cb(s.claims.filter(c => c.uid === user?.uid), s.reds.filter(r => r.uid === user?.uid), s.refs.filter(r => r.uid === user?.uid)); }); },
-      watchAll(cb) { return subs(() => { const s = S(); cb(s.claims, s.reds, Object.values(s.users).map(pub), s.refs); }); },
+      watchMine(cb) { return subs(() => { const s = S(); cb(s.claims.filter(c => c.uid === user?.uid), s.reds.filter(r => r.uid === user?.uid), s.refs.filter(r => r.uid === user?.uid), s.adjs.filter(r => r.uid === user?.uid)); }); },
+      watchAll(cb) { return subs(() => { const s = S(); cb(s.claims, s.reds, Object.values(s.users).map(pub), s.refs, s.adjs); }); },
+      watchGiveaways(cb) { return subs(() => cb(S().gives)); },
+      async adjust(uid, points, reason) { const s = S(); s.adjs.push({ id: id(), uid, points, reason, created: Date.now() }); save(s); },
+      async saveGiveaway(d, gid) { const s = S(); if (gid) Object.assign(s.gives.find(g => g.id === gid), d); else s.gives.push({ ...d, id: id(), winners: [], created: Date.now() }); save(s); },
+      async setGiveaway(gid, patch) { const s = S(); Object.assign(s.gives.find(g => g.id === gid), patch); save(s); },
+      async deleteGiveaway(gid) { const s = S(); s.gives = s.gives.filter(g => g.id !== gid); save(s); },
       async submitClaim(d) {
         const s = S(), { receipt, ...rest } = d, cid = id();
         s.rcpt[cid] = receipt;
@@ -161,7 +188,7 @@ const AJ = (() => {
       },
       async getReceipt(cid) { return S().rcpt[cid] || null; },
       async redeem(d) {
-        const s = S(); const t = totals(s.claims.filter(c => c.uid === user.uid), s.reds.filter(r => r.uid === user.uid), s.refs.filter(r => r.uid === user.uid));
+        const s = S(); const t = totals(s.claims.filter(c => c.uid === user.uid), s.reds.filter(r => r.uid === user.uid), s.refs.filter(r => r.uid === user.uid), s.adjs.filter(r => r.uid === user.uid));
         const r = checkRedeem(d, t.available);
         s.reds.push({ ...r, id: id(), uid: user.uid, email: user.email, name: user.name, status: "pending", created: Date.now() }); save(s);
       },
@@ -182,6 +209,7 @@ const AJ = (() => {
     const load = src => new Promise((res, rej) => { const s = document.createElement("script"); s.src = src; s.onload = res; s.onerror = () => rej(new Error("Couldn't load " + src)); document.head.appendChild(s); });
     const ms = v => (v && v.toMillis ? v.toMillis() : (typeof v === "number" ? v : Date.now()));
     const rows = snap => snap.docs.map(d => { const x = d.data(); return { ...x, id: d.id, created: ms(x.created), reviewed: x.reviewed ? ms(x.reviewed) : null }; });
+    const urows = snap => snap.docs.map(x => { const d = x.data(); return { uid: x.id, ...d, joined: d.joined ? ms(d.joined) : null }; });
     const nice = e => {
       const m = { "auth/invalid-credential": "Wrong email or password.", "auth/wrong-password": "Wrong email or password.", "auth/user-not-found": "No account with this email.",
         "auth/email-already-in-use": "An account with this email already exists. Log in instead.", "auth/weak-password": "Password must be at least 6 characters.",
@@ -193,6 +221,7 @@ const AJ = (() => {
     const saveProfile = (u, isNew) => {
       const d = { name: u.displayName || u.email.split("@")[0], email: u.email };
       const ref = isNew && pendingRef(u.uid); if (ref) d.referredBy = ref;
+      if (isNew) d.joined = FV.serverTimestamp();
       return db.collection("users").doc(u.uid).set(d, { merge: true });
     };
 
@@ -221,22 +250,29 @@ const AJ = (() => {
       signOut: wrap(async () => { await auth.signOut(); }),
       async isAdmin() { await whenUser(); return admin; },
       watchMine(cb) {
-        let c = [], r = [], f = [];
-        const go = () => cb(c, r, f);
+        let c = [], r = [], f = [], j = [];
+        const go = () => cb(c, r, f, j);
+        const k = db.collection("adjustments").where("uid", "==", user.uid).onSnapshot(s => { j = rows(s); go(); }, e => console.warn(e));
         const a = db.collection("claims").where("uid", "==", user.uid).onSnapshot(s => { c = rows(s); go(); }, e => console.warn(e));
         const b = db.collection("redemptions").where("uid", "==", user.uid).onSnapshot(s => { r = rows(s); go(); }, e => console.warn(e));
         const d = db.collection("refcredits").where("uid", "==", user.uid).onSnapshot(s => { f = rows(s); go(); }, e => console.warn(e));
-        return () => { a(); b(); d(); };
+        return () => { a(); b(); d(); k(); };
       },
       watchAll(cb) {
-        let c = [], r = [], u = [], f = [];
-        const go = () => cb(c, r, u, f);
+        let c = [], r = [], u = [], f = [], j = [];
+        const go = () => cb(c, r, u, f, j);
+        const k = db.collection("adjustments").onSnapshot(s => { j = rows(s); go(); }, e => console.warn(e));
         const x = db.collection("refcredits").onSnapshot(s => { f = rows(s); go(); }, e => console.warn(e));
         const a = db.collection("claims").onSnapshot(s => { c = rows(s); go(); }, e => console.warn(e));
         const b = db.collection("redemptions").onSnapshot(s => { r = rows(s); go(); }, e => console.warn(e));
-        const d = db.collection("users").onSnapshot(s => { u = s.docs.map(x => ({ uid: x.id, ...x.data() })); go(); }, e => console.warn(e));
-        return () => { a(); b(); d(); x(); };
+        const d = db.collection("users").onSnapshot(s => { u = urows(s); go(); }, e => console.warn(e));
+        return () => { a(); b(); d(); x(); k(); };
       },
+      watchGiveaways(cb) { return db.collection("giveaways").onSnapshot(s => cb(rows(s)), e => { console.warn(e); cb([]); }); },
+      adjust: wrap(async (uid, points, reason) => { await db.collection("adjustments").add({ uid, points, reason, by: user.email, created: FV.serverTimestamp() }); }),
+      saveGiveaway: wrap(async (d, gid) => { if (gid) await db.collection("giveaways").doc(gid).update(d); else await db.collection("giveaways").add({ ...d, winners: [], created: FV.serverTimestamp() }); }),
+      setGiveaway: wrap(async (gid, patch) => { await db.collection("giveaways").doc(gid).update(patch); }),
+      deleteGiveaway: wrap(async gid => { await db.collection("giveaways").doc(gid).delete(); }),
       submitClaim: wrap(async d => {
         const { receipt, ...rest } = d, ref = db.collection("claims").doc(), b = db.batch();
         b.set(ref, { ...rest, hasReceipt: true, uid: user.uid, email: user.email, name: user.name, status: "pending", points: 0, created: FV.serverTimestamp() });
@@ -245,8 +281,8 @@ const AJ = (() => {
       }),
       getReceipt: wrap(async cid => { const d = await db.collection("receipts").doc(cid).get(); return d.exists ? d.data().data : null; }),
       redeem: wrap(async d => {
-        const [cs, rs, fs] = await Promise.all([db.collection("claims").where("uid", "==", user.uid).get(), db.collection("redemptions").where("uid", "==", user.uid).get(), db.collection("refcredits").where("uid", "==", user.uid).get()]);
-        const r = checkRedeem(d, totals(rows(cs), rows(rs), rows(fs)).available);
+        const [cs, rs, fs, js] = await Promise.all([db.collection("claims").where("uid", "==", user.uid).get(), db.collection("redemptions").where("uid", "==", user.uid).get(), db.collection("refcredits").where("uid", "==", user.uid).get(), db.collection("adjustments").where("uid", "==", user.uid).get()]);
+        const r = checkRedeem(d, totals(rows(cs), rows(rs), rows(fs), rows(js)).available);
         await db.collection("redemptions").add({ ...r, uid: user.uid, email: user.email, name: user.name, status: "pending", created: FV.serverTimestamp() });
       }),
       setClaim: wrap(async (id, patch, credit) => {
@@ -263,13 +299,17 @@ const AJ = (() => {
   const ready = Promise.resolve().then(() => impl.start()).catch(e => { console.error(e); setUser(null); });
 
   return {
-    LIVE, ready, onUser, whenUser, totals, packReceipt, paintNav,
+    LIVE, ready, onUser, whenUser, totals, packReceipt, paintNav, gwState, gwEntries, checkGiveaway, shortName,
     get user() { return user; },
     signUp: (...a) => impl.signUp(...a), signIn: (...a) => impl.signIn(...a), google: () => impl.google(),
     reset: e => impl.reset(e), signOut: () => impl.signOut(), isAdmin: () => impl.isAdmin(),
     watchMine: cb => impl.watchMine(cb), watchAll: cb => impl.watchAll(cb),
     submitClaim: d => impl.submitClaim(d), getReceipt: i => impl.getReceipt(i), redeem: d => impl.redeem(d),
-    setClaim: (i, p, c) => impl.setClaim(i, p, c), setRedeem: (i, p) => impl.setRedeem(i, p),
+    setClaim: (i, p, c) => impl.setClaim(i, p, c),
+    watchGiveaways: cb => { let stop = null, dead = false; ready.then(() => { if (!dead) try { stop = impl.watchGiveaways(cb); } catch (e) { cb([]); } }); return () => { dead = true; stop && stop(); }; },
+    adjust: (uid, pts, why) => { const p = Math.trunc(+pts); if (!p || Math.abs(p) > 100000) return Promise.reject(new Error("Enter a number of points (use minus to remove).")); if (String(why || "").trim().length < 2) return Promise.reject(new Error("Add a short reason. The member sees it.")); return impl.adjust(uid, p, String(why).trim().slice(0, 140)); },
+    saveGiveaway: (d, gid) => { try { return impl.saveGiveaway(checkGiveaway(d), gid); } catch (e) { return Promise.reject(e); } },
+    setGiveaway: (gid, p) => impl.setGiveaway(gid, p), deleteGiveaway: gid => impl.deleteGiveaway(gid), setRedeem: (i, p) => impl.setRedeem(i, p),
   };
 })();
 

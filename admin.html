@@ -7,7 +7,7 @@
 <meta name="description" content="AJFX rewards admin.">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#050507">
-<link rel="stylesheet" href="styles.css?v=51">
+<link rel="stylesheet" href="styles.css?v=52">
 </head>
 <body class="tf acct-page admin-page">
 <div class="bg"><div class="orb a"></div><div class="orb b"></div><div class="orb c"></div></div>
@@ -44,59 +44,93 @@
   <div id="noAccess" class="glass empty" hidden><b>Not an admin account</b><span>This page is only for the site owner. See SETUP-LOGIN.md, step 6.</span><a class="btn sm" href="dashboard.html">Go to my dashboard</a></div>
 
   <div id="adminUI" hidden>
-    <section class="stat-row">
+    <section class="stat-row stat5">
       <div class="stat-card"><span class="lbl">Receipts to check</span><strong id="aPendC">0</strong></div>
       <div class="stat-card"><span class="lbl">Payouts to send</span><strong id="aPendR">0</strong><span class="worth" id="aPendRv"></span></div>
-      <div class="stat-card"><span class="lbl">Members</span><strong id="aUsers">0</strong></div>
-      <div class="stat-card"><span class="lbl">Points given</span><strong id="aGiven">0</strong></div>
+      <div class="stat-card"><span class="lbl">Members</span><strong id="aUsers">0</strong><span class="worth" id="aUsersNew"></span></div>
+      <div class="stat-card"><span class="lbl">Points given</span><strong id="aGiven">0</strong><span class="worth" id="aOwed"></span></div>
+      <div class="stat-card"><span class="lbl">Giveaways live</span><strong id="aGive">0</strong><span class="worth" id="aGiveV"></span></div>
     </section>
     <section class="glass hist">
-      <div class="hist-tabs seg">
+      <div class="hist-tabs seg ad-tabs">
         <button class="on" data-t="claims">Receipts <em id="tC">0</em></button>
         <button data-t="reds">Payouts <em id="tR">0</em></button>
+        <button data-t="members">Members <em id="tM">0</em></button>
+        <button data-t="gives">Giveaways <em id="tG">0</em></button>
         <button data-t="done">History</button>
       </div>
+      <div id="adTools"></div>
       <div id="adBody"></div>
     </section>
   </div>
 </div>
 
 <div class="modal" id="rcModal" hidden><div class="modal-in glass"><button class="modal-x" aria-label="Close">×</button><div id="rcView"></div></div></div>
+<div class="modal" id="mbModal" hidden><div class="modal-in glass mb-in"><button class="modal-x" aria-label="Close">×</button><div id="mbView"></div></div></div>
+<div class="modal" id="drawModal" hidden><div class="modal-in glass draw-in"><button class="modal-x" aria-label="Close">×</button><div id="drawView"></div></div></div>
 
 <footer class="tfoot" id="siteFooter"></footer>
 
 <div class="toast" id="toast">Code <b>AJFX</b> copied ✓</div>
-<script src="firebase-config.js?v=51"></script>
-<script src="auth.js?v=51"></script>
-<script src="firms.js?v=51"></script>
+<script src="firebase-config.js?v=52"></script>
+<script src="auth.js?v=52"></script>
+<script src="firms.js?v=52"></script>
 <script>
   buildNav(); buildFooter(); initFx();
   document.getElementById("demoNote").innerHTML = AJ.LIVE ? "" : `<div class="demo-note"><b>Demo mode</b> Anyone can open this page in demo mode. Once Firebase is connected, only admin accounts can.</div>`;
   const $ = id => document.getElementById(id);
-  let C = [], R = [], U = [], F = [], tab = "claims";
+  let C = [], R = [], U = [], F = [], J = [], G = [], tab = "claims", q = "", sort = "new", openUid = null, showNewGw = false;
   const lbl = payoutName;
-  const balOf = uid => AJ.totals(C.filter(c => c.uid === uid), R.filter(r => r.uid === uid), F.filter(f => f.uid === uid));
-  // who referred this member? (referredBy = first 8 characters of the referrer's user ID)
+  const of = (a, uid) => a.filter(x => x.uid === uid);
+  const balOf = uid => AJ.totals(of(C, uid), of(R, uid), of(F, uid), of(J, uid));
+  const newest = a => [...a].sort((x, y) => (y.created || 0) - (x.created || 0));
+  const isInr = m => payoutInr(m) || m === "upi";
   function referrerOf(uid) {
     const me = U.find(u => u.uid === uid), code = me && me.referredBy;
     if (!code || refCodeOf(uid) === code) return null;
     return U.find(u => refCodeOf(u.uid) === code) || null;
   }
+  // every member: from profiles, plus anyone who only shows up in receipts
+  function members() {
+    const m = new Map(U.map(u => [u.uid, { ...u }]));
+    C.forEach(c => { if (!m.has(c.uid)) m.set(c.uid, { uid: c.uid, name: c.name, email: c.email }); });
+    return [...m.values()].map(u => { const b = balOf(u.uid), acc = of(C, u.uid).filter(c => c.status !== "rejected");
+      const firstSeen = u.joined || Math.min(...[...of(C, u.uid), ...of(R, u.uid)].map(x => x.created || Infinity));
+      return { ...u, b, accounts: acc.length, spent: acc.reduce((a, c) => a + (+c.amount || 0), 0), refBy: referrerOf(u.uid), invited: U.filter(x => x.referredBy && x.referredBy === refCodeOf(u.uid) && x.uid !== u.uid).length, seen: isFinite(firstSeen) ? firstSeen : null }; });
+  }
+  const gwLabel = { upcoming: "Upcoming", live: "Live", closed: "Ready to draw", ended: "Winners drawn" };
+  const gwChip = st => `<span class="chip gw-${st}">${gwLabel[st]}</span>`;
+  const dtl = ms => new Date(ms).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+  const toLocalInput = ms => { const d = new Date(ms - new Date(ms).getTimezoneOffset() * 6e4); return d.toISOString().slice(0, 16); };
 
   function paint() {
-    const pc = C.filter(c => c.status === "pending"), pr = R.filter(r => r.status === "pending");
+    const pc = C.filter(c => c.status === "pending"), pr = R.filter(r => r.status === "pending"), M = members();
     $("aPendC").textContent = pc.length; $("aPendR").textContent = pr.length;
-    const inr = pr.filter(r => payoutInr(r.method) || r.method === "upi").reduce((a, r) => a + r.inr, 0), usd = pr.filter(r => !(payoutInr(r.method) || r.method === "upi")).reduce((a, r) => a + r.usd, 0);
-    $("aPendRv").textContent = pr.length ? `${fmtINR(inr)} + ${fmtUSD(usd)}` : "";
-    $("aUsers").textContent = new Set([...U.map(u => u.uid), ...C.map(c => c.uid)]).size;
-    $("aGiven").textContent = (C.filter(c => c.status === "approved").reduce((a, c) => a + (+c.points || 0), 0) + F.reduce((a, f) => a + (+f.points || 0), 0)).toLocaleString("en-IN");
-    $("tC").textContent = pc.length; $("tR").textContent = pr.length;
-    const newest = a => [...a].sort((x, y) => y.created - x.created);
+    const inr = pr.filter(r => isInr(r.method)).reduce((a, r) => a + r.inr, 0), usd = pr.filter(r => !isInr(r.method)).reduce((a, r) => a + r.usd, 0);
+    $("aPendRv").textContent = pr.length ? `${fmtINR(inr)}${usd ? " + " + fmtUSD(usd) : ""}` : "nothing to send";
+    $("aUsers").textContent = M.length;
+    const wk = Date.now() - 7 * 864e5; $("aUsersNew").textContent = `${M.filter(m => m.seen && m.seen > wk).length} new this week`;
+    const given = M.reduce((a, m) => a + m.b.earned, 0), owed = M.reduce((a, m) => a + m.b.available, 0);
+    $("aGiven").textContent = given.toLocaleString("en-IN"); $("aOwed").textContent = `${owed.toLocaleString("en-IN")} pts unspent (${fmtINR(owed * POINT_INR)})`;
+    const live = G.filter(g => AJ.gwState(g) === "live"); $("aGive").textContent = live.length;
+    $("aGiveV").textContent = live.length ? `ends ${dtl(Math.min(...live.map(g => g.end)))}` : G.filter(g => AJ.gwState(g) === "closed").length ? "one is ready to draw" : "start one anytime";
+    $("tC").textContent = pc.length; $("tR").textContent = pr.length; $("tM").textContent = M.length; $("tG").textContent = G.length;
+    $("adTools").innerHTML = tab === "members"
+      ? `<div class="ad-tools"><input id="mSearch" placeholder="Search name or email" value="${esc(q)}"><select id="mSort"><option value="new">Newest first</option><option value="pts">Most points</option><option value="acc">Most accounts</option><option value="spent">Most spent</option></select></div>`
+      : tab === "gives" ? `<div class="ad-tools"><button class="btn sm" id="gwNewBtn">${showNewGw ? "Close" : "+ New giveaway"}</button><span class="fine">Every challenge bought with code AJFX (receipt approved) during the giveaway = 1 entry.</span></div>${showNewGw ? gwForm() : ""}` : "";
+    if (tab === "members") { $("mSort").value = sort; $("mSearch").oninput = e => { q = e.target.value; const pos = e.target.selectionStart; paintBody(); }; $("mSort").onchange = e => { sort = e.target.value; paintBody(); }; }
+    if (tab === "gives") { $("gwNewBtn").onclick = () => { showNewGw = !showNewGw; paint(); }; if (showNewGw) bindGwForm(); }
+    paintBody();
+    if (openUid) paintMember();
+  }
+
+  function paintBody() {
+    const pc = C.filter(c => c.status === "pending"), pr = R.filter(r => r.status === "pending");
     let h = "";
     if (tab === "claims") {
       h = pc.length ? newest(pc).map(c => { const ref = referrerOf(c.uid); return `
         <div class="arow" data-id="${c.id}">
-          <div class="who"><b>${esc(c.name)}</b><small>${esc(c.email)}</small><small>${fmtDate(c.created)}</small></div>
+          <div class="who"><b class="mlink" data-uid="${esc(c.uid)}">${esc(c.name)}</b><small>${esc(c.email)}</small><small>${fmtDate(c.created)}</small></div>
           <div class="what"><b>${esc(c.firmName || c.firm)}</b><small>${esc(c.challenge)}</small><small>Order #${esc(c.order)} · paid ${fmtUSD(c.amount)}</small>${c.instagram ? `<small>IG ${esc(c.instagram)}</small>` : ""}</div>
           <button class="btn ghost sm view-rc">View receipt</button>
           <div class="act"><label>Points<input type="number" min="0" step="1" class="pts-in" value="${+c.estPoints || 0}"></label>
@@ -107,24 +141,170 @@
     } else if (tab === "reds") {
       h = pr.length ? newest(pr).map(r => { const b = balOf(r.uid), over = b.earned - b.spent < 0; return `
         <div class="arow" data-id="${r.id}">
-          <div class="who"><b>${esc(r.name)}</b><small>${esc(r.email)}</small><small>${fmtDate(r.created)}</small></div>
-          <div class="what"><b>${payoutInr(r.method) || r.method === "upi" ? fmtINR(r.inr) : fmtUSD(r.usd)} <span class="muted">for ${r.points} pts</span></b>
+          <div class="who"><b class="mlink" data-uid="${esc(r.uid)}">${esc(r.name)}</b><small>${esc(r.email)}</small><small>${fmtDate(r.created)}</small></div>
+          <div class="what"><b>${isInr(r.method) ? fmtINR(r.inr) : fmtUSD(r.usd)} <span class="muted">for ${r.points} pts</span></b>
             <small>${esc(lbl(r.method))}: <code class="addr">${esc(r.address)}</code> <button class="linkbtn cp" data-v="${esc(r.address)}">Copy</button></small>
             <small class="${over ? "warn" : ""}">${over ? "⚠ More than this member has earned" : `Member balance OK · ${b.earned} earned`}</small></div>
           <div class="act"><button class="btn sm ok-r">Mark paid</button><button class="btn ghost sm no-r">Reject</button></div>
         </div>`; }).join("") : `<div class="empty"><b>No payouts waiting</b><span>New requests show up here instantly.</span></div>`;
+    } else if (tab === "members") {
+      const t = q.trim().toLowerCase();
+      let M = members().filter(m => !t || (m.name || "").toLowerCase().includes(t) || (m.email || "").toLowerCase().includes(t));
+      const key = { new: m => m.seen || 0, pts: m => m.b.available, acc: m => m.accounts, spent: m => m.spent }[sort];
+      M.sort((a, b) => key(b) - key(a));
+      h = M.length ? `<div class="tbl mtbl"><div class="tr th"><span>Member</span><span>Joined</span><span>Accounts</span><span>Points</span><span>Referrals</span><span></span></div>${M.map(m => `
+        <div class="tr"><span class="mwho"><i class="av">${esc((m.name || "?")[0].toUpperCase())}</i><span><b>${esc(m.name || "—")}</b><small>${esc(m.email || "")}</small></span></span>
+        <span>${m.seen ? fmtDate(m.seen) : "—"}</span>
+        <span><b>${m.accounts}</b><small>${fmtUSD(m.spent)} spent</small></span>
+        <span><b class="tpts">${m.b.available}</b><small>${m.b.earned} earned · ${m.b.spent} redeemed</small></span>
+        <span><small>${m.refBy ? "By " + esc(m.refBy.name) : "—"}</small><small>${m.invited ? m.invited + " invited" : ""}</small></span>
+        <span><button class="btn ghost sm mlink" data-uid="${esc(m.uid)}">Manage</button></span></div>`).join("")}</div>`
+        : `<div class="empty"><b>${q ? "No match" : "No members yet"}</b><span>${q ? "Try another name or email." : "People who sign up show here."}</span></div>`;
+    } else if (tab === "gives") {
+      h = G.length ? newest(G).map(gwCard).join("") : `<div class="empty"><b>No giveaways yet</b><span>Create one: pick a prize and dates. Everyone who buys a challenge with code AJFX in that time gets an entry, and you draw the winners here.</span></div>`;
     } else {
-      const nameOf = uid => (U.find(u => u.uid === uid) || {});
+      const nm = uid => U.find(u => u.uid === uid) || {};
       const done = newest([...C.filter(c => c.status !== "pending").map(c => ({ ...c, k: "Receipt" })), ...R.filter(r => r.status !== "pending").map(r => ({ ...r, k: "Payout" })),
-        ...F.map(f => ({ ...f, k: "Referral", status: "approved", name: nameOf(f.uid).name || "Member", email: nameOf(f.uid).email || "", firmName: `from ${f.fromName || "a friend"} · ${f.firmName || f.firm}` }))]).slice(0, 80);
+        ...F.map(f => ({ ...f, k: "Referral", status: "approved", name: nm(f.uid).name || "Member", email: nm(f.uid).email || "", firmName: `from ${f.fromName || "a friend"} · ${f.firmName || f.firm}` })),
+        ...J.map(a => ({ ...a, k: "Bonus", status: "approved", name: nm(a.uid).name || "Member", email: nm(a.uid).email || "", firmName: a.reason }))]).slice(0, 120);
       h = done.length ? `<div class="tbl"><div class="tr th"><span>Date</span><span>Member</span><span>Type</span><span>Points</span><span>Status</span></div>${done.map(x => `
         <div class="tr"><span>${fmtDate(x.reviewed || x.created)}</span><span><b>${esc(x.name)}</b><small>${esc(x.email)}</small></span><span>${x.k}<small>${x.k === "Payout" ? esc(lbl(x.method)) : esc(x.firmName || x.firm)}</small></span>
-        <span class="tpts">${x.k === "Payout" ? "−" + x.points : (x.status === "approved" ? "+" + x.points : "—")}</span><span>${statusChip(x.status)}</span></div>`).join("")}</div>` : `<div class="empty"><b>Nothing yet</b></div>`;
+        <span class="tpts">${x.k === "Payout" ? "−" + x.points : x.k === "Bonus" ? (x.points > 0 ? "+" : "") + x.points : (x.status === "approved" ? "+" + x.points : "—")}</span><span>${statusChip(x.status)}</span></div>`).join("")}</div>` : `<div class="empty"><b>Nothing yet</b></div>`;
     }
     $("adBody").innerHTML = h;
   }
 
+  /* ---------- member panel ---------- */
+  function paintMember() {
+    const m = members().find(x => x.uid === openUid); if (!m) return;
+    const acts = newest([].concat(
+      of(C, m.uid).map(c => ({ t: c.created, k: "Receipt", d: `${c.firmName || c.firm} · ${c.challenge} · ${fmtUSD(c.amount)}`, p: c.status === "approved" ? "+" + c.points : "—", s: c.status })),
+      of(R, m.uid).map(r => ({ t: r.created, k: "Payout", d: `${lbl(r.method)} · ${isInr(r.method) ? fmtINR(r.inr) : fmtUSD(r.usd)}`, p: "−" + r.points, s: r.status })),
+      of(F, m.uid).map(f => ({ t: f.created, k: "Referral", d: `from ${f.fromName || "a friend"} · ${f.firmName || f.firm}`, p: "+" + f.points, s: "approved" })),
+      of(J, m.uid).map(a => ({ t: a.created, k: "Bonus", d: a.reason, p: (a.points > 0 ? "+" : "") + a.points, s: "approved" })),
+    ).map(x => ({ ...x, created: x.t })));
+    const keep = $("mbPts") ? { p: $("mbPts").value, r: $("mbWhy").value } : { p: "", r: "" };
+    $("mbView").innerHTML = `
+      <div class="mb-head"><i class="av big">${esc((m.name || "?")[0].toUpperCase())}</i><div><h3>${esc(m.name || "—")}</h3><small>${esc(m.email || "")}${m.seen ? " · joined " + fmtDate(m.seen) : ""}${m.refBy ? " · referred by " + esc(m.refBy.name) : ""}</small></div></div>
+      <div class="mb-stats">
+        <div><small>Available</small><b class="acc">${m.b.available}</b><small>${fmtINR(m.b.available * POINT_INR)}</small></div>
+        <div><small>Earned</small><b>${m.b.earned}</b><small>${m.b.own} buys · ${m.b.ref} refs · ${m.b.bonus} bonus</small></div>
+        <div><small>Accounts</small><b>${m.accounts}</b><small>${fmtUSD(m.spent)} spent</small></div>
+        <div><small>Invited</small><b>${m.invited}</b><small>code ${esc(refCodeOf(m.uid))}</small></div>
+      </div>
+      <div class="mb-adjust">
+        <b>Give or remove points</b>
+        <div class="quick">${[10, 25, 50, 100].map(n => `<button type="button" class="qp" data-n="${n}">+${n}</button>`).join("")}<button type="button" class="qp neg" data-n="-10">−10</button></div>
+        <div class="row"><input id="mbPts" type="number" step="1" placeholder="Points (−10 removes)" value="${esc(keep.p)}"><input id="mbWhy" placeholder="Reason, e.g. Giveaway winner" maxlength="140" value="${esc(keep.r)}"><button class="btn sm" id="mbGo">Apply</button></div>
+        <p class="formmsg ${mbNote.cls}" id="mbMsg">${esc(mbNote.t)}</p>
+      </div>
+      <h4 class="mb-h">Activity</h4>
+      ${acts.length ? `<div class="mb-acts">${acts.map(a => `<div><span>${fmtDate(a.t)}</span><span><b>${a.k}</b><small>${esc(a.d)}</small></span><span class="tpts">${a.p}</span><span>${statusChip(a.s)}</span></div>`).join("")}</div>` : `<p class="fine">No activity yet.</p>`}`;
+    $("mbView").querySelectorAll(".qp").forEach(b => b.onclick = () => { $("mbPts").value = b.dataset.n; if (!$("mbWhy").value) $("mbWhy").value = +b.dataset.n > 0 ? "Bonus from Anurag" : "Correction"; $("mbWhy").focus(); });
+    $("mbGo").onclick = async () => {
+      const n = Math.trunc(+$("mbPts").value), msg = $("mbMsg");
+      if (n < 0 && -n > m.b.available && !confirm(`This takes the member below 0 available points (${m.b.available} now). Continue?`)) return;
+      $("mbGo").disabled = true; msg.className = "formmsg"; msg.textContent = "Saving…";
+      try { const why = $("mbWhy").value; $("mbPts").value = ""; $("mbWhy").value = ""; mbNote = { cls: "ok", t: `${n > 0 ? "Added" : "Removed"} ${Math.abs(n)} points ✓ The member sees it now.` }; await AJ.adjust(m.uid, n, why); }
+      catch (e) { mbNote = { cls: "err", t: e.message }; }
+      paintMember();
+    };
+  }
+  let mbNote = { cls: "", t: "" };
+  function openMember(uid) { openUid = uid; mbNote = { cls: "", t: "" }; $("mbView").innerHTML = ""; paintMember(); $("mbModal").hidden = false; }
+
+  /* ---------- giveaways ---------- */
+  function gwForm() {
+    const now = Date.now(), wk = now + 7 * 864e5;
+    return `<form class="gw-form" id="gwForm" novalidate>
+      <div class="fld"><label>Title</label><input name="title" placeholder="e.g. December $100K Giveaway" maxlength="80"></div>
+      <div class="fld"><label>Prize</label><input name="prize" placeholder="e.g. Free $100K FundedNext challenge" maxlength="120"></div>
+      <div class="fld full"><label>Details (optional)</label><textarea name="details" rows="2" maxlength="600" placeholder="Anything members should know"></textarea></div>
+      <div class="fld"><label>Starts</label><input name="start" type="datetime-local" value="${toLocalInput(now)}"></div>
+      <div class="fld"><label>Ends</label><input name="end" type="datetime-local" value="${toLocalInput(wk)}"></div>
+      <div class="fld"><label>Winners</label><input name="winnersCount" type="number" min="1" max="50" value="1"></div>
+      <div class="fld"><label>Minimum purchase (USD, optional)</label><input name="minAmount" type="number" min="0" step="1" placeholder="0"></div>
+      <div class="full gw-form-go"><button class="btn sm" type="submit">Create giveaway</button><p class="formmsg" id="gwMsg"></p></div>
+    </form>`;
+  }
+  function bindGwForm() {
+    $("gwForm").onsubmit = async e => {
+      e.preventDefault(); const fd = new FormData(e.target), msg = $("gwMsg"), btn = e.target.querySelector("button[type=submit]");
+      if (btn.disabled) return; btn.disabled = true;
+      try {
+        await AJ.saveGiveaway({ title: fd.get("title"), prize: fd.get("prize"), details: fd.get("details"), start: new Date(fd.get("start")).getTime(), end: new Date(fd.get("end")).getTime(), winnersCount: fd.get("winnersCount"), minAmount: fd.get("minAmount") });
+        showNewGw = false; paint();
+      } catch (err) { msg.className = "formmsg err"; msg.textContent = err.message; btn.disabled = false; }
+    };
+  }
+  function gwCard(g) {
+    const st = AJ.gwState(g), ent = AJ.gwEntries(g, C), pend = AJ.gwEntries(g, C, ["pending"]);
+    const total = ent.reduce((a, e) => a + e.n, 0), pendN = pend.reduce((a, e) => a + e.n, 0);
+    const top = [...ent].sort((a, b) => b.n - a.n).slice(0, 5);
+    return `<div class="gw-card gw-${st}" data-gid="${g.id}">
+      <div class="gw-main">
+        <div class="gw-title">${gwChip(st)}<h3>${esc(g.title)}</h3></div>
+        <p class="gw-prize">🏆 ${esc(g.prize)}</p>
+        ${g.details ? `<p class="fine">${esc(g.details)}</p>` : ""}
+        <p class="gw-when">${dtl(g.start)} → ${dtl(g.end)} · ${g.winnersCount} winner${g.winnersCount > 1 ? "s" : ""}${g.minAmount ? ` · min purchase ${fmtUSD(g.minAmount)}` : ""}</p>
+        ${st === "ended" ? `<div class="gw-winners"><b>Winners</b>${g.winners.map((w, i) => `<span class="win">#${i + 1} ${esc(w.full || w.name)} <small>${w.entries} entr${w.entries > 1 ? "ies" : "y"}</small> <button class="linkbtn mlink" data-uid="${esc(w.uid)}">Give points</button></span>`).join("")}</div>` : ""}
+      </div>
+      <div class="gw-side">
+        <div class="gw-num"><strong>${total}</strong><span>entries · ${ent.length} people</span>${pendN ? `<small>+${pendN} waiting for receipt approval</small>` : ""}</div>
+        ${top.length && st !== "ended" ? `<div class="gw-top">${top.map(e => `<span>${esc(e.name)} <b>×${e.n}</b></span>`).join("")}</div>` : ""}
+        <div class="gw-acts">
+          ${st !== "ended" ? `<button class="btn sm gw-draw" ${total ? "" : "disabled title='No approved entries yet'"}>🎲 Draw winner${g.winnersCount > 1 ? "s" : ""}</button>` : `<button class="btn ghost sm gw-redraw">Draw again</button>`}
+          ${st === "live" ? `<button class="btn ghost sm gw-end">End now</button>` : ""}
+          <button class="btn ghost sm gw-del">Delete</button>
+        </div>
+      </div>
+    </div>`;
+  }
+  // fair random pick, weighted by entries, no one wins twice
+  function pickWinners(ent, n) {
+    const pool = ent.map(e => ({ ...e })), out = [];
+    const rnd = () => crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32;
+    while (out.length < n && pool.length) {
+      let r = rnd() * pool.reduce((a, e) => a + e.n, 0), i = 0;
+      while (r >= pool[i].n) { r -= pool[i].n; i++; }
+      out.push(pool.splice(i, 1)[0]);
+    }
+    return out;
+  }
+  async function draw(g) {
+    const ent = AJ.gwEntries(g, C), win = pickWinners(ent, g.winnersCount), names = ent.map(e => e.name);
+    $("drawModal").hidden = false;
+    $("drawView").innerHTML = `<div class="draw"><span class="mono-pill">${esc(g.title)}</span><p class="gw-prize">🏆 ${esc(g.prize)}</p><div class="draw-reel" id="reel">…</div><div class="draw-list" id="drawList"></div><p class="fine" id="drawNote">Drawing from ${ent.reduce((a, e) => a + e.n, 0)} entries…</p></div>`;
+    for (let k = 0; k < win.length; k++) {
+      const reel = $("reel"); reel.classList.remove("hit");
+      for (let t = 0, d = 50; t < 26; t++, d *= 1.09) { reel.textContent = names[Math.floor(Math.random() * names.length)]; await new Promise(r => setTimeout(r, d)); }
+      reel.textContent = win[k].name; reel.classList.add("hit");
+      $("drawList").insertAdjacentHTML("beforeend", `<div class="dw"><b>#${k + 1}</b> ${esc(win[k].name)} <small>${esc(win[k].email || "")} · ${win[k].n} entr${win[k].n > 1 ? "ies" : "y"}</small></div>`);
+      await new Promise(r => setTimeout(r, 900));
+    }
+    try {
+      await AJ.setGiveaway(g.id, { winners: win.map(w => ({ uid: w.uid, name: AJ.shortName(w.name), full: w.name, entries: w.n })), drawnAt: Date.now(), totalEntries: ent.reduce((a, e) => a + e.n, 0), people: ent.length, end: Math.min(g.end, Date.now()) });
+      $("drawNote").innerHTML = `Saved ✓ Winners now show on the giveaway for everyone (first name + initial only). Use <b>Give points</b> next to a winner to pay a points prize.`;
+    } catch (e) { $("drawNote").textContent = "Couldn't save the result: " + e.message; }
+  }
+
+  /* ---------- clicks ---------- */
+  $("adBody").addEventListener("input", e => {
+    if (!e.target.classList.contains("pts-in") || e.target.classList.contains("ref-in")) return;
+    const row = e.target.closest(".arow"), ri = row.querySelector(".ref-in"), rc = row.querySelector(".ref-calc");
+    if (ri) { ri.value = refPointsFor(e.target.value); if (rc) rc.textContent = ri.value; }
+  });
   $("adBody").addEventListener("click", async e => {
+    const ml = e.target.closest(".mlink"); if (ml) return openMember(ml.dataset.uid);
+    const gc = e.target.closest(".gw-card");
+    if (gc) {
+      const g = G.find(x => x.id === gc.dataset.gid); if (!g) return;
+      if (e.target.classList.contains("gw-draw")) { if (AJ.gwState(g) === "live" && !confirm("This giveaway is still running. Draw now and close it?")) return; return draw(g); }
+      if (e.target.classList.contains("gw-redraw")) { if (!confirm("Draw new winners? The current winners will be replaced.")) return; return draw(g); }
+      if (e.target.classList.contains("gw-end")) { if (!confirm("End the giveaway now? No new entries after this.")) return; return AJ.setGiveaway(g.id, { end: Date.now() }).catch(err => alert(err.message)); }
+      if (e.target.classList.contains("gw-del")) { if (!confirm(`Delete "${g.title}"? This can't be undone.`)) return; return AJ.deleteGiveaway(g.id).catch(err => alert(err.message)); }
+      return;
+    }
     const row = e.target.closest(".arow"), id = row && row.dataset.id;
     const act = async (fn, btn) => { btn.disabled = true; try { await fn(); } catch (err) { alert(err.message); btn.disabled = false; } };
     if (e.target.classList.contains("cp")) { navigator.clipboard?.writeText(e.target.dataset.v); e.target.textContent = "Copied ✓"; return; }
@@ -146,19 +326,16 @@
     if (e.target.classList.contains("ok-r")) { if (!confirm("Mark as paid? Only do this after you've sent the money.")) return; return act(() => AJ.setRedeem(id, { status: "paid" }), e.target); }
     if (e.target.classList.contains("no-r")) { const n = prompt("Reason (the points go back to the member):", "Payout details were wrong"); if (n === null) return; return act(() => AJ.setRedeem(id, { status: "rejected", note: n }), e.target); }
   });
-  // keep the referrer's 10% in step with the points you type
-  $("adBody").addEventListener("input", e => {
-    if (!e.target.classList.contains("pts-in") || e.target.classList.contains("ref-in")) return;
-    const row = e.target.closest(".arow"), ri = row.querySelector(".ref-in"), rc = row.querySelector(".ref-calc");
-    if (ri) { ri.value = refPointsFor(e.target.value); if (rc) rc.textContent = ri.value; }
-  });
-  $("rcModal").addEventListener("click", e => { if (e.target === $("rcModal") || e.target.classList.contains("modal-x")) $("rcModal").hidden = true; });
-  document.querySelectorAll(".hist-tabs button").forEach(b => b.onclick = () => { tab = b.dataset.t; document.querySelectorAll(".hist-tabs button").forEach(x => x.classList.toggle("on", x === b)); paint(); });
+  ["rcModal", "mbModal", "drawModal"].forEach(k => $(k).addEventListener("click", e => { if (e.target === $(k) || e.target.classList.contains("modal-x")) { $(k).hidden = true; if (k === "mbModal") openUid = null; } }));
+  document.addEventListener("keydown", e => { if (e.key === "Escape") ["rcModal", "mbModal", "drawModal"].forEach(k => { $(k).hidden = true; }), openUid = null; });
+  document.querySelectorAll(".ad-tabs button").forEach(b => b.onclick = () => { tab = b.dataset.t; document.querySelectorAll(".ad-tabs button").forEach(x => x.classList.toggle("on", x === b)); paint(); });
 
   requireLogin().then(async () => {
     if (!(await AJ.isAdmin())) { $("noAccess").hidden = false; return; }
     $("adminUI").hidden = false;
-    AJ.watchAll((c, r, u, f) => { C = c; R = r; U = u; F = f || []; paint(); });
+    AJ.watchAll((c, r, u, f, j) => { C = c; R = r; U = u; F = f || []; J = j || []; if (tab !== "members" || !document.activeElement || document.activeElement.id !== "mSearch") paint(); else paintBody(); });
+    AJ.watchGiveaways(g => { G = g; if (!(tab === "gives" && showNewGw)) paint(); });
+    setInterval(() => { if (tab === "gives" && !showNewGw) paintBody(); }, 30000);
   });
 </script>
 </body>

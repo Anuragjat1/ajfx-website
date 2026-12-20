@@ -6,7 +6,7 @@
 <title>AJFX — Prop Firm Codes & Rewards</title>
 <meta name="description" content="Use code AJFX at Funded Next, Funding Pips, Funded Trader Markets, Blue Guardian and Next Level Funded, and earn reward points.">
 <meta name="theme-color" content="#05090a">
-<link rel="stylesheet" href="styles.css?v=51">
+<link rel="stylesheet" href="styles.css?v=52">
 </head>
 <body class="tf">
 <div class="bg"><div class="orb a"></div><div class="orb b"></div><div class="orb c"></div></div>
@@ -32,6 +32,7 @@
 </header>
 
 <div class="wrap">
+  <a class="gw-banner" id="gwBanner" href="dashboard.html" hidden></a>
   <!-- ================= HERO ================= -->
   <section class="hero2">
     <div class="h-left">
@@ -179,9 +180,9 @@
 <footer class="tfoot" id="siteFooter"></footer>
 
 <div class="toast" id="toast">Code <b>AJFX</b> copied ✓</div>
-<script src="firebase-config.js?v=51"></script>
-<script src="auth.js?v=51"></script>
-<script src="firms.js?v=51"></script>
+<script src="firebase-config.js?v=52"></script>
+<script src="auth.js?v=52"></script>
+<script src="firms.js?v=52"></script>
 <script>
   const STAR = `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.9 6.6 7.1.6-5.4 4.7 1.6 7-6.2-3.7-6.2 3.7 1.6-7L2 9.2l7.1-.6z"/></svg>`;
   document.getElementById("firmGrid").innerHTML = FIRMS.map(f => `
@@ -230,6 +231,14 @@
   })();
 
   buildNav(); buildFooter(); initFx();
+  // live giveaway banner
+  if (typeof AJ !== "undefined") AJ.watchGiveaways(gs => {
+    const now = Date.now(), g = gs.filter(x => AJ.gwState(x, now) === "live").sort((a, b) => a.end - b.end)[0], el = document.getElementById("gwBanner");
+    if (!g) { el.hidden = true; return; }
+    const d = g.end - now, left = d > 864e5 ? Math.floor(d / 864e5) + " days left" : Math.max(1, Math.floor(d / 36e5)) + " hours left";
+    el.innerHTML = `<span class="gwb-tag">🎁 Giveaway live</span><b>${esc(g.prize)}</b><span class="gwb-how">Buy any challenge with code AJFX to enter · ${left}</span><span class="gwb-go">See details →</span>`;
+    el.hidden = false;
+  });
 </script>
 </body>
 </html>

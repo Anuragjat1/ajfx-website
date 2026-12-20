@@ -7,7 +7,7 @@
 <meta name="description" content="Your AJFX reward points, receipts and payouts.">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#050507">
-<link rel="stylesheet" href="styles.css?v=51">
+<link rel="stylesheet" href="styles.css?v=52">
 </head>
 <body class="tf acct-page dashboard-page">
 <div class="bg"><div class="orb a"></div><div class="orb b"></div><div class="orb c"></div></div>
@@ -70,6 +70,11 @@
     </div>
   </section>
 
+  <section class="gw-sec" id="gwSec" hidden>
+    <div class="gw-sec-h"><h2 class="card-h">🎁 Giveaways</h2><span class="fine">Every challenge you buy with code AJFX during a giveaway = 1 entry, once the receipt is approved.</span></div>
+    <div class="gw-list" id="gwList"></div>
+  </section>
+
   <section class="dash-grid">
     <form class="glass redeem" id="rdForm" novalidate>
       <h2 class="card-h">Redeem points</h2>
@@ -117,7 +122,7 @@
   </section>
 
   <section class="glass hist">
-    <div class="hist-tabs seg"><button class="on" data-t="claims">Receipts <em id="cCount">0</em></button><button data-t="reds">Payouts <em id="rCount">0</em></button><button data-t="refs">Referrals <em id="fCount">0</em></button></div>
+    <div class="hist-tabs seg"><button class="on" data-t="claims">Receipts <em id="cCount">0</em></button><button data-t="reds">Payouts <em id="rCount">0</em></button><button data-t="refs">Referrals <em id="fCount">0</em></button><button data-t="bonus">Bonus <em id="bCount">0</em></button></div>
     <div id="histBody"></div>
   </section>
 </div>
@@ -125,16 +130,16 @@
 <footer class="tfoot" id="siteFooter"></footer>
 
 <div class="toast" id="toast">Code <b>AJFX</b> copied ✓</div>
-<script src="firebase-config.js?v=51"></script>
-<script src="auth.js?v=51"></script>
-<script src="firms.js?v=51"></script>
+<script src="firebase-config.js?v=52"></script>
+<script src="auth.js?v=52"></script>
+<script src="firms.js?v=52"></script>
 <script>
   buildNav(); buildFooter(); initFx();
   document.getElementById("demoNote").innerHTML = demoBanner();
   const $ = id => document.getElementById(id);
   $("minPts").textContent = MIN_REDEEM;
   $("refEx").textContent = refPointsFor(50);
-  let method = "upi", avail = 0, claims = [], reds = [], refs = [], tab = "claims", accF = "all", stop = null;
+  let method = "upi", avail = 0, claims = [], reds = [], refs = [], adjs = [], gives = [], me = null, tab = "claims", accF = "all", stop = null;
 
   /* ---------- payout form ---------- */
   $("payOpts").innerHTML = PAYOUTS.map(p => `<button type="button" data-p="${p.id}">${p.name}</button>`).join("");
@@ -206,16 +211,16 @@
 
   /* ---------- everything ---------- */
   function paint() {
-    const t = AJ.totals(claims, reds, refs); avail = t.available;
+    const t = AJ.totals(claims, reds, refs, adjs); avail = t.available;
     const a = paintAccounts();
     bump($("sAvail"), t.available); bump($("sAcc"), a.n); bump($("sPend"), t.pending); bump($("sEarn"), t.earned); bump($("sSpent"), t.spent);
     $("sCap").textContent = `${fmtCap(a.cap)} total capital`;
     $("sWorth").textContent = `≈ ${fmtINR(t.available * POINT_INR)} · ${fmtUSD(t.available * POINT_USD)}`;
-    $("sEarnSplit").textContent = t.ref ? `${t.own} accounts + ${t.ref} referrals` : "from your accounts";
+    $("sEarnSplit").textContent = [t.own + " accounts", t.ref ? t.ref + " referrals" : "", t.bonus ? t.bonus + " bonus" : ""].filter(Boolean).join(" + ");
     $("sPaid").textContent = `${t.paid} pts paid out`;
     $("rdPts").max = avail;
     $("rfBuys").textContent = refs.length; $("rfPts").textContent = t.ref.toLocaleString("en-IN"); $("rfVal").textContent = fmtINR(t.ref * POINT_INR);
-    $("cCount").textContent = claims.length; $("rCount").textContent = reds.length; $("fCount").textContent = refs.length;
+    $("cCount").textContent = claims.length; $("rCount").textContent = reds.length; $("fCount").textContent = refs.length; $("bCount").textContent = adjs.length;
     const byNew = a => [...a].sort((x, y) => y.created - x.created);
     if (tab === "claims") {
       $("histBody").innerHTML = claims.length ? `<div class="tbl"><div class="tr th"><span>Date</span><span>Firm & challenge</span><span>Paid</span><span>Points</span><span>Status</span></div>${byNew(claims).map(c => `
@@ -228,6 +233,11 @@
         <div class="tr"><span>${fmtDate(r.created)}</span><span><b>${esc(payoutName(r.method))}</b><small>${esc(mask(r.address))}</small></span>
         <span>${payoutInr(r.method) || r.method === "upi" ? fmtINR(r.inr) : fmtUSD(r.usd)}</span><span class="tpts">−${r.points}</span><span>${statusChip(r.status)}${r.note ? `<small>${esc(r.note)}</small>` : ""}</span></div>`).join("")}</div>`
         : `<div class="empty"><b>No payouts yet</b><span>Once you have ${MIN_REDEEM}+ points you can redeem them above.</span></div>`;
+    } else if (tab === "bonus") {
+      $("histBody").innerHTML = adjs.length ? `<div class="tbl"><div class="tr th"><span>Date</span><span>Reason</span><span></span><span>Points</span><span>Status</span></div>${byNew(adjs).map(a => `
+        <div class="tr"><span>${fmtDate(a.created)}</span><span><b>${esc(a.reason)}</b><small>Added by AJFX</small></span><span></span>
+        <span class="tpts">${a.points > 0 ? "+" : ""}${a.points}</span><span>${statusChip("approved")}</span></div>`).join("")}</div>`
+        : `<div class="empty"><b>No bonus points yet</b><span>Giveaway prizes and extra points from AJFX show up here.</span></div>`;
     } else {
       $("histBody").innerHTML = refs.length ? `<div class="tbl"><div class="tr th"><span>Date</span><span>Friend</span><span>They bought</span><span>Points</span><span>Status</span></div>${byNew(refs).map(r => `
         <div class="tr"><span>${fmtDate(r.created)}</span><span><b>${esc(r.fromName || "A friend")}</b></span><span><b>${esc(r.firmName || r.firm)}</b><small>${esc(r.challenge)} · ${fmtUSD(r.amount)}</small></span>
@@ -236,6 +246,28 @@
     }
   }
   document.querySelectorAll(".hist-tabs button").forEach(b => b.onclick = () => { tab = b.dataset.t; document.querySelectorAll(".hist-tabs button").forEach(x => x.classList.toggle("on", x === b)); paint(); });
+
+  /* ---------- giveaways ---------- */
+  function left(ms) { const d = Math.max(0, ms), D = Math.floor(d / 864e5), H = Math.floor(d % 864e5 / 36e5), M = Math.floor(d % 36e5 / 6e4); return D ? `${D}d ${H}h` : H ? `${H}h ${M}m` : `${M}m`; }
+  function paintGives() {
+    if (!me) return;
+    const now = Date.now(), show = gives.filter(g => { const st = AJ.gwState(g, now); return st !== "ended" || (g.drawnAt || g.end) > now - 21 * 864e5; })
+      .sort((a, b) => ({ live: 0, upcoming: 1, closed: 2, ended: 3 }[AJ.gwState(a)] - { live: 0, upcoming: 1, closed: 2, ended: 3 }[AJ.gwState(b)]) || a.end - b.end);
+    $("gwSec").hidden = !show.length;
+    $("gwList").innerHTML = show.map(g => {
+      const st = AJ.gwState(g, now), mine = AJ.gwEntries(g, claims)[0], wait = AJ.gwEntries(g, claims, ["pending"])[0];
+      const won = (g.winners || []).some(w => w.uid === me.uid), n = mine ? mine.n : 0;
+      return `<div class="gw-m gw-${st}${won ? " won" : ""}">
+        <div class="gw-m-top"><span class="chip gw-${st}">${{ live: "Live now", upcoming: "Coming soon", closed: "Drawing soon", ended: "Winners drawn" }[st]}</span>
+          <span class="gw-clock">${st === "live" ? "Ends in " + left(g.end - now) : st === "upcoming" ? "Starts in " + left(g.start - now) : fmtDate(g.drawnAt || g.end)}</span></div>
+        <h3>${esc(g.title)}</h3><p class="gw-prize">🏆 ${esc(g.prize)}</p>
+        ${g.details ? `<p class="fine">${esc(g.details)}</p>` : ""}
+        <p class="fine">${fmtDate(g.start)} – ${fmtDate(g.end)} · ${g.winnersCount} winner${g.winnersCount > 1 ? "s" : ""}${g.minAmount ? ` · purchases of ${fmtUSD(g.minAmount)}+` : ""}</p>
+        ${st === "ended" ? `<div class="gw-m-win">${won ? `<b class="you-won">🎉 You won! We'll contact you about your prize.</b>` : ""}<span>Winners: ${g.winners.map(w => esc(w.name)).join(", ")}</span></div>`
+          : `<div class="gw-m-foot"><div class="gw-ent"><strong>${n}</strong><span>your entr${n === 1 ? "y" : "ies"}${wait ? ` · +${wait.n} waiting for approval` : ""}</span></div>
+             ${st !== "closed" ? `<a class="btn sm" href="index.html#firms">${n ? "Get more entries" : "Buy to enter"}</a>` : ""}</div>`}
+      </div>`; }).join("");
+  }
 
   /* ---------- referral link ---------- */
   function setupRefer(u) {
@@ -250,7 +282,10 @@
   requireLogin().then(u => {
     $("uName").textContent = u.name; $("uEmail").textContent = u.email;
     setupRefer(u);
-    stop = AJ.watchMine((c, r, f) => { claims = c; reds = r; refs = f || []; paint(); });
+    me = u;
+    stop = AJ.watchMine((c, r, f, j) => { claims = c; reds = r; refs = f || []; adjs = j || []; paint(); paintGives(); });
+    AJ.watchGiveaways(g => { gives = g; paintGives(); });
+    setInterval(paintGives, 30000);
     AJ.isAdmin().then(a => { $("adminBtn").hidden = !a; });
   });
   AJ.onUser(u => { if (!u && stop) location.replace("login.html"); });
