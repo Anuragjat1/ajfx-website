@@ -2,7 +2,8 @@
    AJFX — ALL PROP FIRM DATA LIVES HERE
    ------------------------------------------------------------------
    To change anything on the site, edit this file only.
-   - link:    your affiliate link for that firm (TODO: replace "#")
+   - link:    your affiliate link for that firm ("#" = not added yet → Buy opens the firm's official site)
+   - home:    the firm's official website (fallback for Buy buttons)
    - sizes:   [accountSizeInK, listPriceUSD]   (null = "Price on site")
    - codeOff: % off with code AJFX for that firm. A challenge can
               override it with its own codeOff (e.g. FTM Instant = 50).
@@ -36,7 +37,8 @@ const FIRMS = [
     short: "FundedNext",
     logo: "images/fundednext.png",
     icon: "images/fundednext_icon.png",
-    link: "#", // TODO: affiliate link
+    link: "#", // TODO: paste your affiliate link here (until then Buy goes to the official site)
+    home: "https://fundednext.com",
     site: "https://help.fundednext.com",
     blurb: "One of the biggest prop firms. Stellar 1-Step, 2-Step, Lite and Instant accounts from $2K to $200K.",
     challenges: [
@@ -73,7 +75,8 @@ const FIRMS = [
     short: "FundingPips",
     logo: "https://www.google.com/s2/favicons?domain=fundingpips.com&sz=128",
     logoFallback: "images/fundingpips.png",
-    link: "#", // TODO: affiliate link
+    link: "#", // TODO: paste your affiliate link here (until then Buy goes to the official site)
+    home: "https://fundingpips.com",
     site: "https://fundingpips.com/trading-objectives",
     blurb: "3M+ traders. Instant Zero, 1-Step and 2-Step challenges from $5K with up to 100% profit split.",
     challenges: [
@@ -113,7 +116,8 @@ const FIRMS = [
     codeOff: 75, // Instant plans override to 50 below
     short: "FTM",
     logo: "https://www.google.com/s2/favicons?domain=fundedtradermarkets.com&sz=128",
-    link: "#", // TODO: affiliate link
+    link: "#", // TODO: paste your affiliate link here (until then Buy goes to the official site)
+    home: "https://fundedtradermarkets.com",
     site: "https://fundedtradermarkets.com/faq",
     blurb: "1-Step, 2-Step and Instant programs with no time limits, on-demand payouts and up to 90% profit split.",
     challenges: [
@@ -154,7 +158,8 @@ const FIRMS = [
     codeOff: 40,
     short: "Blue Guardian",
     logo: "https://www.google.com/s2/favicons?domain=blueguardian.com&sz=128",
-    link: "#", // TODO: affiliate link
+    link: "#", // TODO: paste your affiliate link here (until then Buy goes to the official site)
+    home: "https://blueguardian.com",
     site: "https://blueguardian.com/faq",
     blurb: "CFD and futures firm: Instant, 1-Step, 2-Step and Nano accounts, plus futures plans like Zero and The Gauntlet.",
     challenges: [
@@ -193,7 +198,8 @@ const FIRMS = [
     deal: "Buy 1 Get 1 Free",
     short: "NLF",
     logo: "https://www.google.com/s2/favicons?domain=nextlevelfunded.com&sz=128",
-    link: "#", // TODO: affiliate link
+    link: "#", // TODO: paste your affiliate link here (until then Buy goes to the official site)
+    home: "https://www.nextlevelfunded.com",
     site: "https://nextlevelfunded.com/evaluations",
     blurb: "1-Step, 2-Step and Instant (Flex, Pro, Crown) accounts up to $500K with up to 100% profit split.",
     challenges: [
@@ -359,6 +365,16 @@ function buildNav() {
     document.addEventListener("click", () => dd.classList.remove("open"));
   }
 }
+/* Buy buttons: affiliate link if set, otherwise the firm's official site.
+   Clicking any Buy button also copies code AJFX so buyers can paste it at checkout. */
+function buyUrl(f) { return f.link && f.link !== "#" ? f.link : f.home; }
+document.addEventListener("click", e => {
+  const a = e.target.closest && e.target.closest("a.buy");
+  if (!a) return;
+  if (navigator.clipboard) navigator.clipboard.writeText(CODE).catch(() => {});
+  const t = document.getElementById("toast");
+  if (t) { t.innerHTML = `Code <b>${CODE}</b> copied ✓ Paste it at checkout`; t.classList.add("show"); clearTimeout(t._h); t._h = setTimeout(() => { t.classList.remove("show"); t.innerHTML = `Code <b>${CODE}</b> copied ✓`; }, 2600); }
+});
 function copyCode() {
   const done = () => {
     const t = document.getElementById("toast");

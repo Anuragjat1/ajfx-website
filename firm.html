@@ -6,7 +6,7 @@
 <title>AJFX — Prop Firm Challenges</title>
 <meta name="description" content="Use code AJFX at Funded Next, Funding Pips, Funded Trader Markets, Blue Guardian and Next Level Funded, and earn reward points.">
 <meta name="theme-color" content="#050507">
-<link rel="stylesheet" href="styles.css?v=46">
+<link rel="stylesheet" href="styles.css?v=47">
 </head>
 <body class="tf">
 <div class="bg"><div class="orb a"></div><div class="orb b"></div><div class="orb c"></div></div>
@@ -58,9 +58,9 @@
 <footer class="tfoot" id="siteFooter"></footer>
 
 <div class="toast" id="toast">Code <b>AJFX</b> copied ✓</div>
-<script src="firebase-config.js?v=46"></script>
-<script src="auth.js?v=46"></script>
-<script src="firms.js?v=46"></script>
+<script src="firebase-config.js?v=47"></script>
+<script src="auth.js?v=47"></script>
+<script src="firms.js?v=47"></script>
 <script>
   const STAR = `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.9 6.6 7.1.6-5.4 4.7 1.6 7-6.2-3.7-6.2 3.7 1.6-7L2 9.2l7.1-.6z"/></svg>`;
   const id = new URLSearchParams(location.search).get("f");
@@ -82,7 +82,7 @@
         ${maxOff(f) ? `<span class="chip sale">Up to ${maxOff(f)}% off with ${CODE}</span>` : ""}
         ${f.deal ? `<span class="chip deal">${f.deal}</span>` : ""}
         <button class="btn sm ghost" onclick="copyCode()">Copy code</button>
-        <a class="btn sm" href="${f.link}" target="_blank" rel="noopener sponsored">Buy Now</a>
+        <a class="btn sm buy" href="${buyUrl(f)}" target="_blank" rel="noopener sponsored">Buy Now</a>
       </div>
     </div>`;
 
@@ -109,7 +109,7 @@
           <div class="ptsrow"><span>Reward points</span><b>${STAR}${p == null ? rateText(f) : "+" + p}</b></div>
         </div>
         <a class="link-rules" href="faq.html#${f.id}">View ${f.short} rules</a>
-        <a class="btn" href="${f.link}" target="_blank" rel="noopener sponsored">Start with ${k == null ? f.short : k + "K"}</a>
+        <a class="btn buy" href="${buyUrl(f)}" target="_blank" rel="noopener sponsored">Start with ${k == null ? f.short : k + "K"}</a>
       </article>`;
   }
 
