@@ -7,7 +7,7 @@
 <meta name="description" content="Log in to your AJFX account to see and redeem your reward points.">
 
 <meta name="theme-color" content="#050507">
-<link rel="stylesheet" href="styles.css?v=45">
+<link rel="stylesheet" href="styles.css?v=46">
 </head>
 <body class="tf acct-page login-page">
 <div class="bg"><div class="orb a"></div><div class="orb b"></div><div class="orb c"></div></div>
@@ -64,16 +64,17 @@
 <footer class="tfoot" id="siteFooter"></footer>
 
 <div class="toast" id="toast">Code <b>AJFX</b> copied ✓</div>
-<script src="firebase-config.js?v=45"></script>
-<script src="auth.js?v=45"></script>
-<script src="firms.js?v=45"></script>
+<script src="firebase-config.js?v=46"></script>
+<script src="auth.js?v=46"></script>
+<script src="firms.js?v=46"></script>
 <script>
   buildNav(); buildFooter(); initFx();
   document.getElementById("demoNote").innerHTML = demoBanner();
   document.getElementById("authDiscord").href = DISCORD.url;
   const next = new URLSearchParams(location.search).get("next") || "dashboard.html";
   const safeNext = /^[\w\-]+\.html(\?[\w=&.\-%]*)?$/.test(next) ? next : "dashboard.html";
-  AJ.onUser(u => { if (u) location.replace(safeNext); });
+  let busy = false;
+  AJ.onUser(u => { if (u && !busy) location.replace(safeNext); });
 
   let mode = new URLSearchParams(location.search).get("m") === "up" ? "up" : "in";
   const $ = id => document.getElementById(id), msg = $("aMsg");
@@ -92,8 +93,8 @@
 
   const say = (t, ok) => { msg.textContent = t; msg.className = "formmsg " + (ok ? "ok" : "err"); };
   async function run(fn, btn) {
-    btn.disabled = true; const t = btn.textContent; btn.textContent = "Please wait…";
-    try { await fn(); } catch (e) { say(e.message); } finally { btn.disabled = false; btn.textContent = t; }
+    btn.disabled = true; busy = true; const t = btn.textContent; btn.textContent = "Please wait…";
+    try { await fn(); if (AJ.user) return location.replace(safeNext); } catch (e) { say(e.message); } finally { busy = false; btn.disabled = false; btn.textContent = t; }
   }
   $("authForm").onsubmit = e => {
     e.preventDefault();

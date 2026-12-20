@@ -14,4 +14,9 @@
      appId: "1:1234567890:web:abc123"
    };
    ===================================================================== */
-window.AJ_FIREBASE = null;
+window.AJ_FIREBASE = {
+  apiKey: "AIzaSyD21sDFkviAhLISbsVuaX4Ghys_Lh_07xw",
+  authDomain: "ajfx-rewards.firebaseapp.com",
+  projectId: "ajfx-rewards",
+  appId: "1:139269441472:web:961ecc13e040fa138b6a25"
+};
