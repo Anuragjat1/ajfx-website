@@ -218,6 +218,12 @@ const AJ = (() => {
       return new Error(m[e && e.code] || (e && e.message) || "Something went wrong.");
     };
     const wrap = fn => async (...a) => { try { return await fn(...a); } catch (e) { throw nice(e); } };
+    // Emails (see mailer/): fire-and-forget, a failed email never blocks the action itself.
+    const notify = (type, id) => {
+      const url = window.AJ_MAILER; if (!url || !auth.currentUser) return;
+      auth.currentUser.getIdToken().then(t => fetch(url.replace(/\/$/, "") + "/notify", { method: "POST", headers: { authorization: "Bearer " + t, "content-type": "application/json" }, body: JSON.stringify({ type, id }) }))
+        .then(r => r && !r.ok && r.text().then(x => console.warn("email not sent:", x))).catch(e => console.warn("email not sent:", e));
+    };
     const saveProfile = (u, isNew) => {
       const d = { name: u.displayName || u.email.split("@")[0], email: u.email };
       const ref = isNew && pendingRef(u.uid); if (ref) d.referredBy = ref;
@@ -269,9 +275,9 @@ const AJ = (() => {
         return () => { a(); b(); d(); x(); k(); };
       },
       watchGiveaways(cb) { return db.collection("giveaways").onSnapshot(s => cb(rows(s)), e => { console.warn(e); cb([]); }); },
-      adjust: wrap(async (uid, points, reason) => { await db.collection("adjustments").add({ uid, points, reason, by: user.email, created: FV.serverTimestamp() }); }),
+      adjust: wrap(async (uid, points, reason) => { const ref = await db.collection("adjustments").add({ uid, points, reason, by: user.email, created: FV.serverTimestamp() }); notify("bonus", ref.id); }),
       saveGiveaway: wrap(async (d, gid) => { if (gid) await db.collection("giveaways").doc(gid).update(d); else await db.collection("giveaways").add({ ...d, winners: [], created: FV.serverTimestamp() }); }),
-      setGiveaway: wrap(async (gid, patch) => { await db.collection("giveaways").doc(gid).update(patch); }),
+      setGiveaway: wrap(async (gid, patch) => { await db.collection("giveaways").doc(gid).update(patch); if (patch.winners && patch.winners.length) notify("giveaway_won", gid); }),
       deleteGiveaway: wrap(async gid => { await db.collection("giveaways").doc(gid).delete(); }),
       submitClaim: wrap(async d => {
         const { receipt, ...rest } = d, ref = db.collection("claims").doc(), b = db.batch();
@@ -283,15 +289,18 @@ const AJ = (() => {
       redeem: wrap(async d => {
         const [cs, rs, fs, js] = await Promise.all([db.collection("claims").where("uid", "==", user.uid).get(), db.collection("redemptions").where("uid", "==", user.uid).get(), db.collection("refcredits").where("uid", "==", user.uid).get(), db.collection("adjustments").where("uid", "==", user.uid).get()]);
         const r = checkRedeem(d, totals(rows(cs), rows(rs), rows(fs), rows(js)).available);
-        await db.collection("redemptions").add({ ...r, uid: user.uid, email: user.email, name: user.name, status: "pending", created: FV.serverTimestamp() });
+        const ref = await db.collection("redemptions").add({ ...r, uid: user.uid, email: user.email, name: user.name, status: "pending", created: FV.serverTimestamp() });
+        notify("payout_requested", ref.id);
+        return ref.id;
       }),
       setClaim: wrap(async (id, patch, credit) => {
         const b = db.batch(), rc = db.collection("refcredits").doc(id);
         b.update(db.collection("claims").doc(id), { ...patch, reviewed: FV.serverTimestamp() });
         if (credit && patch.status === "approved") b.set(rc, { ...credit, created: FV.serverTimestamp() }); else b.delete(rc);
         await b.commit();
+        if (patch.status === "approved" || patch.status === "rejected") notify("receipt_" + patch.status, id);
       }),
-      setRedeem: wrap(async (id, patch) => { await db.collection("redemptions").doc(id).update({ ...patch, reviewed: FV.serverTimestamp() }); }),
+      setRedeem: wrap(async (id, patch) => { await db.collection("redemptions").doc(id).update({ ...patch, reviewed: FV.serverTimestamp() }); if (patch.status === "paid" || patch.status === "rejected") notify("payout_" + patch.status, id); }),
     };
   })();
 

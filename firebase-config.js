@@ -20,3 +20,8 @@ window.AJ_FIREBASE = {
   projectId: "ajfx-rewards",
   appId: "1:139269441472:web:961ecc13e040fa138b6a25"
 };
+
+/* Email server (mailer/ folder, a Cloudflare Worker). Sends members an email
+   when a payout is requested/paid/declined, a receipt is approved/rejected,
+   bonus points are given or they win a giveaway. Leave empty to turn emails off. */
+window.AJ_MAILER = "https://ajfx-mailer.ajfx.workers.dev";

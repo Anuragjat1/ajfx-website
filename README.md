@@ -57,3 +57,17 @@ Then open http://localhost:5517.
 - Firm logos belong to their respective firms and are used to identify partner firms.
 
 Trading involves risk. Nothing on this site is financial advice.
+
+## Emails (mailer/)
+
+Members get an email when they request a payout, when it is paid or declined, when a receipt is
+approved or rejected, when they get bonus points and when they win a giveaway.
+
+- `mailer/worker.js` is a Cloudflare Worker (free plan) at https://ajfx-mailer.ajfx.workers.dev.
+  It checks the member's Firebase login, reads the record with that login (so the database rules
+  apply) and sends the email through Resend from `rewards@anuragjat.com`.
+- Resend free plan: 3,000 emails/month, 100/day. The domain is verified with 3 DNS records on
+  Squarespace (`resend._domainkey` TXT, `send` and `rsend` CNAMEs); the Zoho mail records are separate.
+- The Resend key is a Cloudflare secret, never in this repo. To change it:
+  `cd mailer && npx wrangler secret put RESEND_API_KEY`. To redeploy after editing: `npx wrangler deploy`.
+- Turn emails off by setting `window.AJ_MAILER = ""` in `firebase-config.js`.
