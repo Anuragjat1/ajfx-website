@@ -310,6 +310,42 @@ function buildFooter() {
     </div>`;
 }
 
+/* ---------- Christmas season: on from 1 Dec to 6 Jan, off by itself after.
+   Test any day with ?xmas=1 (or ?xmas=0 to hide it). ---------- */
+const XMAS = (() => {
+  const q = new URLSearchParams(location.search).get("xmas");
+  if (q === "1" || q === "0") return q === "1";
+  const d = new Date(), m = d.getMonth();
+  return m === 11 || (m === 0 && d.getDate() <= 6);
+})();
+const HAT_SVG = '<svg viewBox="0 0 40 34" aria-hidden="true"><path d="M5 26 C9 12 17 3 27 4 C33 5 36 10 37 17 C33 13 29 12 26 14 C23 17 22 22 23 26 Z" fill="#e0313f"/><path d="M27 4 C33 5 36 10 37 17 C35 14 32 12 29 12 Z" fill="#b51f2c"/><rect x="2" y="24" width="24" height="8" rx="4" fill="#f4f7fb"/><circle cx="37" cy="19" r="4.2" fill="#f4f7fb"/></svg>';
+function addXmas() {
+  if (!XMAS || document.body.classList.contains("xmas")) return;
+  document.body.classList.add("xmas");
+  // Santa hat on the header logo
+  const brand = document.querySelector(".topnav .brand, header .brand");
+  if (brand && !brand.querySelector(".xmas-hat")) brand.insertAdjacentHTML("afterbegin", `<span class="xmas-hat">${HAT_SVG}</span>`);
+  // String lights hanging under the top bar
+  const bar = document.querySelector(".annc");
+  if (!bar || bar.querySelector(".xmas-lights")) return;
+  const box = document.createElement("div"); box.className = "xmas-lights"; box.setAttribute("aria-hidden", "true");
+  bar.appendChild(box);
+  const cols = ["#ff4d5e", "#3ee08f", "#ffd24d", "#3fd8ff", "#ff8be0"];
+  const draw = () => {
+    const W = bar.clientWidth, gap = W < 600 ? 46 : 62, n = Math.max(4, Math.floor(W / gap)), step = W / n;
+    let wire = `M0 1`, bulbs = "";
+    for (let i = 0; i < n; i++) {
+      const x0 = i * step, x1 = x0 + step, mx = x0 + step / 2;
+      wire += ` Q${mx} 10 ${x1} 1`;
+      if (mx < 90) continue; // keep the logo (and its hat) clear
+      const c = cols[i % cols.length];
+      bulbs += `<g class="xb" style="--c:${c};animation-delay:${(i * 0.37 % 2.4).toFixed(2)}s" transform="translate(${mx} 5)"><rect x="-2.2" y="0" width="4.4" height="3.4" rx="1" fill="#4a5560"/><ellipse cx="0" cy="8" rx="3.7" ry="5.4" fill="${c}"/><ellipse cx="-1.2" cy="6.4" rx="1" ry="1.8" fill="#fff" opacity=".55"/></g>`;
+    }
+    box.innerHTML = `<svg width="${W}" height="22" viewBox="0 0 ${W} 22"><path d="${wire}" fill="none" stroke="#2c363d" stroke-width="1.4"/>${bulbs}</svg>`;
+  };
+  draw(); let rt; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(draw, 150); });
+}
+
 /* ---------- top-left light + snowfall ---------- */
 function addAtmosphere() {
   if (!document.querySelector(".corner-light")) document.body.insertAdjacentHTML("afterbegin", '<div class="corner-light" aria-hidden="true"></div>');
@@ -323,7 +359,7 @@ function addAtmosphere() {
   function size() {
     dpr = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight;
     cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const n = Math.round(Math.min(140, W * H / 11000));
+    const n = Math.round(XMAS ? Math.min(220, W * H / 6500) : Math.min(140, W * H / 11000));
     while (flakes.length < n) flakes.push(make(false));
     flakes.length = n;
   }
@@ -350,9 +386,10 @@ function buildNav() {
   if (!document.querySelector(".annc")) {
     const bar = document.createElement("div");
     bar.className = "annc";
-    bar.innerHTML = `<span>UP TO 75% OFF PROP FIRM CHALLENGES WITH MY CODE</span><span class="sl">/</span><button onclick="copyCode()">USE CODE: <b>${CODE}</b></button>`;
+    bar.innerHTML = `<span>${XMAS ? "🎄 MERRY CHRISTMAS! " : ""}UP TO 75% OFF PROP FIRM CHALLENGES WITH MY CODE</span><span class="sl">/</span><button onclick="copyCode()">USE CODE: <b>${CODE}</b></button>`;
     document.body.prepend(bar);
   }
+  addXmas();
   if (typeof AJ !== "undefined") AJ.paintNav();
   const menu = document.getElementById("firmMenu");
   if (menu) menu.innerHTML = FIRMS.map(f => `
