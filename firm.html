@@ -6,7 +6,7 @@
 <title>AJFX — Prop Firm Challenges</title>
 <meta name="description" content="Use code AJFX at Funded Next, Funding Pips, Funded Trader Markets, Blue Guardian and Next Level Funded, and earn reward points.">
 <meta name="theme-color" content="#050507">
-<link rel="stylesheet" href="styles.css?v=53">
+<link rel="stylesheet" href="styles.css?v=54">
 </head>
 <body class="tf">
 <div class="bg"><div class="orb a"></div><div class="orb b"></div><div class="orb c"></div></div>
@@ -39,8 +39,8 @@
     <span class="mono-pill">Plans</span>
     <h2>Choose your <em>account size</em></h2>
     <p class="sub">One upfront fee. Prices already include the AJFX discount.</p>
-    <div class="ptabs" id="ptabs"></div>
-    <div class="ptrack-wrap"><div class="ptrack" id="ptrack"></div></div>
+    <div class="hs" id="hsTabs"><div class="ptabs" id="ptabs"></div></div>
+    <div class="ptrack-wrap hs" id="hsTrack"><div class="ptrack" id="ptrack"></div></div>
     <div class="pdots" id="pdots"></div>
   </section>
   <p class="disclaim">Plans and rules from <a id="srcLink" target="_blank" rel="noopener">the firm's website</a>, checked <span id="chk"></span>. <a id="faqLink">Read ${'{'}f.name{'}'} rules & FAQ →</a><br>Prices shown include the AJFX discount. Points are based on what you actually pay.</p>
@@ -58,9 +58,9 @@
 <footer class="tfoot" id="siteFooter"></footer>
 
 <div class="toast" id="toast">Code <b>AJFX</b> copied ✓</div>
-<script src="firebase-config.js?v=53"></script>
-<script src="auth.js?v=53"></script>
-<script src="firms.js?v=53"></script>
+<script src="firebase-config.js?v=54"></script>
+<script src="auth.js?v=54"></script>
+<script src="firms.js?v=54"></script>
 <script>
   const STAR = `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.9 6.6 7.1.6-5.4 4.7 1.6 7-6.2-3.7-6.2 3.7 1.6-7L2 9.2l7.1-.6z"/></svg>`;
   const id = new URLSearchParams(location.search).get("f");
@@ -125,18 +125,40 @@
     const pages = Math.max(1, Math.ceil(track.scrollWidth / track.clientWidth));
     document.getElementById("pdots").innerHTML = pages > 1 ? Array.from({ length: pages }, (_, i) => `<i class="${i ? "" : "on"}"></i>`).join("") : "";
     track.classList.remove("swap"); void track.offsetWidth; track.classList.add("swap");
+    hsTrack.update();
   }
   document.getElementById("ptabs").innerHTML = f.challenges.map((c, i) => {
     const off = offFor(f, c);
     return `<button data-i="${i}"><b>${shortType(c.type)}</b>${off ? `<em>−${off}%</em>` : ""}<small>${c.note}</small></button>`;
   }).join("");
   document.querySelectorAll("#ptabs button").forEach(b => b.addEventListener("click", () => renderPlan(+b.dataset.i)));
+  // Side-scrolling rows: arrow buttons + a soft fade on the side that has more to see.
+  function hscroll(wrap, el) {
+    wrap.insertAdjacentHTML("beforeend", '<button class="hs-btn hs-l" type="button" aria-label="Scroll left">&#8249;</button><button class="hs-btn hs-r" type="button" aria-label="Scroll right">&#8250;</button>');
+    const update = () => {
+      const max = el.scrollWidth - el.clientWidth;
+      wrap.classList.toggle("can-l", el.scrollLeft > 4);
+      wrap.classList.toggle("can-r", el.scrollLeft < max - 4);
+    };
+    wrap.querySelector(".hs-l").addEventListener("click", () => el.scrollBy({ left: -el.clientWidth * .8, behavior: "smooth" }));
+    wrap.querySelector(".hs-r").addEventListener("click", () => el.scrollBy({ left: el.clientWidth * .8, behavior: "smooth" }));
+    el.addEventListener("scroll", update, { passive: true });
+    addEventListener("resize", update);
+    update();
+    return { update };
+  }
+  const hsTabs = hscroll(document.getElementById("hsTabs"), document.getElementById("ptabs"));
+  const hsTrack = hscroll(document.getElementById("hsTrack"), document.getElementById("ptrack"));
+  document.getElementById("pdots").addEventListener("click", e => {
+    const dots = [...document.querySelectorAll("#pdots i")], i = dots.indexOf(e.target), t = document.getElementById("ptrack");
+    if (i >= 0) t.scrollTo({ left: i / Math.max(1, dots.length - 1) * (t.scrollWidth - t.clientWidth), behavior: "smooth" });
+  });
   document.getElementById("ptrack").addEventListener("scroll", e => {
     const t = e.target, dots = document.querySelectorAll("#pdots i");
     const i = Math.round(t.scrollLeft / Math.max(1, t.scrollWidth - t.clientWidth) * (dots.length - 1));
     dots.forEach((d, j) => d.classList.toggle("on", j === i));
   });
-  renderPlan(0);
+  renderPlan(0); hsTabs.update();
   buildNav(); buildFooter(); initFx();
 </script>
 </body>
