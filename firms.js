@@ -75,7 +75,7 @@ const FIRMS = [
     short: "FundingPips",
     logo: "https://www.google.com/s2/favicons?domain=fundingpips.com&sz=128",
     logoFallback: "images/fundingpips.png",
-    link: "https://app.fundingpips.com/register?referral_code=AJFX", // your affiliate link
+    link: "https://fundingpips.com/?referral_code=AJFX", // your affiliate link (homepage; sign-up version: https://app.fundingpips.com/register?referral_code=AJFX)
     home: "https://fundingpips.com",
     site: "https://fundingpips.com/trading-objectives",
     blurb: "3M+ traders. Instant Zero, 1-Step and 2-Step challenges from $5K with up to 100% profit split.",
