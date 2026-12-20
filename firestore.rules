@@ -17,9 +17,15 @@ service cloud.firestore {
 
     match /users/{uid} {
       allow read: if isAdmin() || (signedIn() && me() == uid);
-      allow create, update: if signedIn() && me() == uid
-        && request.resource.data.keys().hasOnly(['name', 'email'])
-        && str(request.resource.data.name, 1, 80);
+      // referredBy (the code of the link they joined from) can only be set when the account is created
+      allow create: if signedIn() && me() == uid
+        && request.resource.data.keys().hasOnly(['name', 'email', 'referredBy'])
+        && str(request.resource.data.name, 1, 80)
+        && (!('referredBy' in request.resource.data) || (str(request.resource.data.referredBy, 6, 12) && request.resource.data.referredBy != me()[0:8]));
+      allow update: if signedIn() && me() == uid
+        && request.resource.data.keys().hasOnly(['name', 'email', 'referredBy'])
+        && str(request.resource.data.name, 1, 80)
+        && request.resource.data.get('referredBy', null) == resource.data.get('referredBy', null);
       allow delete: if false;
     }
 
@@ -55,6 +61,13 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // Referral points: 10% of what a referred friend spends. Written only by admins
+    // when they approve that friend's receipt (document ID = the receipt's claim ID).
+    match /refcredits/{id} {
+      allow read: if isAdmin() || (signedIn() && resource.data.uid == me());
+      allow write: if isAdmin();
+    }
+
     match /redemptions/{id} {
       allow read: if isAdmin() || (signedIn() && resource.data.uid == me());
       allow create: if signedIn()
@@ -64,8 +77,8 @@ service cloud.firestore {
         && request.resource.data.status == 'pending'
         && request.resource.data.created == request.time
         && request.resource.data.points is int && request.resource.data.points >= 10
-        && request.resource.data.method in ['upi', 'usdt', 'paypal']
-        && str(request.resource.data.address, 3, 120)
+        && request.resource.data.method in ['upi', 'bank', 'bep20']
+        && str(request.resource.data.address, 3, 160)
         && request.resource.data.inr == request.resource.data.points * 68;
       allow update: if isAdmin() && request.resource.data.status in ['paid', 'rejected', 'pending'];
       allow delete: if isAdmin();

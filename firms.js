@@ -238,7 +238,8 @@ const GENERAL_FAQ = [
   ["How much do I save with AJFX?", "Funding Pips 23% off · Blue Guardian 40% off · Funded Trader Markets 75% off challenges and 50% off Instant · Next Level Funded 55% off plus Buy 1 Get 1 Free · Funded Next: same as their current site offer (2nd account 10% off, 3rd 15% off)."],
   ["How do reward points work?", `You get 1 point for every $${DOLLARS_PER_POINT} you pay for a challenge bought with code AJFX (Funding Pips: 1 point for every $25). A $250 challenge earns 25 points, or 10 points at Funding Pips.`],
   ["How do I claim my points?", "After you buy, go to the Rewards page and submit your receipt or order confirmation with the amount you paid. Points are added once it's checked."],
-  ["What can I spend points on?", "Redemption details are coming soon."], // TODO: say what points can be redeemed for
+  ["What can I spend points on?", "Cash them out from your dashboard: 1 point = ₹68 by UPI or bank transfer, or $0.80 in USDT (BEP20). The minimum is 10 points, and payouts are usually sent within 3 working days."],
+  ["How does Refer & earn work?", "Every member gets a personal link on their dashboard. When a friend signs up from your link and buys a challenge, you get 10% of what they paid as points once their receipt is approved. A friend's $200 challenge earns you 25 points (₹1,700)."],
   ["Are these prices exact?", `Prices and sale prices come from each firm's website, checked on ${CHECKED}. Sales end and prices change often, so the checkout price is what counts.`],
   ["Is this financial advice?", "No. Prop firm challenges are simulated trading evaluations and most traders don't pass. Only trade with money you can afford to lose and read each firm's full rules before buying."],
 ];

@@ -7,7 +7,7 @@
 <meta name="description" content="Your AJFX reward points, receipts and payouts.">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#050507">
-<link rel="stylesheet" href="styles.css?v=49">
+<link rel="stylesheet" href="styles.css?v=50">
 </head>
 <body class="tf acct-page dashboard-page">
 <div class="bg"><div class="orb a"></div><div class="orb b"></div><div class="orb c"></div></div>
@@ -47,21 +47,33 @@
     </div>
   </section>
 
-  <section class="stat-row">
+  <section class="stat-row stat5">
     <div class="stat-card main">
       <span class="lbl">Available points</span>
       <strong id="sAvail">0</strong>
       <span class="worth" id="sWorth">≈ ₹0 · $0.00</span>
     </div>
-    <div class="stat-card"><span class="lbl">Under review</span><strong id="sPend">0</strong><span class="worth">from receipts being checked</span></div>
-    <div class="stat-card"><span class="lbl">Total earned</span><strong id="sEarn">0</strong><span class="worth">approved receipts</span></div>
-    <div class="stat-card"><span class="lbl">Redeemed</span><strong id="sSpent">0</strong><span class="worth" id="sPaid">₹0 paid out</span></div>
+    <div class="stat-card"><span class="lbl">Accounts bought</span><strong id="sAcc">0</strong><span class="worth" id="sCap">$0 total capital</span></div>
+    <div class="stat-card"><span class="lbl">Under review</span><strong id="sPend">0</strong><span class="worth">points from receipts being checked</span></div>
+    <div class="stat-card"><span class="lbl">Total earned</span><strong id="sEarn">0</strong><span class="worth" id="sEarnSplit">from your accounts</span></div>
+    <div class="stat-card"><span class="lbl">Redeemed</span><strong id="sSpent">0</strong><span class="worth" id="sPaid">0 pts paid out</span></div>
+  </section>
+
+  <section class="glass accts">
+    <div class="accts-head">
+      <div><h2 class="card-h">My accounts</h2><p class="sub sm" id="accSub">Every challenge you bought with code AJFX.</p></div>
+      <div class="seg acc-filter" id="accFilter"><button class="on" data-f="all">All</button><button data-f="approved">Approved</button><button data-f="pending">Under review</button></div>
+    </div>
+    <div class="accts-body">
+      <div class="acc-grid" id="accGrid"></div>
+      <aside class="acc-side" id="accSide"></aside>
+    </div>
   </section>
 
   <section class="dash-grid">
     <form class="glass redeem" id="rdForm" novalidate>
       <h2 class="card-h">Redeem points</h2>
-      <p class="rate"><b>1 point = ₹68</b> (UPI) · <b>$0.80</b> (USDT / PayPal) · minimum <span id="minPts"></span> points</p>
+      <p class="rate"><b>1 point = ₹68</b> (UPI / bank) · <b>$0.80</b> (USDT BEP20) · minimum <span id="minPts"></span> points</p>
       <div class="fld">
         <label for="rdPts">Points to redeem</label>
         <div class="inline">
@@ -73,26 +85,39 @@
         <label>Get paid with</label>
         <div class="pay-opts" id="payOpts"></div>
       </div>
-      <div class="fld"><label for="rdAddr" id="rdAddrLbl">UPI ID</label><input id="rdAddr" autocomplete="off" spellcheck="false"></div>
+      <div class="fld" id="addrFld"><label for="rdAddr" id="rdAddrLbl">UPI ID</label><input id="rdAddr" autocomplete="off" spellcheck="false"></div>
+      <div class="bank-flds" id="bankFlds" hidden>
+        <div class="fld"><label for="bkHolder">Account holder name</label><input id="bkHolder" autocomplete="off" placeholder="As written on the bank account"></div>
+        <div class="fld"><label for="bkAcc">Account number</label><input id="bkAcc" inputmode="numeric" autocomplete="off" spellcheck="false"></div>
+        <div class="fld"><label for="bkAcc2">Re-enter account number</label><input id="bkAcc2" inputmode="numeric" autocomplete="off" spellcheck="false"></div>
+        <div class="fld"><label for="bkIfsc">IFSC code</label><input id="bkIfsc" autocomplete="off" spellcheck="false" placeholder="e.g. HDFC0001234" style="text-transform:uppercase"></div>
+      </div>
       <div class="you-get"><span>You'll receive</span><strong id="rdGet">₹0</strong></div>
       <button class="btn full" type="submit" id="rdGo">Request payout</button>
       <p class="formmsg" id="rdMsg" role="status"></p>
-      <p class="fine">Payouts are checked and sent by hand, usually within 3 working days. Double-check your details: payments sent to a wrong UPI ID or wallet can't be reversed.</p>
+      <p class="fine">Payouts are checked and sent by hand, usually within 3 working days. Double-check your details: money sent to a wrong UPI ID, bank account or wallet can't be reversed. USDT is sent on BNB Smart Chain (BEP20) only.</p>
     </form>
 
-    <div class="glass how-earn">
-      <h2 class="card-h">How to earn more</h2>
-      <ol class="earn-steps">
-        <li><b>Buy a challenge with code AJFX</b><span>Any of my 5 partner firms.</span></li>
-        <li><b>Submit the receipt</b><span>From the Rewards page while logged in.</span></li>
-        <li><b>Points land here</b><span>As soon as your receipt is approved. This page updates live.</span></li>
-      </ol>
-      <a class="btn sm" href="index.html#firms">Browse firms</a>
+    <div class="glass refer" id="referCard">
+      <div class="ref-top"><h2 class="card-h">Refer &amp; earn</h2><span class="ref-badge">10%</span></div>
+      <p class="ref-lead">Share your link. When a friend joins through it and buys a challenge, <b>you get 10% of what they paid</b> as points.</p>
+      <div class="ref-link"><input id="refLink" readonly><button type="button" class="btn sm" id="refCopy">Copy</button></div>
+      <div class="ref-share">
+        <a id="shWa" target="_blank" rel="noopener">WhatsApp</a>
+        <a id="shTg" target="_blank" rel="noopener">Telegram</a>
+        <a id="shX" target="_blank" rel="noopener">X</a>
+      </div>
+      <div class="ref-stats">
+        <div><strong id="rfBuys">0</strong><span>friend purchases</span></div>
+        <div><strong id="rfPts">0</strong><span>points earned</span></div>
+        <div><strong id="rfVal">₹0</strong><span>worth</span></div>
+      </div>
+      <p class="fine">Example: a friend buys a $200 challenge → you get <b id="refEx">25</b> points. Your friend needs to sign up from your link and submit their receipt; you're credited when it's approved.</p>
     </div>
   </section>
 
   <section class="glass hist">
-    <div class="hist-tabs seg"><button class="on" data-t="claims">Receipts <em id="cCount">0</em></button><button data-t="reds">Payouts <em id="rCount">0</em></button></div>
+    <div class="hist-tabs seg"><button class="on" data-t="claims">Receipts <em id="cCount">0</em></button><button data-t="reds">Payouts <em id="rCount">0</em></button><button data-t="refs">Referrals <em id="fCount">0</em></button></div>
     <div id="histBody"></div>
   </section>
 </div>
@@ -100,68 +125,132 @@
 <footer class="tfoot" id="siteFooter"></footer>
 
 <div class="toast" id="toast">Code <b>AJFX</b> copied ✓</div>
-<script src="firebase-config.js?v=49"></script>
-<script src="auth.js?v=49"></script>
-<script src="firms.js?v=49"></script>
+<script src="firebase-config.js?v=50"></script>
+<script src="auth.js?v=50"></script>
+<script src="firms.js?v=50"></script>
 <script>
   buildNav(); buildFooter(); initFx();
   document.getElementById("demoNote").innerHTML = demoBanner();
   const $ = id => document.getElementById(id);
   $("minPts").textContent = MIN_REDEEM;
-  let method = "upi", avail = 0, claims = [], reds = [], tab = "claims", stop = null;
+  $("refEx").textContent = refPointsFor(200);
+  let method = "upi", avail = 0, claims = [], reds = [], refs = [], tab = "claims", accF = "all", stop = null;
 
-  $("payOpts").innerHTML = PAYOUTS.map(p => `<button type="button" data-p="${p.id}" class="${p.id === method ? "on" : ""}">${p.name}</button>`).join("");
+  /* ---------- payout form ---------- */
+  $("payOpts").innerHTML = PAYOUTS.map(p => `<button type="button" data-p="${p.id}">${p.name}</button>`).join("");
   function setMethod(m) {
     method = m; const p = PAYOUTS.find(x => x.id === m);
     document.querySelectorAll("#payOpts button").forEach(b => b.classList.toggle("on", b.dataset.p === m));
+    $("addrFld").hidden = m === "bank"; $("bankFlds").hidden = m !== "bank";
     $("rdAddrLbl").textContent = p.label; $("rdAddr").placeholder = p.ph; $("rdAddr").value = "";
     showGet();
   }
   document.querySelectorAll("#payOpts button").forEach(b => b.onclick = () => setMethod(b.dataset.p));
   function showGet() {
-    const n = Math.max(0, Math.floor(+$("rdPts").value || 0)), p = PAYOUTS.find(x => x.id === method);
-    $("rdGet").textContent = p.cur === "inr" ? fmtINR(n * POINT_INR) : fmtUSD(n * POINT_USD);
+    const n = Math.max(0, Math.floor(+$("rdPts").value || 0));
+    $("rdGet").textContent = payoutInr(method) ? fmtINR(n * POINT_INR) : fmtUSD(n * POINT_USD);
   }
   $("rdPts").oninput = showGet;
   $("rdAll").onclick = () => { $("rdPts").value = avail; showGet(); };
   setMethod("upi");
 
   // count-up so new points feel live
-  function bump(el, to) {
+  function bump(el, to, fmt = n => n.toLocaleString("en-IN")) {
     const from = +el.dataset.v || 0; el.dataset.v = to;
-    if (from === to) { el.textContent = to.toLocaleString("en-IN"); return; }
+    if (from === to) { el.textContent = fmt(to); return; }
     const t0 = performance.now(), d = 700;
-    (function step(t) { const k = Math.min(1, (t - t0) / d); el.textContent = Math.round(from + (to - from) * (1 - Math.pow(1 - k, 3))).toLocaleString("en-IN"); if (k < 1) requestAnimationFrame(step); })(t0);
-    if (from) { el.closest(".stat-card").classList.remove("flash"); void el.offsetWidth; el.closest(".stat-card").classList.add("flash"); }
+    (function step(t) { const k = Math.min(1, (t - t0) / d); el.textContent = fmt(Math.round(from + (to - from) * (1 - Math.pow(1 - k, 3)))); if (k < 1) requestAnimationFrame(step); })(t0);
+    const card = el.closest(".stat-card"); if (from && card) { card.classList.remove("flash"); void el.offsetWidth; card.classList.add("flash"); }
   }
 
+  /* ---------- accounts ---------- */
+  const firmOf = c => FIRMS.find(f => f.id === c.firm) || { id: c.firm, name: c.firmName || c.firm, short: c.firmName || c.firm };
+  function splitChal(ch) {
+    const parts = String(ch || "").split(" · "), size = parts.length > 1 ? parts.pop() : "", type = parts.join(" · ") || ch;
+    const m = /\$(\d+(?:\.\d+)?)K/i.exec(size); return { type, size: size || "—", usd: m ? +m[1] * 1000 : 0 };
+  }
+  const shortDate = ms => ms ? new Date(ms).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "2-digit" }) : "—";
+  const fmtCap = n => n >= 1e6 ? "$" + (n / 1e6).toFixed(n % 1e6 ? 2 : 0).replace(/\.?0+$/, "") + "M" : "$" + Math.round(n / 1000) + "K";
+  function paintAccounts() {
+    const live = claims.filter(c => c.status !== "rejected"), list = claims.filter(c => accF === "all" || c.status === accF);
+    const byNew = [...list].sort((x, y) => y.created - x.created);
+    $("accGrid").innerHTML = byNew.length ? byNew.map(c => {
+      const f = firmOf(c), s = splitChal(c.challenge);
+      return `<div class="acc-card st-${esc(c.status)}">
+        <div class="acc-top"><span class="acc-firm">${f.logo || TILES[f.id] ? logoTag(f, "", true) : ""}<b>${esc(f.short || f.name)}</b></span></div>
+        <div class="acc-size">${esc(s.size)}</div>
+        <div class="acc-type">${esc(s.type)}</div>
+        <div class="acc-meta">
+          <span><small>Paid</small>${fmtUSD(c.amount)}</span>
+          <span><small>Points</small>${c.status === "approved" ? "+" + c.points : c.status === "pending" ? "~" + c.estPoints : "—"}</span>
+          <span><small>Bought</small>${shortDate(c.created)}</span>
+        </div>
+        <div class="acc-foot"><span class="acc-order">Order #${esc(c.order)}${c.note ? ` · ${esc(c.note)}` : ""}</span>${statusChip(c.status)}</div>
+      </div>`; }).join("")
+      : `<div class="empty"><b>${claims.length ? "Nothing here" : "No accounts yet"}</b><span>${claims.length ? "No accounts with this status." : "Buy a challenge with code AJFX, then submit the receipt. Your account shows up here."}</span>${claims.length ? "" : `<a class="btn sm" href="index.html#firms">Browse firms</a>`}</div>`;
+
+    // portfolio summary
+    const cap = live.reduce((a, c) => a + splitChal(c.challenge).usd, 0), spent = live.reduce((a, c) => a + (+c.amount || 0), 0);
+    const per = {}; live.forEach(c => { const k = c.firm; (per[k] ||= { f: firmOf(c), n: 0, cap: 0 }); per[k].n++; per[k].cap += splitChal(c.challenge).usd; });
+    const rows = Object.values(per).sort((a, b) => b.cap - a.cap), top = Math.max(1, ...rows.map(r => r.cap));
+    const biggest = live.reduce((m, c) => Math.max(m, splitChal(c.challenge).usd), 0);
+    $("accSide").innerHTML = live.length ? `
+      <div class="pf-tot"><span>Total capital</span><strong>${fmtCap(cap)}</strong><small>${live.length} account${live.length > 1 ? "s" : ""} · ${fmtUSD(spent)} spent</small></div>
+      <div class="pf-bars">${rows.map(r => `<div class="pf-row"><div class="pf-l"><span>${esc(r.f.short || r.f.name)}</span><span>${r.n} · ${fmtCap(r.cap)}</span></div><div class="pf-bar"><i style="width:${Math.max(6, r.cap / top * 100)}%"></i></div></div>`).join("")}</div>
+      <div class="pf-mini"><div><small>Biggest account</small><b>${biggest ? fmtCap(biggest) : "—"}</b></div><div><small>Firms</small><b>${rows.length}</b></div></div>`
+      : `<div class="pf-tot"><span>Total capital</span><strong>$0</strong><small>Your first account starts the count.</small></div>`;
+    $("accSub").textContent = live.length ? `${live.length} account${live.length > 1 ? "s" : ""} bought with code AJFX · ${fmtCap(cap)} in total` : "Every challenge you bought with code AJFX.";
+    return { n: live.length, cap };
+  }
+  document.querySelectorAll("#accFilter button").forEach(b => b.onclick = () => { accF = b.dataset.f; document.querySelectorAll("#accFilter button").forEach(x => x.classList.toggle("on", x === b)); paintAccounts(); });
+
+  /* ---------- everything ---------- */
   function paint() {
-    const t = AJ.totals(claims, reds); avail = t.available;
-    bump($("sAvail"), t.available); bump($("sPend"), t.pending); bump($("sEarn"), t.earned); bump($("sSpent"), t.spent);
+    const t = AJ.totals(claims, reds, refs); avail = t.available;
+    const a = paintAccounts();
+    bump($("sAvail"), t.available); bump($("sAcc"), a.n); bump($("sPend"), t.pending); bump($("sEarn"), t.earned); bump($("sSpent"), t.spent);
+    $("sCap").textContent = `${fmtCap(a.cap)} total capital`;
     $("sWorth").textContent = `≈ ${fmtINR(t.available * POINT_INR)} · ${fmtUSD(t.available * POINT_USD)}`;
+    $("sEarnSplit").textContent = t.ref ? `${t.own} accounts + ${t.ref} referrals` : "from your accounts";
     $("sPaid").textContent = `${t.paid} pts paid out`;
     $("rdPts").max = avail;
-    $("cCount").textContent = claims.length; $("rCount").textContent = reds.length;
+    $("rfBuys").textContent = refs.length; $("rfPts").textContent = t.ref.toLocaleString("en-IN"); $("rfVal").textContent = fmtINR(t.ref * POINT_INR);
+    $("cCount").textContent = claims.length; $("rCount").textContent = reds.length; $("fCount").textContent = refs.length;
     const byNew = a => [...a].sort((x, y) => y.created - x.created);
     if (tab === "claims") {
       $("histBody").innerHTML = claims.length ? `<div class="tbl"><div class="tr th"><span>Date</span><span>Firm & challenge</span><span>Paid</span><span>Points</span><span>Status</span></div>${byNew(claims).map(c => `
         <div class="tr"><span>${fmtDate(c.created)}</span><span><b>${esc(c.firmName || c.firm)}</b><small>${esc(c.challenge)} · #${esc(c.order)}</small></span>
         <span>${fmtUSD(c.amount)}</span><span class="tpts">${c.status === "approved" ? "+" + c.points : c.status === "pending" ? "~" + c.estPoints : "—"}</span><span>${statusChip(c.status)}${c.note ? `<small>${esc(c.note)}</small>` : ""}</span></div>`).join("")}</div>`
         : `<div class="empty"><b>No receipts yet</b><span>Bought a challenge with code AJFX? Submit the receipt to get your points.</span><a class="btn sm" href="rewards.html#submit">Submit a receipt</a></div>`;
-    } else {
-      const lbl = id => (PAYOUTS.find(p => p.id === id) || {}).name || id;
-      const mask = a => a.length > 14 ? a.slice(0, 6) + "…" + a.slice(-5) : a;
+    } else if (tab === "reds") {
+      const mask = a => a.length > 22 ? a.slice(0, 10) + "…" + a.slice(-6) : a;
       $("histBody").innerHTML = reds.length ? `<div class="tbl"><div class="tr th"><span>Date</span><span>Paid to</span><span>Value</span><span>Points</span><span>Status</span></div>${byNew(reds).map(r => `
-        <div class="tr"><span>${fmtDate(r.created)}</span><span><b>${esc(lbl(r.method))}</b><small>${esc(mask(r.address))}</small></span>
-        <span>${r.method === "upi" ? fmtINR(r.inr) : fmtUSD(r.usd)}</span><span class="tpts">−${r.points}</span><span>${statusChip(r.status)}${r.note ? `<small>${esc(r.note)}</small>` : ""}</span></div>`).join("")}</div>`
+        <div class="tr"><span>${fmtDate(r.created)}</span><span><b>${esc(payoutName(r.method))}</b><small>${esc(mask(r.address))}</small></span>
+        <span>${payoutInr(r.method) || r.method === "upi" ? fmtINR(r.inr) : fmtUSD(r.usd)}</span><span class="tpts">−${r.points}</span><span>${statusChip(r.status)}${r.note ? `<small>${esc(r.note)}</small>` : ""}</span></div>`).join("")}</div>`
         : `<div class="empty"><b>No payouts yet</b><span>Once you have ${MIN_REDEEM}+ points you can redeem them above.</span></div>`;
+    } else {
+      $("histBody").innerHTML = refs.length ? `<div class="tbl"><div class="tr th"><span>Date</span><span>Friend</span><span>They bought</span><span>Points</span><span>Status</span></div>${byNew(refs).map(r => `
+        <div class="tr"><span>${fmtDate(r.created)}</span><span><b>${esc(r.fromName || "A friend")}</b></span><span><b>${esc(r.firmName || r.firm)}</b><small>${esc(r.challenge)} · ${fmtUSD(r.amount)}</small></span>
+        <span class="tpts">+${r.points}</span><span>${statusChip("approved")}</span></div>`).join("")}</div>`
+        : `<div class="empty"><b>No referrals yet</b><span>Share your link above. When a friend buys a challenge, you get 10% of it as points.</span></div>`;
     }
   }
   document.querySelectorAll(".hist-tabs button").forEach(b => b.onclick = () => { tab = b.dataset.t; document.querySelectorAll(".hist-tabs button").forEach(x => x.classList.toggle("on", x === b)); paint(); });
 
+  /* ---------- referral link ---------- */
+  function setupRefer(u) {
+    const link = location.origin + "/?ref=" + refCodeOf(u.uid), txt = `Get up to 75% off prop firm challenges with code AJFX: ${link}`;
+    $("refLink").value = link;
+    $("shWa").href = "https://wa.me/?text=" + encodeURIComponent(txt);
+    $("shTg").href = "https://t.me/share/url?url=" + encodeURIComponent(link) + "&text=" + encodeURIComponent("Get up to 75% off prop firm challenges with code AJFX");
+    $("shX").href = "https://x.com/intent/post?text=" + encodeURIComponent(txt);
+    $("refCopy").onclick = () => { navigator.clipboard?.writeText(link); $("refCopy").textContent = "Copied ✓"; setTimeout(() => $("refCopy").textContent = "Copy", 1800); };
+  }
+
   requireLogin().then(u => {
     $("uName").textContent = u.name; $("uEmail").textContent = u.email;
-    stop = AJ.watchMine((c, r) => { claims = c; reds = r; paint(); });
+    setupRefer(u);
+    stop = AJ.watchMine((c, r, f) => { claims = c; reds = r; refs = f || []; paint(); });
     AJ.isAdmin().then(a => { $("adminBtn").hidden = !a; });
   });
   AJ.onUser(u => { if (!u && stop) location.replace("login.html"); });
@@ -172,9 +261,10 @@
     const msg = $("rdMsg"), btn = $("rdGo");
     btn.disabled = true; msg.className = "formmsg"; msg.textContent = "Sending…";
     try {
-      await AJ.redeem({ points: $("rdPts").value, method, address: $("rdAddr").value });
+      await AJ.redeem({ points: $("rdPts").value, method, address: $("rdAddr").value,
+        bank: { holder: $("bkHolder").value, acc: $("bkAcc").value, acc2: $("bkAcc2").value, ifsc: $("bkIfsc").value } });
       msg.className = "formmsg ok"; msg.textContent = "Payout requested ✓ You'll see it under Payouts.";
-      $("rdPts").value = ""; showGet();
+      $("rdPts").value = ""; ["rdAddr", "bkHolder", "bkAcc", "bkAcc2", "bkIfsc"].forEach(k => $(k).value = ""); showGet();
       tab = "reds"; document.querySelectorAll(".hist-tabs button").forEach(x => x.classList.toggle("on", x.dataset.t === "reds")); paint();
     } catch (err) { msg.className = "formmsg err"; msg.textContent = err.message; }
     btn.disabled = false;

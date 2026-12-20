@@ -13,7 +13,7 @@ Partner firms: Funded Next, Funding Pips, Funded Trader Markets (FTM), Blue Guar
 | `rewards.html` | Reward points menu and the receipt form |
 | `faq.html` | Rules and FAQ for every firm |
 | `login.html` | Log in / create account (email or Google) |
-| `dashboard.html` | Member's live points, payout requests (UPI, USDT, PayPal) and history |
+| `dashboard.html` | Member's live points, accounts, payout requests (UPI, bank transfer, USDT BEP20), refer & earn and history |
 | `admin.html` | Your page: approve receipts, see payout requests, mark them paid |
 
 Logins run in **demo mode** until you connect Firebase. Follow **SETUP-LOGIN.md** (about 15 minutes, free).

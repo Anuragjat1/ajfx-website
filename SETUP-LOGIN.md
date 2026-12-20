@@ -41,7 +41,7 @@ Open your site → **Log in → Create account** (or Continue with Google).
 ## How it works day to day
 - A member buys a challenge with code AJFX and submits the receipt on the **Rewards** page (they must be logged in).
 - You see it instantly in **admin.html** → check the receipt → set the points → **Approve**. The member's dashboard updates live.
-- A member requests a payout (UPI, USDT TRC20 or PayPal). Points are held straight away.
+- A member requests a payout (UPI, bank transfer or USDT BEP20). Points are held straight away.
 - You send the money yourself from your UPI app / wallet, then click **Mark paid**. If you **Reject**, the points go back to the member.
 
 ## Settings you can change (in `auth.js`)

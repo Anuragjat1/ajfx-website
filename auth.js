@@ -10,12 +10,35 @@
 const POINT_USD = 0.8;     // 1 point = $0.80
 const POINT_INR = 68;      // 1 point = ₹68 (≈ $0.80)
 const MIN_REDEEM = 10;     // smallest redemption, in points
+const REF_RATE = 0.10;     // referrers earn 10% of what their friends spend, as points
 
 const PAYOUTS = [
-  { id: "upi",    name: "UPI",          label: "UPI ID",              ph: "yourname@okaxis",            cur: "inr" },
-  { id: "usdt",   name: "USDT (TRC20)", label: "USDT wallet address", ph: "T… (TRC20 address)",         cur: "usd" },
-  { id: "paypal", name: "PayPal",       label: "PayPal email",        ph: "you@email.com",              cur: "usd" },
+  { id: "upi",   name: "UPI",           label: "UPI ID",                    ph: "yourname@okaxis",   cur: "inr" },
+  { id: "bank",  name: "Bank transfer", label: "Bank account",              ph: "",                  cur: "inr" },
+  { id: "bep20", name: "USDT (BEP20)",  label: "USDT BEP20 wallet address", ph: "0x… (BNB Smart Chain)", cur: "usd" },
 ];
+// names for payout methods used before (old requests still show properly)
+const PAYOUT_NAMES = { usdt: "USDT (TRC20)", paypal: "PayPal" };
+const payoutName = id => (PAYOUTS.find(p => p.id === id) || {}).name || PAYOUT_NAMES[id] || id;
+const payoutInr = id => (PAYOUTS.find(p => p.id === id) || {}).cur === "inr";
+const refPointsFor = amount => Math.round((+amount || 0) * REF_RATE / POINT_USD);
+const refCodeOf = uid => String(uid || "").slice(0, 8);
+
+/* Referral links: ?ref=CODE on any page is remembered for 60 days,
+   and saved on the account when someone signs up. */
+(() => {
+  try {
+    const r = new URLSearchParams(location.search).get("ref");
+    if (r && /^[A-Za-z0-9]{6,12}$/.test(r)) localStorage.setItem("ajfx_ref", JSON.stringify({ code: r, t: Date.now() }));
+  } catch {}
+})();
+function pendingRef(uid) {
+  try {
+    const r = JSON.parse(localStorage.getItem("ajfx_ref") || "null");
+    if (!r || Date.now() - r.t > 60 * 864e5 || r.code === refCodeOf(uid)) return null;
+    return r.code;
+  } catch { return null; }
+}
 
 const fmtUSD = n => "$" + (+n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const fmtINR = n => "₹" + Math.round(+n).toLocaleString("en-IN");
@@ -53,12 +76,14 @@ const AJ = (() => {
   }
 
   /* ---------- totals from a user's receipts + redemptions ---------- */
-  function totals(claims, reds) {
-    const earned  = claims.filter(c => c.status === "approved").reduce((a, c) => a + (+c.points || 0), 0);
+  function totals(claims, reds, refs = []) {
+    const own     = claims.filter(c => c.status === "approved").reduce((a, c) => a + (+c.points || 0), 0);
+    const ref     = refs.reduce((a, r) => a + (+r.points || 0), 0);
+    const earned  = own + ref;
     const pending = claims.filter(c => c.status === "pending").reduce((a, c) => a + (+c.estPoints || 0), 0);
     const spent   = reds.filter(r => r.status !== "rejected").reduce((a, r) => a + (+r.points || 0), 0);
     const paid    = reds.filter(r => r.status === "paid").reduce((a, r) => a + (+r.points || 0), 0);
-    return { earned, pending, spent, paid, available: Math.max(0, earned - spent) };
+    return { earned, own, ref, pending, spent, paid, available: Math.max(0, earned - spent) };
   }
 
   /* ---------- receipt file → small data URL (no paid storage needed) ---------- */
@@ -82,10 +107,17 @@ const AJ = (() => {
     if (p > available) throw new Error(`You only have ${available} points available.`);
     const m = PAYOUTS.find(x => x.id === d.method);
     if (!m) throw new Error("Choose how you want to be paid.");
-    const a = String(d.address || "").trim();
+    let a = String(d.address || "").trim();
     if (m.id === "upi" && !/^[\w.\-]{2,}@[a-zA-Z][a-zA-Z0-9]{1,}$/.test(a)) throw new Error("That doesn't look like a UPI ID (example: name@okaxis).");
-    if (m.id === "usdt" && !/^T[1-9A-HJ-NP-Za-km-z]{33}$/.test(a)) throw new Error("That doesn't look like a TRC20 address (starts with T, 34 characters).");
-    if (m.id === "paypal" && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(a)) throw new Error("That doesn't look like an email address.");
+    if (m.id === "bep20" && !/^0x[a-fA-F0-9]{40}$/.test(a)) throw new Error("That doesn't look like a BEP20 address (starts with 0x, 42 characters).");
+    if (m.id === "bank") {
+      const b = d.bank || {}, holder = String(b.holder || "").trim().replace(/\s+/g, " "), acc = String(b.acc || "").replace(/\s/g, ""), ifsc = String(b.ifsc || "").trim().toUpperCase();
+      if (holder.length < 3 || holder.length > 60 || !/^[A-Za-z .']+$/.test(holder)) throw new Error("Enter the account holder's name as it is on the bank account.");
+      if (!/^\d{9,18}$/.test(acc)) throw new Error("That doesn't look like a bank account number (9 to 18 digits).");
+      if (String(b.acc2 || "").replace(/\s/g, "") !== acc) throw new Error("The two account numbers don't match.");
+      if (!/^[A-Z]{4}0[A-Z0-9]{6}$/.test(ifsc)) throw new Error("That doesn't look like an IFSC code (example: HDFC0001234).");
+      a = `${holder} · A/C ${acc} · IFSC ${ifsc}`;
+    }
     return { points: p, method: m.id, address: a, usd: +(p * POINT_USD).toFixed(2), inr: p * POINT_INR };
   }
 
@@ -95,11 +127,11 @@ const AJ = (() => {
   const demo = (() => {
     const KEY = "ajfx_demo_v1";
     const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } };
-    const S = () => { const s = load(); s.users ||= {}; s.claims ||= []; s.reds ||= []; s.rcpt ||= {}; return s; };
+    const S = () => { const s = load(); s.users ||= {}; s.claims ||= []; s.reds ||= []; s.rcpt ||= {}; s.refs ||= []; return s; };
     const save = s => { localStorage.setItem(KEY, JSON.stringify(s)); dispatchEvent(new Event("ajfx-demo")); };
     const id = () => Math.random().toString(36).slice(2, 11);
     const hash = async t => { const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("ajfx:" + t)); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, "0")).join(""); };
-    const pub = u => u && { uid: u.uid, email: u.email, name: u.name };
+    const pub = u => u && { uid: u.uid, email: u.email, name: u.name, referredBy: u.referredBy || null, joined: u.joined || null };
     const subs = fn => { const h = () => fn(); addEventListener("ajfx-demo", h); addEventListener("storage", h); h(); return () => { removeEventListener("ajfx-demo", h); removeEventListener("storage", h); }; };
 
     return {
@@ -107,7 +139,8 @@ const AJ = (() => {
       async signUp(name, email, pw) {
         const s = S(); email = email.trim().toLowerCase();
         if (s.users[email]) throw new Error("An account with this email already exists. Log in instead.");
-        const u = { uid: id(), name: name.trim(), email, pw: await hash(pw) };
+        const u = { uid: id(), name: name.trim(), email, pw: await hash(pw), joined: Date.now() };
+        const ref = pendingRef(u.uid); if (ref) u.referredBy = ref;
         s.users[email] = u; s.session = u.uid; save(s); setUser(pub(u));
       },
       async signIn(email, pw) {
@@ -119,8 +152,8 @@ const AJ = (() => {
       async reset() { throw new Error("Password reset emails work once Firebase is connected."); },
       async signOut() { const s = S(); delete s.session; save(s); setUser(null); },
       async isAdmin() { return true; },
-      watchMine(cb) { return subs(() => { const s = S(); cb(s.claims.filter(c => c.uid === user?.uid), s.reds.filter(r => r.uid === user?.uid)); }); },
-      watchAll(cb) { return subs(() => { const s = S(); cb(s.claims, s.reds, Object.values(s.users).map(pub)); }); },
+      watchMine(cb) { return subs(() => { const s = S(); cb(s.claims.filter(c => c.uid === user?.uid), s.reds.filter(r => r.uid === user?.uid), s.refs.filter(r => r.uid === user?.uid)); }); },
+      watchAll(cb) { return subs(() => { const s = S(); cb(s.claims, s.reds, Object.values(s.users).map(pub), s.refs); }); },
       async submitClaim(d) {
         const s = S(), { receipt, ...rest } = d, cid = id();
         s.rcpt[cid] = receipt;
@@ -128,11 +161,16 @@ const AJ = (() => {
       },
       async getReceipt(cid) { return S().rcpt[cid] || null; },
       async redeem(d) {
-        const s = S(); const t = totals(s.claims.filter(c => c.uid === user.uid), s.reds.filter(r => r.uid === user.uid));
+        const s = S(); const t = totals(s.claims.filter(c => c.uid === user.uid), s.reds.filter(r => r.uid === user.uid), s.refs.filter(r => r.uid === user.uid));
         const r = checkRedeem(d, t.available);
         s.reds.push({ ...r, id: id(), uid: user.uid, email: user.email, name: user.name, status: "pending", created: Date.now() }); save(s);
       },
-      async setClaim(cid, patch) { const s = S(); const c = s.claims.find(x => x.id === cid); Object.assign(c, patch, { reviewed: Date.now() }); save(s); },
+      async setClaim(cid, patch, credit) {
+        const s = S(); const c = s.claims.find(x => x.id === cid); Object.assign(c, patch, { reviewed: Date.now() });
+        s.refs = s.refs.filter(r => r.id !== cid);
+        if (credit && patch.status === "approved") s.refs.push({ ...credit, id: cid, created: Date.now() });
+        save(s);
+      },
       async setRedeem(rid, patch) { const s = S(); const r = s.reds.find(x => x.id === rid); Object.assign(r, patch, { reviewed: Date.now() }); save(s); },
     };
   })();
@@ -152,7 +190,11 @@ const AJ = (() => {
       return new Error(m[e && e.code] || (e && e.message) || "Something went wrong.");
     };
     const wrap = fn => async (...a) => { try { return await fn(...a); } catch (e) { throw nice(e); } };
-    const saveProfile = u => db.collection("users").doc(u.uid).set({ name: u.displayName || u.email.split("@")[0], email: u.email }, { merge: true });
+    const saveProfile = (u, isNew) => {
+      const d = { name: u.displayName || u.email.split("@")[0], email: u.email };
+      const ref = isNew && pendingRef(u.uid); if (ref) d.referredBy = ref;
+      return db.collection("users").doc(u.uid).set(d, { merge: true });
+    };
 
     return {
       async start() {
@@ -170,27 +212,30 @@ const AJ = (() => {
       signUp: wrap(async (name, email, pw) => {
         const c = await auth.createUserWithEmailAndPassword(email.trim(), pw);
         await c.user.updateProfile({ displayName: name.trim() });
-        await saveProfile(c.user);
+        await saveProfile(c.user, true);
         setUser({ uid: c.user.uid, email: c.user.email, name: name.trim() });
       }),
       signIn: wrap(async (email, pw) => { await auth.signInWithEmailAndPassword(email.trim(), pw); }),
-      google: wrap(async () => { const c = await auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()); await saveProfile(c.user); }),
+      google: wrap(async () => { const c = await auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()); await saveProfile(c.user, !!(c.additionalUserInfo && c.additionalUserInfo.isNewUser)); }),
       reset: wrap(async email => { await auth.sendPasswordResetEmail(email.trim()); }),
       signOut: wrap(async () => { await auth.signOut(); }),
       async isAdmin() { await whenUser(); return admin; },
       watchMine(cb) {
-        let c = [], r = [];
-        const a = db.collection("claims").where("uid", "==", user.uid).onSnapshot(s => { c = rows(s); cb(c, r); }, e => console.warn(e));
-        const b = db.collection("redemptions").where("uid", "==", user.uid).onSnapshot(s => { r = rows(s); cb(c, r); }, e => console.warn(e));
-        return () => { a(); b(); };
+        let c = [], r = [], f = [];
+        const go = () => cb(c, r, f);
+        const a = db.collection("claims").where("uid", "==", user.uid).onSnapshot(s => { c = rows(s); go(); }, e => console.warn(e));
+        const b = db.collection("redemptions").where("uid", "==", user.uid).onSnapshot(s => { r = rows(s); go(); }, e => console.warn(e));
+        const d = db.collection("refcredits").where("uid", "==", user.uid).onSnapshot(s => { f = rows(s); go(); }, e => console.warn(e));
+        return () => { a(); b(); d(); };
       },
       watchAll(cb) {
-        let c = [], r = [], u = [];
-        const go = () => cb(c, r, u);
+        let c = [], r = [], u = [], f = [];
+        const go = () => cb(c, r, u, f);
+        const x = db.collection("refcredits").onSnapshot(s => { f = rows(s); go(); }, e => console.warn(e));
         const a = db.collection("claims").onSnapshot(s => { c = rows(s); go(); }, e => console.warn(e));
         const b = db.collection("redemptions").onSnapshot(s => { r = rows(s); go(); }, e => console.warn(e));
         const d = db.collection("users").onSnapshot(s => { u = s.docs.map(x => ({ uid: x.id, ...x.data() })); go(); }, e => console.warn(e));
-        return () => { a(); b(); d(); };
+        return () => { a(); b(); d(); x(); };
       },
       submitClaim: wrap(async d => {
         const { receipt, ...rest } = d, ref = db.collection("claims").doc(), b = db.batch();
@@ -200,11 +245,16 @@ const AJ = (() => {
       }),
       getReceipt: wrap(async cid => { const d = await db.collection("receipts").doc(cid).get(); return d.exists ? d.data().data : null; }),
       redeem: wrap(async d => {
-        const [cs, rs] = await Promise.all([db.collection("claims").where("uid", "==", user.uid).get(), db.collection("redemptions").where("uid", "==", user.uid).get()]);
-        const r = checkRedeem(d, totals(rows(cs), rows(rs)).available);
+        const [cs, rs, fs] = await Promise.all([db.collection("claims").where("uid", "==", user.uid).get(), db.collection("redemptions").where("uid", "==", user.uid).get(), db.collection("refcredits").where("uid", "==", user.uid).get()]);
+        const r = checkRedeem(d, totals(rows(cs), rows(rs), rows(fs)).available);
         await db.collection("redemptions").add({ ...r, uid: user.uid, email: user.email, name: user.name, status: "pending", created: FV.serverTimestamp() });
       }),
-      setClaim: wrap(async (id, patch) => { await db.collection("claims").doc(id).update({ ...patch, reviewed: FV.serverTimestamp() }); }),
+      setClaim: wrap(async (id, patch, credit) => {
+        const b = db.batch(), rc = db.collection("refcredits").doc(id);
+        b.update(db.collection("claims").doc(id), { ...patch, reviewed: FV.serverTimestamp() });
+        if (credit && patch.status === "approved") b.set(rc, { ...credit, created: FV.serverTimestamp() }); else b.delete(rc);
+        await b.commit();
+      }),
       setRedeem: wrap(async (id, patch) => { await db.collection("redemptions").doc(id).update({ ...patch, reviewed: FV.serverTimestamp() }); }),
     };
   })();
@@ -219,7 +269,7 @@ const AJ = (() => {
     reset: e => impl.reset(e), signOut: () => impl.signOut(), isAdmin: () => impl.isAdmin(),
     watchMine: cb => impl.watchMine(cb), watchAll: cb => impl.watchAll(cb),
     submitClaim: d => impl.submitClaim(d), getReceipt: i => impl.getReceipt(i), redeem: d => impl.redeem(d),
-    setClaim: (i, p) => impl.setClaim(i, p), setRedeem: (i, p) => impl.setRedeem(i, p),
+    setClaim: (i, p, c) => impl.setClaim(i, p, c), setRedeem: (i, p) => impl.setRedeem(i, p),
   };
 })();
 
