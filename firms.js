@@ -346,6 +346,17 @@ function addXmas() {
   draw(); let rt; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(draw, 150); });
 }
 
+/* ---------- colour theme (preview: ?theme=emerald|violet|sunset, ?theme=off) ---------- */
+const THEMES = ["emerald", "violet", "sunset"];
+const SITE_THEME = "violet"; // the live default; empty = original look
+(() => {
+  const q = new URLSearchParams(location.search).get("theme");
+  if (q === "off") localStorage.removeItem("ajfx_theme_preview");
+  else if (THEMES.includes(q)) localStorage.setItem("ajfx_theme_preview", q);
+  const t = (q === "off") ? "" : (localStorage.getItem("ajfx_theme_preview") || SITE_THEME);
+  if (THEMES.includes(t)) document.documentElement.dataset.theme = t;
+})();
+
 /* ---------- top-left light + snowfall ---------- */
 function addAtmosphere() {
   if (!document.querySelector(".corner-light")) document.body.insertAdjacentHTML("afterbegin", '<div class="corner-light" aria-hidden="true"></div>');
