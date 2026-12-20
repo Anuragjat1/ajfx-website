@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AJFX — Prop Firm Codes & Rewards</title>
+<meta name="description" content="Use code AJFX at Funded Next, Funding Pips, Funded Trader Markets, Blue Guardian and Next Level Funded, and earn reward points.">
+<meta name="theme-color" content="#05090a">
+<link rel="stylesheet" href="styles.css?v=45">
+</head>
+<body class="tf">
+<div class="bg"><div class="orb a"></div><div class="orb b"></div><div class="orb c"></div></div>
+<div class="grain"></div>
+
+<header class="topnav">
+  <div class="topnav-in">
+    <a class="brand" href="index.html" style="text-decoration:none">AJ<span>FX</span></a>
+    <nav class="nav">
+      <div class="dd">
+        <button class="dd-btn">Prop firms <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2.5 4.5L6 8l3.5-3.5"/></svg></button>
+        <div class="dd-menu" id="firmMenu"></div>
+      </div>
+      <a href="#how">How it works</a>
+      <a href="rewards.html">Rewards</a>
+      <a href="faq.html">FAQ</a>
+    </nav>
+    <div class="nav-r">
+      <button class="nav-link" onclick="copyCode()">Copy code</button>
+      <a class="btn sm" href="#firms">Get funded</a>
+    </div>
+  </div>
+</header>
+
+<div class="wrap">
+  <!-- ================= HERO ================= -->
+  <section class="hero2">
+    <div class="h-left">
+      <span class="mono-pill rv">Built for prop traders</span>
+      <h1 class="rv">Get funded for less with code <em>AJFX</em></h1>
+      <ul class="checks rv">
+        <li><span class="ck"></span>Up to 75% off challenges</li>
+        <li><span class="ck"></span>Reward points on every purchase</li>
+        <li><span class="ck"></span>5 trusted prop firms, rules explained simply</li>
+      </ul>
+      <div class="h-cta rv">
+        <button class="btn" onclick="copyCode()">Copy code AJFX</button>
+        <a class="btn ghost" href="#firms">Explore firms</a>
+      </div>
+    </div>
+
+    <aside class="pcard rv">
+      <div class="pc-top">
+        <div class="avatar sm">
+          <img src="images/profile.jpg" alt="Anurag Jat" onerror="this.outerHTML='<div class=initials>AJ</div>'">
+        </div>
+        <div>
+          <b class="pc-name">Anurag Jat</b>
+          <span class="pc-role"><span class="dot"></span>Funded trader · Prop firm partner</span>
+        </div>
+      </div>
+      <div class="pc-code" onclick="copyCode()">
+        <span class="mono">Your code</span>
+        <strong>AJFX</strong>
+        <span class="copy-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 012-2h10"/></svg></span>
+      </div>
+      <!-- TODO: put your profile links in href="#" -->
+      <nav class="socials2" id="heroSocials"></nav>
+      <div class="float-chip c1"><span class="fc-ic">$</span><div><b>Up to 75% off</b><small>With code AJFX</small></div></div>
+      <div class="float-chip c2"><span class="fc-ic">★</span><div><b>+44 pts</b><small>Reward points</small></div></div>
+    </aside>
+  </section>
+
+  <!-- ================= LOGO TABS ================= -->
+  <div class="logo-strip rv" id="logoStrip"></div>
+
+  <!-- ================= BANNER ================= -->
+  <section class="banner rv">
+    <div class="banner-txt">
+      <span class="mono-pill">5 prop firms</span>
+      <h3><span class="bn-ic">%</span>Compare every firm in one place</h3>
+      <p>Prices, plans, rules and reward points for Funded Next, Funding Pips, FTM, Blue Guardian and Next Level Funded.</p>
+      <a class="btn" href="#firms">Compare firms</a>
+    </div>
+    <svg class="banner-chart" viewBox="0 0 360 220" aria-hidden="true" id="bannerChart"></svg>
+  </section>
+
+  <!-- ================= HOW IT WORKS ================= -->
+  <section class="sec" id="how">
+    <span class="mono-pill rv">How it works</span>
+    <h2 class="rv">Your path to a <em>cheaper challenge</em></h2>
+    <p class="sub rv">Three simple steps. One code for every firm.</p>
+    <div class="how">
+      <div class="how-card rv">
+        <div class="how-vis"><div class="mini-tabs"><span>1-Step</span><span class="on">2-Step</span><span>Instant</span></div><div class="mini-big">$100K</div></div>
+        <h4><span class="br">[1]</span> Pick a firm</h4>
+        <p>Compare plans, prices and rules for 5 firms in one place.</p>
+      </div>
+      <div class="how-card rv">
+        <div class="how-vis"><div class="mini-code">AJFX<span>−75%</span></div></div>
+        <h4><span class="br">[2]</span> Use code AJFX</h4>
+        <p>Enter AJFX at checkout and save up to 75% on your challenge.</p>
+      </div>
+      <div class="how-card rv">
+        <div class="how-vis"><div class="ring"><b id="ringPts">+44</b><small>points</small></div></div>
+        <h4><span class="br">[3]</span> Earn reward points</h4>
+        <p>Send your receipt and collect points on every purchase.</p>
+      </div>
+    </div>
+    <div class="unlock rv"><span class="mono">Unlock:</span><b>Up to 75% off</b><i></i><b>Buy 1 Get 1 Free at NLF</b><i></i><b>Reward points</b><i></i><b>Simple rule guides</b></div>
+  </section>
+
+  <!-- ================= FIRMS (built from firms.js) ================= -->
+  <section class="sec" id="firms">
+    <span class="mono-pill rv">Partners</span>
+    <h2 class="rv">Choose your <em>prop firm</em></h2>
+    <p class="sub rv">One code for every firm. Prices below already include the AJFX discount.</p>
+    <div class="built rv"><span class="mono">Works for</span><span class="chip">New traders</span><span class="chip">Scalpers</span><span class="chip">Swing traders</span></div>
+    <div class="grid" id="firmGrid"></div>
+  </section>
+
+  <!-- ================= WHY AJFX (comparison) ================= -->
+  <section class="sec">
+    <span class="mono-pill rv">Why use AJFX</span>
+    <h2 class="rv">Same challenge.<br><em>Lower price.</em></h2>
+    <p class="sub rv">Buying through code AJFX gets you the same account for less, plus rewards on top.</p>
+    <div class="compare rv">
+      <div class="cmp-col cmp-labels">
+        <div class="cmp-head">Feature</div>
+        <div>Challenge price</div><div>Reward points</div><div>Rule guides</div><div>Firms compared</div>
+      </div>
+      <div class="cmp-col cmp-hero">
+        <div class="cmp-head brand">AJ<span>FX</span></div>
+        <div><span class="tick">✓</span>Up to 75% off</div><div><span class="tick">✓</span>1 point per $10</div><div><span class="tick">✓</span>Simple FAQ per firm</div><div><span class="tick">✓</span>5 firms in one place</div>
+      </div>
+      <div class="cmp-col cmp-other">
+        <div class="cmp-head">Without a code</div>
+        <div>Full list price</div><div>No rewards</div><div>Read every rulebook</div><div>One site at a time</div>
+      </div>
+    </div>
+    <p class="fine rv">Discounts depend on each firm's current offer. Check the final price at checkout.</p>
+  </section>
+
+  <!-- ================= STATS ================= -->
+  <section class="sec">
+    <span class="mono-pill rv">AJFX community</span>
+    <h2 class="rv">Trusted by traders who <em>buy smart</em></h2>
+    <p class="sub rv">One code, five firms and points on every challenge.</p>
+    <div class="stats rv">
+      <div class="stat"><span class="st-ic">%</span><div><b>Up to 75%</b><small>Off challenges</small></div></div>
+      <div class="stat"><span class="st-ic">5</span><div><b>5 firms</b><small>One code</small></div></div>
+      <div class="stat"><span class="st-ic">★</span><div><b>1 pt / $10</b><small>Reward points</small></div></div>
+      <div class="stat"><span class="st-ic">2×</span><div><b>Buy 1 Get 1</b><small>At Next Level Funded</small></div></div>
+    </div>
+  </section>
+
+  <!-- ================= FAQ ================= -->
+  <section class="sec" id="faq">
+    <span class="mono-pill rv">FAQ</span>
+    <h2 class="rv">Frequently asked <em>questions</em></h2>
+    <p class="sub rv">Everything you need to know before using code AJFX.</p>
+    <div class="tfaq rv" id="homeFaq"></div>
+    <div class="ask rv">
+      <h3>Have a <em>question?</em></h3>
+      <p>Get help fast in my Discord, or read the rules for every firm.</p>
+      <div class="ask-btns"><a class="btn" href="#" id="askDiscord" target="_blank" rel="noopener">Join Discord support</a><a class="btn ghost" href="faq.html">Read the FAQ</a></div>
+    </div>
+  </section>
+
+  <!-- ================= START TODAY ================= -->
+  <section class="start rv">
+    <span class="mono-pill">Start today</span>
+    <h2>Ready to get funded<br>for less?</h2>
+    <p>Pick a firm, use code AJFX at checkout, then claim your reward points.</p>
+    <a class="btn" href="#firms">Explore firms</a>
+    <div class="start-note mono">One code. Five firms. Reward points.</div>
+    <div class="start-bar"></div>
+  </section>
+</div>
+
+<footer class="tfoot" id="siteFooter"></footer>
+
+<div class="toast" id="toast">Code <b>AJFX</b> copied ✓</div>
+<script src="firebase-config.js?v=45"></script>
+<script src="auth.js?v=45"></script>
+<script src="firms.js?v=45"></script>
+<script>
+  const STAR = `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.9 6.6 7.1.6-5.4 4.7 1.6 7-6.2-3.7-6.2 3.7 1.6-7L2 9.2l7.1-.6z"/></svg>`;
+  document.getElementById("firmGrid").innerHTML = FIRMS.map(f => `
+    <article class="firm spot rv">
+      <div class="logo">${logoTag(f)}</div>
+      <h3>${f.name}</h3>
+      ${(() => { const ps = f.challenges.flatMap(c => c.sizes.map(([, l]) => codePrice(f, c, l) ?? l)).filter(x => x != null);
+        const o = maxOff(f);
+        return `<div class="from">${ps.length ? `From <b>${fmtPrice(Math.min(...ps))}</b>` : ""}${o ? `<span class="tag-sale">${f.codeOff !== o ? "UP TO " : ""}${o}% OFF</span>` : ""}</div>
+        ${f.deal ? `<div class="deal-line">${f.deal}</div>` : ""}`; })()}
+      <div class="row"><span class="pts">${STAR}Up to ${firmMaxPoints(f)} pts</span><span class="pill" onclick="copyCode()">${CODE}</span></div>
+      <div class="firm-actions">
+        <a class="btn ghost" href="firm.html?f=${f.id}">View plans</a>
+        <a class="btn" href="${f.link}" target="_blank" rel="noopener sponsored">Buy Now</a>
+      </div>
+    </article>`).join("");
+  document.getElementById("logoStrip").innerHTML = FIRMS.map(f => `
+    <a href="firm.html?f=${f.id}"><span class="mi">${logoTag(f, "", true)}</span><span>${f.short}</span>${maxOff(f) ? `<em>−${maxOff(f)}%</em>` : ""}</a>`).join("");
+
+  // hero socials
+  document.getElementById("heroSocials").innerHTML = `
+    <a class="social primary" href="${DISCORD.url}" target="_blank" rel="noopener">
+      <span class="ic">${DISCORD.icon}</span><span><b>Join my Discord</b><small>Support & community</small></span><span class="go">Join →</span>
+    </a>
+    <div class="soc-grid">${SOCIALS.map(s => `
+      <a class="social s-${s.name.split(" ")[0].toLowerCase()}" href="${s.url}" target="_blank" rel="noopener">
+        <span class="ic">${s.icon}</span><span><b>${s.name.replace(" (Twitter)", "")}</b><small>${s.handle}</small></span>
+      </a>`).join("")}</div>`;
+  document.getElementById("askDiscord").href = DISCORD.url;
+
+  // home FAQ with [+] toggles
+  document.getElementById("homeFaq").innerHTML = GENERAL_FAQ.map(([q, a]) =>
+    `<details><summary>${q}<span class="pm">[+]</span></summary><p>${a}</p></details>`).join("");
+
+  // banner candlestick chart
+  (() => {
+    let seed = 11, p = 170, out = "";
+    const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < 22; i++) {
+      const o = p, c = o - 5 + (rnd() - .45) * 26, hi = Math.min(o, c) - rnd() * 12, lo = Math.max(o, c) + rnd() * 12, x = 14 + i * 15.5;
+      const col = c < o ? "var(--accent)" : "rgba(255,255,255,.28)";
+      out += `<line x1="${x + 4}" x2="${x + 4}" y1="${hi}" y2="${lo}" stroke="${col}" stroke-width="1.4"/><rect x="${x}" y="${Math.min(o, c)}" width="8" height="${Math.max(3, Math.abs(c - o))}" rx="1.5" fill="${col}"/>`;
+      p = c;
+    }
+    document.getElementById("bannerChart").innerHTML = out;
+  })();
+
+  buildNav(); buildFooter(); initFx();
+</script>
+</body>
+</html>

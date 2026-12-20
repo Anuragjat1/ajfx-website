@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AJFX — Rewards Admin</title>
+<meta name="description" content="AJFX rewards admin.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#050507">
+<link rel="stylesheet" href="styles.css?v=45">
+</head>
+<body class="tf acct-page admin-page">
+<div class="bg"><div class="orb a"></div><div class="orb b"></div><div class="orb c"></div></div>
+<div class="grain"></div>
+
+<header class="topnav">
+  <div class="topnav-in">
+    <a class="brand" href="index.html" style="text-decoration:none">AJ<span>FX</span></a>
+    <nav class="nav">
+      <div class="dd">
+        <button class="dd-btn">Prop firms <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2.5 4.5L6 8l3.5-3.5"/></svg></button>
+        <div class="dd-menu" id="firmMenu"></div>
+      </div>
+      <a href="index.html#how">How it works</a>
+      <a href="rewards.html">Rewards</a>
+      <a href="faq.html">FAQ</a>
+    </nav>
+    <div class="nav-r">
+      <button class="nav-link" onclick="copyCode()">Copy code</button>
+      <a class="btn sm" href="index.html#firms">Get funded</a>
+    </div>
+  </div>
+</header>
+
+<div class="wrap acct-wrap">
+  <div id="demoNote"></div>
+  <section class="dash-head">
+    <div>
+      <span class="mono-pill"><i class="live-dot"></i>Admin · Live</span>
+      <h1 class="dash-h">Rewards admin</h1>
+      <p class="sub">Approve receipts to add points. Send payouts by hand, then mark them paid.</p>
+    </div>
+  </section>
+  <div id="noAccess" class="glass empty" hidden><b>Not an admin account</b><span>This page is only for the site owner. See SETUP-LOGIN.md, step 6.</span><a class="btn sm" href="dashboard.html">Go to my dashboard</a></div>
+
+  <div id="adminUI" hidden>
+    <section class="stat-row">
+      <div class="stat-card"><span class="lbl">Receipts to check</span><strong id="aPendC">0</strong></div>
+      <div class="stat-card"><span class="lbl">Payouts to send</span><strong id="aPendR">0</strong><span class="worth" id="aPendRv"></span></div>
+      <div class="stat-card"><span class="lbl">Members</span><strong id="aUsers">0</strong></div>
+      <div class="stat-card"><span class="lbl">Points given</span><strong id="aGiven">0</strong></div>
+    </section>
+    <section class="glass hist">
+      <div class="hist-tabs seg">
+        <button class="on" data-t="claims">Receipts <em id="tC">0</em></button>
+        <button data-t="reds">Payouts <em id="tR">0</em></button>
+        <button data-t="done">History</button>
+      </div>
+      <div id="adBody"></div>
+    </section>
+  </div>
+</div>
+
+<div class="modal" id="rcModal" hidden><div class="modal-in glass"><button class="modal-x" aria-label="Close">×</button><div id="rcView"></div></div></div>
+
+<footer class="tfoot" id="siteFooter"></footer>
+
+<div class="toast" id="toast">Code <b>AJFX</b> copied ✓</div>
+<script src="firebase-config.js?v=45"></script>
+<script src="auth.js?v=45"></script>
+<script src="firms.js?v=45"></script>
+<script>
+  buildNav(); buildFooter(); initFx();
+  document.getElementById("demoNote").innerHTML = AJ.LIVE ? "" : `<div class="demo-note"><b>Demo mode</b> Anyone can open this page in demo mode. Once Firebase is connected, only admin accounts can.</div>`;
+  const $ = id => document.getElementById(id);
+  let C = [], R = [], U = [], tab = "claims";
+  const lbl = id => (PAYOUTS.find(p => p.id === id) || {}).name || id;
+  const balOf = uid => AJ.totals(C.filter(c => c.uid === uid), R.filter(r => r.uid === uid));
+
+  function paint() {
+    const pc = C.filter(c => c.status === "pending"), pr = R.filter(r => r.status === "pending");
+    $("aPendC").textContent = pc.length; $("aPendR").textContent = pr.length;
+    const inr = pr.filter(r => r.method === "upi").reduce((a, r) => a + r.inr, 0), usd = pr.filter(r => r.method !== "upi").reduce((a, r) => a + r.usd, 0);
+    $("aPendRv").textContent = pr.length ? `${fmtINR(inr)} + ${fmtUSD(usd)}` : "";
+    $("aUsers").textContent = new Set([...U.map(u => u.uid), ...C.map(c => c.uid)]).size;
+    $("aGiven").textContent = C.filter(c => c.status === "approved").reduce((a, c) => a + (+c.points || 0), 0).toLocaleString("en-IN");
+    $("tC").textContent = pc.length; $("tR").textContent = pr.length;
+    const newest = a => [...a].sort((x, y) => y.created - x.created);
+    let h = "";
+    if (tab === "claims") {
+      h = pc.length ? newest(pc).map(c => `
+        <div class="arow" data-id="${c.id}">
+          <div class="who"><b>${esc(c.name)}</b><small>${esc(c.email)}</small><small>${fmtDate(c.created)}</small></div>
+          <div class="what"><b>${esc(c.firmName || c.firm)}</b><small>${esc(c.challenge)}</small><small>Order #${esc(c.order)} · paid ${fmtUSD(c.amount)}</small>${c.instagram ? `<small>IG ${esc(c.instagram)}</small>` : ""}</div>
+          <button class="btn ghost sm view-rc">View receipt</button>
+          <div class="act"><label>Points<input type="number" min="0" step="1" class="pts-in" value="${+c.estPoints || 0}"></label>
+            <button class="btn sm ok-c">Approve</button><button class="btn ghost sm no-c">Reject</button></div>
+        </div>`).join("") : `<div class="empty"><b>All caught up</b><span>No receipts waiting.</span></div>`;
+    } else if (tab === "reds") {
+      h = pr.length ? newest(pr).map(r => { const b = balOf(r.uid), over = b.earned - b.spent < 0; return `
+        <div class="arow" data-id="${r.id}">
+          <div class="who"><b>${esc(r.name)}</b><small>${esc(r.email)}</small><small>${fmtDate(r.created)}</small></div>
+          <div class="what"><b>${r.method === "upi" ? fmtINR(r.inr) : fmtUSD(r.usd)} <span class="muted">for ${r.points} pts</span></b>
+            <small>${esc(lbl(r.method))}: <code class="addr">${esc(r.address)}</code> <button class="linkbtn cp" data-v="${esc(r.address)}">Copy</button></small>
+            <small class="${over ? "warn" : ""}">${over ? "⚠ More than this member has earned" : `Member balance OK · ${b.earned} earned`}</small></div>
+          <div class="act"><button class="btn sm ok-r">Mark paid</button><button class="btn ghost sm no-r">Reject</button></div>
+        </div>`; }).join("") : `<div class="empty"><b>No payouts waiting</b><span>New requests show up here instantly.</span></div>`;
+    } else {
+      const done = newest([...C.filter(c => c.status !== "pending").map(c => ({ ...c, k: "Receipt" })), ...R.filter(r => r.status !== "pending").map(r => ({ ...r, k: "Payout" }))]).slice(0, 80);
+      h = done.length ? `<div class="tbl"><div class="tr th"><span>Date</span><span>Member</span><span>Type</span><span>Points</span><span>Status</span></div>${done.map(x => `
+        <div class="tr"><span>${fmtDate(x.reviewed || x.created)}</span><span><b>${esc(x.name)}</b><small>${esc(x.email)}</small></span><span>${x.k}<small>${x.k === "Receipt" ? esc(x.firmName || x.firm) : esc(lbl(x.method))}</small></span>
+        <span class="tpts">${x.k === "Receipt" ? (x.status === "approved" ? "+" + x.points : "—") : "−" + x.points}</span><span>${statusChip(x.status)}</span></div>`).join("")}</div>` : `<div class="empty"><b>Nothing yet</b></div>`;
+    }
+    $("adBody").innerHTML = h;
+  }
+
+  $("adBody").addEventListener("click", async e => {
+    const row = e.target.closest(".arow"), id = row && row.dataset.id;
+    const act = async (fn, btn) => { btn.disabled = true; try { await fn(); } catch (err) { alert(err.message); btn.disabled = false; } };
+    if (e.target.classList.contains("cp")) { navigator.clipboard?.writeText(e.target.dataset.v); e.target.textContent = "Copied ✓"; return; }
+    if (e.target.classList.contains("view-rc")) {
+      $("rcView").innerHTML = '<p class="rc-wait">Loading receipt…</p>'; $("rcModal").hidden = false;
+      let r = null;
+      try { r = C.find(x => x.id === id).receipt || await AJ.getReceipt(id); } catch (err) { $("rcView").innerHTML = `<p>${esc(err.message)}</p>`; return; }
+      if (!/^data:(image\/(jpeg|png|webp)|application\/pdf);base64,/.test(r || "")) { $("rcView").innerHTML = "<p>No receipt file found.</p>"; return; }
+      $("rcView").innerHTML = r.startsWith("data:application/pdf") ? `<iframe src="${r}" title="Receipt"></iframe>` : `<img src="${r}" alt="Receipt">`;
+      return;
+    }
+    if (e.target.classList.contains("ok-c")) { const p = Math.max(0, Math.floor(+row.querySelector(".pts-in").value || 0)); return act(() => AJ.setClaim(id, { status: "approved", points: p }), e.target); }
+    if (e.target.classList.contains("no-c")) { const n = prompt("Reason (the member will see this):", "Receipt couldn't be verified"); if (n === null) return; return act(() => AJ.setClaim(id, { status: "rejected", points: 0, note: n }), e.target); }
+    if (e.target.classList.contains("ok-r")) { if (!confirm("Mark as paid? Only do this after you've sent the money.")) return; return act(() => AJ.setRedeem(id, { status: "paid" }), e.target); }
+    if (e.target.classList.contains("no-r")) { const n = prompt("Reason (the points go back to the member):", "Payout details were wrong"); if (n === null) return; return act(() => AJ.setRedeem(id, { status: "rejected", note: n }), e.target); }
+  });
+  $("rcModal").addEventListener("click", e => { if (e.target === $("rcModal") || e.target.classList.contains("modal-x")) $("rcModal").hidden = true; });
+  document.querySelectorAll(".hist-tabs button").forEach(b => b.onclick = () => { tab = b.dataset.t; document.querySelectorAll(".hist-tabs button").forEach(x => x.classList.toggle("on", x === b)); paint(); });
+
+  requireLogin().then(async () => {
+    if (!(await AJ.isAdmin())) { $("noAccess").hidden = false; return; }
+    $("adminUI").hidden = false;
+    AJ.watchAll((c, r, u) => { C = c; R = r; U = u; paint(); });
+  });
+</script>
+</body>
+</html>

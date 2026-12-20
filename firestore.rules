@@ -1,0 +1,74 @@
+rules_version = '2';
+// AJFX rewards: who can read and write what.
+// Members can only see their own data, can't give themselves points,
+// and can't change a request once it's sent. Only admins approve and pay.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function me() { return request.auth.uid; }
+    function isAdmin() { return signedIn() && exists(/databases/$(database)/documents/admins/$(me())); }
+    function str(v, lo, hi) { return v is string && v.size() >= lo && v.size() <= hi; }
+
+    // Add a document here (ID = your user UID) in the Firebase console to become admin.
+    match /admins/{uid} {
+      allow read: if signedIn() && me() == uid;
+      allow write: if false;
+    }
+
+    match /users/{uid} {
+      allow read: if isAdmin() || (signedIn() && me() == uid);
+      allow create, update: if signedIn() && me() == uid
+        && request.resource.data.keys().hasOnly(['name', 'email'])
+        && str(request.resource.data.name, 1, 80);
+      allow delete: if false;
+    }
+
+    match /claims/{id} {
+      allow read: if isAdmin() || (signedIn() && resource.data.uid == me());
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['uid','email','name','firm','firmName','challenge','order','amount','estPoints','instagram','hasReceipt','status','points','created'])
+        && request.resource.data.uid == me()
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.status == 'pending'
+        && request.resource.data.points == 0
+        && request.resource.data.created == request.time
+        && request.resource.data.amount is number && request.resource.data.amount > 0 && request.resource.data.amount < 20000
+        && request.resource.data.estPoints is int && request.resource.data.estPoints >= 0 && request.resource.data.estPoints <= 2000
+        && str(request.resource.data.order, 1, 60)
+        && request.resource.data.hasReceipt == true;
+      allow update: if isAdmin()
+        && request.resource.data.status in ['approved', 'rejected', 'pending']
+        && request.resource.data.points is int && request.resource.data.points >= 0;
+      allow delete: if isAdmin();
+    }
+
+    // Receipt images live apart from claims, so lists stay small and
+    // the admin page downloads one image only when you open it.
+    match /receipts/{id} {
+      allow read: if isAdmin() || (signedIn() && resource.data.uid == me());
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['uid', 'data'])
+        && request.resource.data.uid == me()
+        && str(request.resource.data.data, 20, 950000)
+        && getAfter(/databases/$(database)/documents/claims/$(id)).data.uid == me();
+      allow update: if false;
+      allow delete: if isAdmin();
+    }
+
+    match /redemptions/{id} {
+      allow read: if isAdmin() || (signedIn() && resource.data.uid == me());
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['uid','email','name','points','method','address','usd','inr','status','created'])
+        && request.resource.data.uid == me()
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.status == 'pending'
+        && request.resource.data.created == request.time
+        && request.resource.data.points is int && request.resource.data.points >= 10
+        && request.resource.data.method in ['upi', 'usdt', 'paypal']
+        && str(request.resource.data.address, 3, 120)
+        && request.resource.data.inr == request.resource.data.points * 68;
+      allow update: if isAdmin() && request.resource.data.status in ['paid', 'rejected', 'pending'];
+      allow delete: if isAdmin();
+    }
+  }
+}

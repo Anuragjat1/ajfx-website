@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AJFX — Rewards</title>
+<meta name="description" content="Use code AJFX at Funded Next, Funding Pips, Funded Trader Markets, Blue Guardian and Next Level Funded, and earn reward points.">
+<meta name="theme-color" content="#050507">
+<link rel="stylesheet" href="styles.css?v=45">
+</head>
+<body class="tf">
+<div class="bg"><div class="orb a"></div><div class="orb b"></div><div class="orb c"></div></div>
+<div class="grain"></div>
+
+<header class="topnav">
+  <div class="topnav-in">
+    <a class="brand" href="index.html" style="text-decoration:none">AJ<span>FX</span></a>
+    <nav class="nav">
+      <div class="dd">
+        <button class="dd-btn">Prop firms <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2.5 4.5L6 8l3.5-3.5"/></svg></button>
+        <div class="dd-menu" id="firmMenu"></div>
+      </div>
+      <a href="index.html#how">How it works</a>
+      <a href="rewards.html" class="on">Rewards</a>
+      <a href="faq.html">FAQ</a>
+    </nav>
+    <div class="nav-r">
+      <button class="nav-link" onclick="copyCode()">Copy code</button>
+      <a class="btn sm" href="index.html#firms">Get funded</a>
+    </div>
+  </div>
+</header>
+
+<div class="wrap">
+
+  <section class="hero">
+    <span class="eyebrow rv" style="margin-top:0">Rewards</span>
+    <h1 class="rv" style="font-size:clamp(40px,7vw,76px)">Earn <em>AJFX points</em></h1>
+    <p class="tag rv">Earn <b style="color:var(--gold1)">1 point for every $10</b> you spend on challenges with code AJFX (Funding Pips: 1 point per $25).</p>
+    <p class="tag rv" style="font-size:15px;margin-top:10px">Every point is worth <b style="color:#fff">₹68</b> by UPI or <b style="color:#fff">$0.80</b> in USDT / PayPal. Redeem any time from <a href="dashboard.html" style="color:var(--accent)">your dashboard</a>.</p>
+  </section>
+
+  <div class="steps" style="margin-top:44px">
+    <div class="step glass rv"><div class="n">1</div><h4>Buy with code AJFX</h4><p>Pick any challenge from my partner firms and use code AJFX at checkout.</p></div>
+    <div class="step glass rv"><div class="n">2</div><h4>Submit your receipt</h4><p>Upload your receipt or order confirmation using the form below.</p></div>
+    <div class="step glass rv"><div class="n">3</div><h4>Get paid</h4><p>Points land in your dashboard once checked. Cash them out by UPI, USDT or PayPal.</p></div>
+  </div>
+
+  <span class="eyebrow rv">Points by firm</span>
+  <h2 class="rv">Reward <em>menu</em></h2>
+  <p class="sub rv">Points per dollar spent, by firm. Tap a firm to see every challenge.</p>
+  <div class="ptable glass rv" id="ptable"></div>
+
+  <span class="eyebrow rv" id="submit">Claim</span>
+  <h2 class="rv">Submit your <em>receipt</em></h2>
+  <p class="sub rv">Fill this in after you buy. Points are added once your receipt is checked.</p>
+
+  <div class="login-gate glass rv" id="gate" hidden>
+    <div><b>Log in to claim points</b><span>Points are saved to your account, so you can track them and cash them out.</span></div>
+    <div class="gate-btns"><a class="btn" href="login.html?m=up&amp;next=rewards.html%23submit">Create free account</a><a class="btn ghost" href="login.html?next=rewards.html%23submit">Log in</a></div>
+  </div>
+  <form class="glass rv" id="rform">
+    <div class="fld"><label>Full name</label><input name="name" id="fNameIn" required placeholder="Your name"></div>
+    <div class="fld"><label>Email</label><input name="email" id="fEmailIn" type="email" required placeholder="you@email.com" readonly></div>
+    <div class="fld"><label>Instagram handle</label><input name="instagram" placeholder="@yourhandle"></div>
+    <div class="fld"><label>Order / receipt number</label><input name="order" required placeholder="e.g. 123456"></div>
+    <div class="fld"><label>Prop firm</label><select name="firm" id="fFirm" required></select></div>
+    <div class="fld"><label>Challenge</label><select name="challenge" id="fChal" required></select></div>
+    <label class="drop fld full">
+      <input type="file" name="receipt" accept="image/*,.pdf" required id="fFile">
+      <b id="fName">Upload receipt</b>
+      <span>Screenshot or PDF of your order confirmation</span>
+    </label>
+    <div class="fld full"><label>Amount paid (USD, after discount)</label><input name="amount" id="fAmt" type="number" min="0" step="0.01" required placeholder="e.g. 424.00"></div>
+    <div class="est"><span>Points you'll earn <small id="fRate" style="color:var(--muted)"></small></span><strong id="fPts">0 pts</strong></div>
+    <button class="btn full" type="submit" style="grid-column:1/-1">Submit receipt</button>
+    <p class="formmsg" id="fMsg"></p>
+  </form>
+
+  </div>
+
+<footer class="tfoot" id="siteFooter"></footer>
+
+<div class="toast" id="toast">Code <b>AJFX</b> copied ✓</div>
+<script src="firebase-config.js?v=45"></script>
+<script src="auth.js?v=45"></script>
+<script src="firms.js?v=45"></script>
+<script>
+  const STAR = `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.9 6.6 7.1.6-5.4 4.7 1.6 7-6.2-3.7-6.2 3.7 1.6-7L2 9.2l7.1-.6z"/></svg>`;
+
+  document.getElementById("ptable").innerHTML = FIRMS.map(f => {
+    const n = f.challenges.reduce((a, c) => a + c.sizes.length, 0);
+    return `<a class="prow" href="firm.html?f=${f.id}" style="text-decoration:none">
+      <span class="nm"><span class="mi">${logoTag(f, "", true)}</span>${f.name}</span>
+      <span><span class="lbl">Rate</span><span class="val">${rateText(f)}</span></span>
+      <span><span class="lbl">Earn up to</span><span class="val gold">${firmMaxPoints(f)} pts</span></span>
+      <span class="btn sm ghost">View</span>
+    </a>`;
+  }).join("");
+
+  const fFirm = document.getElementById("fFirm"), fChal = document.getElementById("fChal"), fPts = document.getElementById("fPts");
+  fFirm.innerHTML = FIRMS.map(f => `<option value="${f.id}">${f.name}</option>`).join("");
+  const pre = new URLSearchParams(location.search).get("f"); if (pre) fFirm.value = pre;
+  function fillChal() {
+    const f = FIRMS.find(x => x.id === fFirm.value);
+    fChal.innerHTML = f.challenges.flatMap(c => c.sizes.map(([k]) =>
+      `<option>${c.type} · ${fmtSize(k)}</option>`)).join("");
+  }
+  const fAmt = document.getElementById("fAmt");
+  function showPts() { const f = FIRMS.find(x => x.id === fFirm.value); fPts.textContent = pts(+fAmt.value || 0, f) + " pts"; document.getElementById("fRate").textContent = rateText(f); }
+  fFirm.onchange = () => { fillChal(); showPts(); }; fAmt.oninput = showPts; fillChal(); showPts();
+  document.getElementById("fFile").onchange = e => { document.getElementById("fName").textContent = e.target.files[0]?.name || "Upload receipt"; };
+
+  const rform = document.getElementById("rform");
+  AJ.onUser(u => {
+    document.getElementById("gate").hidden = !!u;
+    rform.classList.toggle("locked", !u);
+    if (u) { document.getElementById("fNameIn").value ||= u.name; document.getElementById("fEmailIn").value = u.email; }
+  });
+  rform.onsubmit = async e => {
+    e.preventDefault();
+    const msg = document.getElementById("fMsg"), btn = rform.querySelector("button[type=submit]");
+    if (!AJ.user) { msg.className = "formmsg err"; msg.textContent = "Please log in first so the points go to your account."; document.getElementById("gate").scrollIntoView({ behavior: "smooth", block: "center" }); return; }
+    const fd = new FormData(rform), f = FIRMS.find(x => x.id === fd.get("firm")), amount = +fd.get("amount");
+    if (!fd.get("order") || !(amount > 0)) { msg.className = "formmsg err"; msg.textContent = "Please fill in the order number and the amount you paid."; return; }
+    btn.disabled = true; msg.className = "formmsg"; msg.textContent = "Uploading…";
+    try {
+      const receipt = await AJ.packReceipt(document.getElementById("fFile").files[0]);
+      await AJ.submitClaim({ firm: f.id, firmName: f.name, challenge: fd.get("challenge"), order: String(fd.get("order")).slice(0, 60),
+        amount: Math.round(amount * 100) / 100, estPoints: pts(amount, f), instagram: String(fd.get("instagram") || "").slice(0, 40), receipt });
+      msg.className = "formmsg ok"; msg.innerHTML = 'Receipt received ✓ Track it on <a href="dashboard.html">your dashboard</a>.';
+      const keep = document.getElementById("fNameIn").value; rform.reset(); document.getElementById("fNameIn").value = keep; document.getElementById("fEmailIn").value = AJ.user.email;
+      fillChal(); showPts(); document.getElementById("fName").textContent = "Upload receipt";
+    } catch (err) { msg.className = "formmsg err"; msg.textContent = err.message; }
+    btn.disabled = false;
+  };
+  buildNav(); buildFooter(); initFx();
+</script>
+</body>
+</html>

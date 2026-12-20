@@ -1,0 +1,241 @@
+/* =====================================================================
+   AJFX accounts: login, reward points, receipts and redemptions.
+
+   - With a Firebase config in firebase-config.js → real accounts,
+     shared database, live (real-time) updates.
+   - Without it → DEMO MODE: same screens, but data is kept only in
+     this browser (for testing the look and the flow).
+   ===================================================================== */
+
+const POINT_USD = 0.8;     // 1 point = $0.80
+const POINT_INR = 68;      // 1 point = ₹68 (≈ $0.80)
+const MIN_REDEEM = 10;     // smallest redemption, in points
+
+const PAYOUTS = [
+  { id: "upi",    name: "UPI",          label: "UPI ID",              ph: "yourname@okaxis",            cur: "inr" },
+  { id: "usdt",   name: "USDT (TRC20)", label: "USDT wallet address", ph: "T… (TRC20 address)",         cur: "usd" },
+  { id: "paypal", name: "PayPal",       label: "PayPal email",        ph: "you@email.com",              cur: "usd" },
+];
+
+const fmtUSD = n => "$" + (+n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const fmtINR = n => "₹" + Math.round(+n).toLocaleString("en-IN");
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+const AJ = (() => {
+  const LIVE = !!window.AJ_FIREBASE;
+  const FB_VER = "10.12.2";
+  let user = null, known = false, admin = false;
+  const userCbs = [];
+  let auth, db, FV;
+
+  function setUser(u) {
+    user = u; known = true;
+    userCbs.forEach(cb => cb(u));
+    paintNav();
+  }
+  function onUser(cb) { userCbs.push(cb); if (known) cb(user); }
+  const whenUser = () => new Promise(r => onUser(function f(u) { r(u); }));
+
+  /* ---------- nav: "Log in" ↔ "Dashboard" ---------- */
+  function paintNav() {
+    const nr = document.querySelector(".nav-r");
+    if (!nr) return;
+    let a = nr.querySelector(".nav-acct");
+    if (!a) {
+      a = document.createElement("a");
+      a.className = "nav-link nav-acct";
+      nr.insertBefore(a, nr.querySelector(".btn"));
+    }
+    a.href = user ? "dashboard.html" : "login.html";
+    a.innerHTML = user
+      ? `<span class="acct-dot">${esc((user.name || "?")[0].toUpperCase())}</span>Dashboard`
+      : `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Log in`;
+  }
+
+  /* ---------- totals from a user's receipts + redemptions ---------- */
+  function totals(claims, reds) {
+    const earned  = claims.filter(c => c.status === "approved").reduce((a, c) => a + (+c.points || 0), 0);
+    const pending = claims.filter(c => c.status === "pending").reduce((a, c) => a + (+c.estPoints || 0), 0);
+    const spent   = reds.filter(r => r.status !== "rejected").reduce((a, r) => a + (+r.points || 0), 0);
+    const paid    = reds.filter(r => r.status === "paid").reduce((a, r) => a + (+r.points || 0), 0);
+    return { earned, pending, spent, paid, available: Math.max(0, earned - spent) };
+  }
+
+  /* ---------- receipt file → small data URL (no paid storage needed) ---------- */
+  async function packReceipt(file) {
+    if (!file) throw new Error("Please add your receipt.");
+    if (file.type === "application/pdf") {
+      if (file.size > 650 * 1024) throw new Error("PDF is too big (max 650 KB). Please upload a screenshot instead.");
+      return await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(file); });
+    }
+    if (!file.type.startsWith("image/")) throw new Error("Please upload an image or a PDF.");
+    const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error("Couldn't read that image.")); i.src = URL.createObjectURL(file); });
+    const max = LIVE ? 1300 : 900, k = Math.min(1, max / Math.max(img.width, img.height));
+    const c = document.createElement("canvas"); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+    c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+    return c.toDataURL("image/jpeg", LIVE ? 0.72 : 0.6);
+  }
+
+  function checkRedeem(d, available) {
+    const p = Math.floor(+d.points);
+    if (!p || p < MIN_REDEEM) throw new Error(`The minimum is ${MIN_REDEEM} points.`);
+    if (p > available) throw new Error(`You only have ${available} points available.`);
+    const m = PAYOUTS.find(x => x.id === d.method);
+    if (!m) throw new Error("Choose how you want to be paid.");
+    const a = String(d.address || "").trim();
+    if (m.id === "upi" && !/^[\w.\-]{2,}@[a-zA-Z][a-zA-Z0-9]{1,}$/.test(a)) throw new Error("That doesn't look like a UPI ID (example: name@okaxis).");
+    if (m.id === "usdt" && !/^T[1-9A-HJ-NP-Za-km-z]{33}$/.test(a)) throw new Error("That doesn't look like a TRC20 address (starts with T, 34 characters).");
+    if (m.id === "paypal" && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(a)) throw new Error("That doesn't look like an email address.");
+    return { points: p, method: m.id, address: a, usd: +(p * POINT_USD).toFixed(2), inr: p * POINT_INR };
+  }
+
+  /* =================================================================
+     DEMO MODE (browser only)
+     ================================================================= */
+  const demo = (() => {
+    const KEY = "ajfx_demo_v1";
+    const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } };
+    const S = () => { const s = load(); s.users ||= {}; s.claims ||= []; s.reds ||= []; s.rcpt ||= {}; return s; };
+    const save = s => { localStorage.setItem(KEY, JSON.stringify(s)); dispatchEvent(new Event("ajfx-demo")); };
+    const id = () => Math.random().toString(36).slice(2, 11);
+    const hash = async t => { const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("ajfx:" + t)); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, "0")).join(""); };
+    const pub = u => u && { uid: u.uid, email: u.email, name: u.name };
+    const subs = fn => { const h = () => fn(); addEventListener("ajfx-demo", h); addEventListener("storage", h); h(); return () => { removeEventListener("ajfx-demo", h); removeEventListener("storage", h); }; };
+
+    return {
+      start() { const s = S(); setUser(pub(Object.values(s.users).find(u => u.uid === s.session))); addEventListener("storage", e => { if (e.key === KEY) { const t = S(); const u = pub(Object.values(t.users).find(x => x.uid === t.session)); if ((u && u.uid) !== (user && user.uid)) setUser(u); } }); },
+      async signUp(name, email, pw) {
+        const s = S(); email = email.trim().toLowerCase();
+        if (s.users[email]) throw new Error("An account with this email already exists. Log in instead.");
+        const u = { uid: id(), name: name.trim(), email, pw: await hash(pw) };
+        s.users[email] = u; s.session = u.uid; save(s); setUser(pub(u));
+      },
+      async signIn(email, pw) {
+        const s = S(); const u = s.users[email.trim().toLowerCase()];
+        if (!u || u.pw !== await hash(pw)) throw new Error("Wrong email or password.");
+        s.session = u.uid; save(s); setUser(pub(u));
+      },
+      async google() { throw new Error("Google sign-in works once Firebase is connected."); },
+      async reset() { throw new Error("Password reset emails work once Firebase is connected."); },
+      async signOut() { const s = S(); delete s.session; save(s); setUser(null); },
+      async isAdmin() { return true; },
+      watchMine(cb) { return subs(() => { const s = S(); cb(s.claims.filter(c => c.uid === user?.uid), s.reds.filter(r => r.uid === user?.uid)); }); },
+      watchAll(cb) { return subs(() => { const s = S(); cb(s.claims, s.reds, Object.values(s.users).map(pub)); }); },
+      async submitClaim(d) {
+        const s = S(), { receipt, ...rest } = d, cid = id();
+        s.rcpt[cid] = receipt;
+        s.claims.push({ ...rest, hasReceipt: true, id: cid, uid: user.uid, email: user.email, name: user.name, status: "pending", points: 0, created: Date.now() }); save(s);
+      },
+      async getReceipt(cid) { return S().rcpt[cid] || null; },
+      async redeem(d) {
+        const s = S(); const t = totals(s.claims.filter(c => c.uid === user.uid), s.reds.filter(r => r.uid === user.uid));
+        const r = checkRedeem(d, t.available);
+        s.reds.push({ ...r, id: id(), uid: user.uid, email: user.email, name: user.name, status: "pending", created: Date.now() }); save(s);
+      },
+      async setClaim(cid, patch) { const s = S(); const c = s.claims.find(x => x.id === cid); Object.assign(c, patch, { reviewed: Date.now() }); save(s); },
+      async setRedeem(rid, patch) { const s = S(); const r = s.reds.find(x => x.id === rid); Object.assign(r, patch, { reviewed: Date.now() }); save(s); },
+    };
+  })();
+
+  /* =================================================================
+     LIVE MODE (Firebase Auth + Firestore)
+     ================================================================= */
+  const live = (() => {
+    const load = src => new Promise((res, rej) => { const s = document.createElement("script"); s.src = src; s.onload = res; s.onerror = () => rej(new Error("Couldn't load " + src)); document.head.appendChild(s); });
+    const ms = v => (v && v.toMillis ? v.toMillis() : (typeof v === "number" ? v : Date.now()));
+    const rows = snap => snap.docs.map(d => { const x = d.data(); return { ...x, id: d.id, created: ms(x.created), reviewed: x.reviewed ? ms(x.reviewed) : null }; });
+    const nice = e => {
+      const m = { "auth/invalid-credential": "Wrong email or password.", "auth/wrong-password": "Wrong email or password.", "auth/user-not-found": "No account with this email.",
+        "auth/email-already-in-use": "An account with this email already exists. Log in instead.", "auth/weak-password": "Password must be at least 6 characters.",
+        "auth/invalid-email": "That email address doesn't look right.", "auth/popup-closed-by-user": "Google sign-in was closed.", "auth/too-many-requests": "Too many tries. Please wait a minute and try again.",
+        "permission-denied": "You don't have permission to do that." };
+      return new Error(m[e && e.code] || (e && e.message) || "Something went wrong.");
+    };
+    const wrap = fn => async (...a) => { try { return await fn(...a); } catch (e) { throw nice(e); } };
+    const saveProfile = u => db.collection("users").doc(u.uid).set({ name: u.displayName || u.email.split("@")[0], email: u.email }, { merge: true });
+
+    return {
+      async start() {
+        const base = `https://www.gstatic.com/firebasejs/${FB_VER}/`;
+        await load(base + "firebase-app-compat.js");
+        await Promise.all([load(base + "firebase-auth-compat.js"), load(base + "firebase-firestore-compat.js")]);
+        firebase.initializeApp(window.AJ_FIREBASE);
+        auth = firebase.auth(); db = firebase.firestore(); FV = firebase.firestore.FieldValue;
+        auth.onAuthStateChanged(async u => {
+          admin = false;
+          if (u) { try { admin = (await db.collection("admins").doc(u.uid).get()).exists; } catch {} }
+          setUser(u ? { uid: u.uid, email: u.email, name: u.displayName || u.email.split("@")[0] } : null);
+        });
+      },
+      signUp: wrap(async (name, email, pw) => {
+        const c = await auth.createUserWithEmailAndPassword(email.trim(), pw);
+        await c.user.updateProfile({ displayName: name.trim() });
+        await saveProfile(c.user);
+        setUser({ uid: c.user.uid, email: c.user.email, name: name.trim() });
+      }),
+      signIn: wrap(async (email, pw) => { await auth.signInWithEmailAndPassword(email.trim(), pw); }),
+      google: wrap(async () => { const c = await auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()); await saveProfile(c.user); }),
+      reset: wrap(async email => { await auth.sendPasswordResetEmail(email.trim()); }),
+      signOut: wrap(async () => { await auth.signOut(); }),
+      async isAdmin() { await whenUser(); return admin; },
+      watchMine(cb) {
+        let c = [], r = [];
+        const a = db.collection("claims").where("uid", "==", user.uid).onSnapshot(s => { c = rows(s); cb(c, r); }, e => console.warn(e));
+        const b = db.collection("redemptions").where("uid", "==", user.uid).onSnapshot(s => { r = rows(s); cb(c, r); }, e => console.warn(e));
+        return () => { a(); b(); };
+      },
+      watchAll(cb) {
+        let c = [], r = [], u = [];
+        const go = () => cb(c, r, u);
+        const a = db.collection("claims").onSnapshot(s => { c = rows(s); go(); }, e => console.warn(e));
+        const b = db.collection("redemptions").onSnapshot(s => { r = rows(s); go(); }, e => console.warn(e));
+        const d = db.collection("users").onSnapshot(s => { u = s.docs.map(x => ({ uid: x.id, ...x.data() })); go(); }, e => console.warn(e));
+        return () => { a(); b(); d(); };
+      },
+      submitClaim: wrap(async d => {
+        const { receipt, ...rest } = d, ref = db.collection("claims").doc(), b = db.batch();
+        b.set(ref, { ...rest, hasReceipt: true, uid: user.uid, email: user.email, name: user.name, status: "pending", points: 0, created: FV.serverTimestamp() });
+        b.set(db.collection("receipts").doc(ref.id), { uid: user.uid, data: receipt });
+        await b.commit();
+      }),
+      getReceipt: wrap(async cid => { const d = await db.collection("receipts").doc(cid).get(); return d.exists ? d.data().data : null; }),
+      redeem: wrap(async d => {
+        const [cs, rs] = await Promise.all([db.collection("claims").where("uid", "==", user.uid).get(), db.collection("redemptions").where("uid", "==", user.uid).get()]);
+        const r = checkRedeem(d, totals(rows(cs), rows(rs)).available);
+        await db.collection("redemptions").add({ ...r, uid: user.uid, email: user.email, name: user.name, status: "pending", created: FV.serverTimestamp() });
+      }),
+      setClaim: wrap(async (id, patch) => { await db.collection("claims").doc(id).update({ ...patch, reviewed: FV.serverTimestamp() }); }),
+      setRedeem: wrap(async (id, patch) => { await db.collection("redemptions").doc(id).update({ ...patch, reviewed: FV.serverTimestamp() }); }),
+    };
+  })();
+
+  const impl = LIVE ? live : demo;
+  const ready = Promise.resolve().then(() => impl.start()).catch(e => { console.error(e); setUser(null); });
+
+  return {
+    LIVE, ready, onUser, whenUser, totals, packReceipt, paintNav,
+    get user() { return user; },
+    signUp: (...a) => impl.signUp(...a), signIn: (...a) => impl.signIn(...a), google: () => impl.google(),
+    reset: e => impl.reset(e), signOut: () => impl.signOut(), isAdmin: () => impl.isAdmin(),
+    watchMine: cb => impl.watchMine(cb), watchAll: cb => impl.watchAll(cb),
+    submitClaim: d => impl.submitClaim(d), getReceipt: i => impl.getReceipt(i), redeem: d => impl.redeem(d),
+    setClaim: (i, p) => impl.setClaim(i, p), setRedeem: (i, p) => impl.setRedeem(i, p),
+  };
+})();
+
+/* Pages that need a logged-in user: send to login and come back after. */
+function requireLogin() {
+  return AJ.whenUser().then(u => {
+    if (!u) { location.replace("login.html?next=" + encodeURIComponent(location.pathname.split("/").pop() + location.search)); return new Promise(() => {}); }
+    return u;
+  });
+}
+function statusChip(s) {
+  const t = { pending: "Under review", approved: "Approved", rejected: "Rejected", paid: "Paid" }[s] || s;
+  return `<span class="chip st-${esc(s)}">${t}</span>`;
+}
+function fmtDate(ms) { return ms ? new Date(ms).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "—"; }
+function demoBanner() {
+  if (AJ.LIVE) return "";
+  return `<div class="demo-note"><b>Demo mode</b> Accounts and points are saved only in this browser until Firebase is connected (see SETUP-LOGIN.md).</div>`;
+}

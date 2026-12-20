@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AJFX — FAQ & Prop Firm Rules</title>
+<meta name="description" content="Use code AJFX at Funded Next, Funding Pips, Funded Trader Markets, Blue Guardian and Next Level Funded, and earn reward points.">
+<meta name="theme-color" content="#050507">
+<link rel="stylesheet" href="styles.css?v=45">
+</head>
+<body class="tf">
+<div class="bg"><div class="orb a"></div><div class="orb b"></div><div class="orb c"></div></div>
+<div class="grain"></div>
+
+<header class="topnav">
+  <div class="topnav-in">
+    <a class="brand" href="index.html" style="text-decoration:none">AJ<span>FX</span></a>
+    <nav class="nav">
+      <div class="dd">
+        <button class="dd-btn">Prop firms <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2.5 4.5L6 8l3.5-3.5"/></svg></button>
+        <div class="dd-menu" id="firmMenu"></div>
+      </div>
+      <a href="index.html#how">How it works</a>
+      <a href="rewards.html">Rewards</a>
+      <a href="faq.html" class="on">FAQ</a>
+    </nav>
+    <div class="nav-r">
+      <button class="nav-link" onclick="copyCode()">Copy code</button>
+      <a class="btn sm" href="index.html#firms">Get funded</a>
+    </div>
+  </div>
+</header>
+
+<div class="wrap">
+
+  <section class="hero">
+    <span class="eyebrow rv" style="margin-top:0">Help</span>
+    <h1 class="rv" style="font-size:clamp(40px,7vw,76px)">FAQ & <em>rules</em></h1>
+    <p class="tag rv">Simple answers about my code, rewards, and the main rules of every prop firm I work with.</p>
+  </section>
+
+  <nav class="faq-tabs rv" id="faqTabs"></nav>
+  <div id="faqBody"></div>
+  </div>
+
+<footer class="tfoot" id="siteFooter"></footer>
+
+<div class="toast" id="toast">Code <b>AJFX</b> copied ✓</div>
+<script src="firebase-config.js?v=45"></script>
+<script src="auth.js?v=45"></script>
+<script src="firms.js?v=45"></script>
+<script>
+  const STAR = `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.9 6.6 7.1.6-5.4 4.7 1.6 7-6.2-3.7-6.2 3.7 1.6-7L2 9.2l7.1-.6z"/></svg>`;
+  const groups = [{ id: "general", name: "AJFX code & rewards", items: GENERAL_FAQ }]
+    .concat(FIRMS.map(f => ({ id: f.id, name: f.name, items: f.faq, firm: f })));
+
+  document.getElementById("faqTabs").innerHTML = groups.map(g =>
+    `<a href="#${g.id}" class="glass">${g.firm ? `<span class="mi">${logoTag(g.firm, "", true)}</span>` : STAR}${g.name}</a>`).join("");
+
+  document.getElementById("faqBody").innerHTML = groups.map(g => `
+    <section class="faq-group" id="${g.id}">
+      <div class="faq-head rv">
+        ${g.firm ? `<span class="mi lg">${logoTag(g.firm, "", true)}</span>` : ""}
+        <div>
+          <h2>${g.name}</h2>
+          ${g.firm ? `<p>${g.firm.challenges.map(c => c.type).join(" · ")}</p>` : `<p>Using code ${CODE} and earning points</p>`}
+        </div>
+        ${g.firm ? `<a class="btn sm ghost" href="firm.html?f=${g.id}">See plans</a>` : `<a class="btn sm ghost" href="rewards.html">Rewards</a>`}
+      </div>
+      ${g.firm ? `
+      <div class="glass rv sumtable">
+        <div class="srow shead"><span>Plan</span><span>Target</span><span>Daily loss</span><span>Max loss</span><span>Split</span></div>
+        ${g.firm.challenges.map(c => {
+          const r = Object.fromEntries(c.rules || []);
+          const get = (...k) => k.map(x => r[x]).find(Boolean) || "—";
+          return `<div class="srow"><span><b>${c.type}</b></span><span>${get("Profit target")}</span><span>${get("Daily loss", "Daily drawdown")}</span><span>${get("Max loss", "Max drawdown")}</span><span>${get("Profit split")}</span></div>`;
+        }).join("")}
+      </div>` : ""}
+      <div class="faq-list">
+        ${g.items.map(([q, a]) => `
+          <details class="faq glass rv">
+            <summary>${q}<span class="pm"></span></summary>
+            <p>${a}</p>
+          </details>`).join("")}
+      </div>
+      ${g.firm ? `<p class="disclaim">Summary of ${g.firm.name}'s rules, checked ${CHECKED}. Always read the <a href="${g.firm.site}" target="_blank" rel="noopener">official rules</a> before buying.</p>` : ""}
+    </section>`).join("");
+
+  buildNav(); buildFooter(); initFx();
+  if (location.hash) document.querySelector(location.hash)?.scrollIntoView();
+</script>
+</body>
+</html>

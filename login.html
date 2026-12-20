@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AJFX — Log in</title>
+<meta name="description" content="Log in to your AJFX account to see and redeem your reward points.">
+
+<meta name="theme-color" content="#050507">
+<link rel="stylesheet" href="styles.css?v=45">
+</head>
+<body class="tf acct-page login-page">
+<div class="bg"><div class="orb a"></div><div class="orb b"></div><div class="orb c"></div></div>
+<div class="grain"></div>
+
+<header class="topnav">
+  <div class="topnav-in">
+    <a class="brand" href="index.html" style="text-decoration:none">AJ<span>FX</span></a>
+    <nav class="nav">
+      <div class="dd">
+        <button class="dd-btn">Prop firms <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2.5 4.5L6 8l3.5-3.5"/></svg></button>
+        <div class="dd-menu" id="firmMenu"></div>
+      </div>
+      <a href="index.html#how">How it works</a>
+      <a href="rewards.html">Rewards</a>
+      <a href="faq.html">FAQ</a>
+    </nav>
+    <div class="nav-r">
+      <button class="nav-link" onclick="copyCode()">Copy code</button>
+      <a class="btn sm" href="index.html#firms">Get funded</a>
+    </div>
+  </div>
+</header>
+
+<div class="wrap acct-wrap">
+  <section class="auth-card glass">
+    <div id="demoNote"></div>
+    <h1 class="auth-h" id="authTitle">Welcome back</h1>
+    <p class="auth-sub" id="authSub">Log in to see your AJFX points and redeem them.</p>
+
+    <div class="seg" role="tablist">
+      <button type="button" class="on" data-m="in">Log in</button>
+      <button type="button" data-m="up">Create account</button>
+    </div>
+
+    <button type="button" class="gbtn" id="gBtn">
+      <svg viewBox="0 0 48 48"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>
+      Continue with Google
+    </button>
+    <div class="or"><span>or with email</span></div>
+
+    <form id="authForm" novalidate>
+      <div class="fld up-only"><label for="aName">Your name</label><input id="aName" autocomplete="name" placeholder="Your name"></div>
+      <div class="fld"><label for="aEmail">Email</label><input id="aEmail" type="email" autocomplete="email" placeholder="you@email.com" required></div>
+      <div class="fld"><label for="aPw">Password</label><input id="aPw" type="password" autocomplete="current-password" placeholder="At least 6 characters" required minlength="6"></div>
+      <button type="button" class="linkbtn in-only" id="forgot">Forgot password?</button>
+      <button class="btn full" type="submit" id="aGo">Log in</button>
+      <p class="formmsg" id="aMsg" role="status"></p>
+    </form>
+    <p class="auth-foot">Need help? <a href="#" id="authDiscord" target="_blank" rel="noopener">Ask in my Discord</a></p>
+  </section>
+</div>
+
+<footer class="tfoot" id="siteFooter"></footer>
+
+<div class="toast" id="toast">Code <b>AJFX</b> copied ✓</div>
+<script src="firebase-config.js?v=45"></script>
+<script src="auth.js?v=45"></script>
+<script src="firms.js?v=45"></script>
+<script>
+  buildNav(); buildFooter(); initFx();
+  document.getElementById("demoNote").innerHTML = demoBanner();
+  document.getElementById("authDiscord").href = DISCORD.url;
+  const next = new URLSearchParams(location.search).get("next") || "dashboard.html";
+  const safeNext = /^[\w\-]+\.html(\?[\w=&.\-%]*)?$/.test(next) ? next : "dashboard.html";
+  AJ.onUser(u => { if (u) location.replace(safeNext); });
+
+  let mode = new URLSearchParams(location.search).get("m") === "up" ? "up" : "in";
+  const $ = id => document.getElementById(id), msg = $("aMsg");
+  function setMode(m) {
+    mode = m;
+    document.querySelectorAll(".seg button").forEach(b => b.classList.toggle("on", b.dataset.m === m));
+    document.body.classList.toggle("mode-up", m === "up");
+    $("authTitle").textContent = m === "up" ? "Create your account" : "Welcome back";
+    $("authSub").textContent = m === "up" ? "Collect points on every challenge you buy with code AJFX." : "Log in to see your AJFX points and redeem them.";
+    $("aGo").textContent = m === "up" ? "Create account" : "Log in";
+    $("aPw").autocomplete = m === "up" ? "new-password" : "current-password";
+    msg.textContent = ""; msg.className = "formmsg";
+  }
+  document.querySelectorAll(".seg button").forEach(b => b.onclick = () => setMode(b.dataset.m));
+  setMode(mode);
+
+  const say = (t, ok) => { msg.textContent = t; msg.className = "formmsg " + (ok ? "ok" : "err"); };
+  async function run(fn, btn) {
+    btn.disabled = true; const t = btn.textContent; btn.textContent = "Please wait…";
+    try { await fn(); } catch (e) { say(e.message); } finally { btn.disabled = false; btn.textContent = t; }
+  }
+  $("authForm").onsubmit = e => {
+    e.preventDefault();
+    const name = $("aName").value.trim(), email = $("aEmail").value.trim(), pw = $("aPw").value;
+    if (mode === "up" && name.length < 2) return say("Please enter your name.");
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return say("Please enter a valid email.");
+    if (pw.length < 6) return say("Password must be at least 6 characters.");
+    run(() => mode === "up" ? AJ.signUp(name, email, pw) : AJ.signIn(email, pw), $("aGo"));
+  };
+  $("gBtn").onclick = () => run(() => AJ.google(), $("gBtn"));
+  $("forgot").onclick = () => {
+    const email = $("aEmail").value.trim();
+    if (!email) return say("Type your email above first, then tap Forgot password.");
+    run(async () => { await AJ.reset(email); say("Password reset link sent. Check your email.", true); }, $("forgot"));
+  };
+</script>
+</body>
+</html>

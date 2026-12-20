@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AJFX — My Dashboard</title>
+<meta name="description" content="Your AJFX reward points, receipts and payouts.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#050507">
+<link rel="stylesheet" href="styles.css?v=45">
+</head>
+<body class="tf acct-page dashboard-page">
+<div class="bg"><div class="orb a"></div><div class="orb b"></div><div class="orb c"></div></div>
+<div class="grain"></div>
+
+<header class="topnav">
+  <div class="topnav-in">
+    <a class="brand" href="index.html" style="text-decoration:none">AJ<span>FX</span></a>
+    <nav class="nav">
+      <div class="dd">
+        <button class="dd-btn">Prop firms <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2.5 4.5L6 8l3.5-3.5"/></svg></button>
+        <div class="dd-menu" id="firmMenu"></div>
+      </div>
+      <a href="index.html#how">How it works</a>
+      <a href="rewards.html">Rewards</a>
+      <a href="faq.html">FAQ</a>
+    </nav>
+    <div class="nav-r">
+      <button class="nav-link" onclick="copyCode()">Copy code</button>
+      <a class="btn sm" href="index.html#firms">Get funded</a>
+    </div>
+  </div>
+</header>
+
+<div class="wrap acct-wrap">
+  <div id="demoNote"></div>
+  <section class="dash-head">
+    <div>
+      <span class="mono-pill"><i class="live-dot"></i>Live</span>
+      <h1 class="dash-h">Hi, <span id="uName">trader</span></h1>
+      <p class="sub" id="uEmail"></p>
+    </div>
+    <div class="dash-actions">
+      <a class="btn ghost sm" href="rewards.html#submit">Submit a receipt</a>
+      <a class="btn sm" href="admin.html" id="adminBtn" hidden>Admin panel</a>
+      <button class="btn ghost sm" id="outBtn">Log out</button>
+    </div>
+  </section>
+
+  <section class="stat-row">
+    <div class="stat-card main">
+      <span class="lbl">Available points</span>
+      <strong id="sAvail">0</strong>
+      <span class="worth" id="sWorth">≈ ₹0 · $0.00</span>
+    </div>
+    <div class="stat-card"><span class="lbl">Under review</span><strong id="sPend">0</strong><span class="worth">from receipts being checked</span></div>
+    <div class="stat-card"><span class="lbl">Total earned</span><strong id="sEarn">0</strong><span class="worth">approved receipts</span></div>
+    <div class="stat-card"><span class="lbl">Redeemed</span><strong id="sSpent">0</strong><span class="worth" id="sPaid">₹0 paid out</span></div>
+  </section>
+
+  <section class="dash-grid">
+    <form class="glass redeem" id="rdForm" novalidate>
+      <h2 class="card-h">Redeem points</h2>
+      <p class="rate"><b>1 point = ₹68</b> (UPI) · <b>$0.80</b> (USDT / PayPal) · minimum <span id="minPts"></span> points</p>
+      <div class="fld">
+        <label for="rdPts">Points to redeem</label>
+        <div class="inline">
+          <input id="rdPts" type="number" min="1" step="1" inputmode="numeric" placeholder="0">
+          <button type="button" class="btn ghost sm" id="rdAll">Max</button>
+        </div>
+      </div>
+      <div class="fld">
+        <label>Get paid with</label>
+        <div class="pay-opts" id="payOpts"></div>
+      </div>
+      <div class="fld"><label for="rdAddr" id="rdAddrLbl">UPI ID</label><input id="rdAddr" autocomplete="off" spellcheck="false"></div>
+      <div class="you-get"><span>You'll receive</span><strong id="rdGet">₹0</strong></div>
+      <button class="btn full" type="submit" id="rdGo">Request payout</button>
+      <p class="formmsg" id="rdMsg" role="status"></p>
+      <p class="fine">Payouts are checked and sent by hand, usually within 3 working days. Double-check your details: payments sent to a wrong UPI ID or wallet can't be reversed.</p>
+    </form>
+
+    <div class="glass how-earn">
+      <h2 class="card-h">How to earn more</h2>
+      <ol class="earn-steps">
+        <li><b>Buy a challenge with code AJFX</b><span>Any of my 5 partner firms.</span></li>
+        <li><b>Submit the receipt</b><span>From the Rewards page while logged in.</span></li>
+        <li><b>Points land here</b><span>As soon as your receipt is approved. This page updates live.</span></li>
+      </ol>
+      <a class="btn sm" href="index.html#firms">Browse firms</a>
+    </div>
+  </section>
+
+  <section class="glass hist">
+    <div class="hist-tabs seg"><button class="on" data-t="claims">Receipts <em id="cCount">0</em></button><button data-t="reds">Payouts <em id="rCount">0</em></button></div>
+    <div id="histBody"></div>
+  </section>
+</div>
+
+<footer class="tfoot" id="siteFooter"></footer>
+
+<div class="toast" id="toast">Code <b>AJFX</b> copied ✓</div>
+<script src="firebase-config.js?v=45"></script>
+<script src="auth.js?v=45"></script>
+<script src="firms.js?v=45"></script>
+<script>
+  buildNav(); buildFooter(); initFx();
+  document.getElementById("demoNote").innerHTML = demoBanner();
+  const $ = id => document.getElementById(id);
+  $("minPts").textContent = MIN_REDEEM;
+  let method = "upi", avail = 0, claims = [], reds = [], tab = "claims", stop = null;
+
+  $("payOpts").innerHTML = PAYOUTS.map(p => `<button type="button" data-p="${p.id}" class="${p.id === method ? "on" : ""}">${p.name}</button>`).join("");
+  function setMethod(m) {
+    method = m; const p = PAYOUTS.find(x => x.id === m);
+    document.querySelectorAll("#payOpts button").forEach(b => b.classList.toggle("on", b.dataset.p === m));
+    $("rdAddrLbl").textContent = p.label; $("rdAddr").placeholder = p.ph; $("rdAddr").value = "";
+    showGet();
+  }
+  document.querySelectorAll("#payOpts button").forEach(b => b.onclick = () => setMethod(b.dataset.p));
+  function showGet() {
+    const n = Math.max(0, Math.floor(+$("rdPts").value || 0)), p = PAYOUTS.find(x => x.id === method);
+    $("rdGet").textContent = p.cur === "inr" ? fmtINR(n * POINT_INR) : fmtUSD(n * POINT_USD);
+  }
+  $("rdPts").oninput = showGet;
+  $("rdAll").onclick = () => { $("rdPts").value = avail; showGet(); };
+  setMethod("upi");
+
+  // count-up so new points feel live
+  function bump(el, to) {
+    const from = +el.dataset.v || 0; el.dataset.v = to;
+    if (from === to) { el.textContent = to.toLocaleString("en-IN"); return; }
+    const t0 = performance.now(), d = 700;
+    (function step(t) { const k = Math.min(1, (t - t0) / d); el.textContent = Math.round(from + (to - from) * (1 - Math.pow(1 - k, 3))).toLocaleString("en-IN"); if (k < 1) requestAnimationFrame(step); })(t0);
+    if (from) { el.closest(".stat-card").classList.remove("flash"); void el.offsetWidth; el.closest(".stat-card").classList.add("flash"); }
+  }
+
+  function paint() {
+    const t = AJ.totals(claims, reds); avail = t.available;
+    bump($("sAvail"), t.available); bump($("sPend"), t.pending); bump($("sEarn"), t.earned); bump($("sSpent"), t.spent);
+    $("sWorth").textContent = `≈ ${fmtINR(t.available * POINT_INR)} · ${fmtUSD(t.available * POINT_USD)}`;
+    $("sPaid").textContent = `${t.paid} pts paid out`;
+    $("rdPts").max = avail;
+    $("cCount").textContent = claims.length; $("rCount").textContent = reds.length;
+    const byNew = a => [...a].sort((x, y) => y.created - x.created);
+    if (tab === "claims") {
+      $("histBody").innerHTML = claims.length ? `<div class="tbl"><div class="tr th"><span>Date</span><span>Firm & challenge</span><span>Paid</span><span>Points</span><span>Status</span></div>${byNew(claims).map(c => `
+        <div class="tr"><span>${fmtDate(c.created)}</span><span><b>${esc(c.firmName || c.firm)}</b><small>${esc(c.challenge)} · #${esc(c.order)}</small></span>
+        <span>${fmtUSD(c.amount)}</span><span class="tpts">${c.status === "approved" ? "+" + c.points : c.status === "pending" ? "~" + c.estPoints : "—"}</span><span>${statusChip(c.status)}${c.note ? `<small>${esc(c.note)}</small>` : ""}</span></div>`).join("")}</div>`
+        : `<div class="empty"><b>No receipts yet</b><span>Bought a challenge with code AJFX? Submit the receipt to get your points.</span><a class="btn sm" href="rewards.html#submit">Submit a receipt</a></div>`;
+    } else {
+      const lbl = id => (PAYOUTS.find(p => p.id === id) || {}).name || id;
+      const mask = a => a.length > 14 ? a.slice(0, 6) + "…" + a.slice(-5) : a;
+      $("histBody").innerHTML = reds.length ? `<div class="tbl"><div class="tr th"><span>Date</span><span>Paid to</span><span>Value</span><span>Points</span><span>Status</span></div>${byNew(reds).map(r => `
+        <div class="tr"><span>${fmtDate(r.created)}</span><span><b>${esc(lbl(r.method))}</b><small>${esc(mask(r.address))}</small></span>
+        <span>${r.method === "upi" ? fmtINR(r.inr) : fmtUSD(r.usd)}</span><span class="tpts">−${r.points}</span><span>${statusChip(r.status)}${r.note ? `<small>${esc(r.note)}</small>` : ""}</span></div>`).join("")}</div>`
+        : `<div class="empty"><b>No payouts yet</b><span>Once you have ${MIN_REDEEM}+ points you can redeem them above.</span></div>`;
+    }
+  }
+  document.querySelectorAll(".hist-tabs button").forEach(b => b.onclick = () => { tab = b.dataset.t; document.querySelectorAll(".hist-tabs button").forEach(x => x.classList.toggle("on", x === b)); paint(); });
+
+  requireLogin().then(u => {
+    $("uName").textContent = u.name; $("uEmail").textContent = u.email;
+    stop = AJ.watchMine((c, r) => { claims = c; reds = r; paint(); });
+    AJ.isAdmin().then(a => { $("adminBtn").hidden = !a; });
+  });
+  AJ.onUser(u => { if (!u && stop) location.replace("login.html"); });
+  $("outBtn").onclick = () => AJ.signOut();
+
+  $("rdForm").onsubmit = async e => {
+    e.preventDefault();
+    const msg = $("rdMsg"), btn = $("rdGo");
+    btn.disabled = true; msg.className = "formmsg"; msg.textContent = "Sending…";
+    try {
+      await AJ.redeem({ points: $("rdPts").value, method, address: $("rdAddr").value });
+      msg.className = "formmsg ok"; msg.textContent = "Payout requested ✓ You'll see it under Payouts.";
+      $("rdPts").value = ""; showGet();
+      tab = "reds"; document.querySelectorAll(".hist-tabs button").forEach(x => x.classList.toggle("on", x.dataset.t === "reds")); paint();
+    } catch (err) { msg.className = "formmsg err"; msg.textContent = err.message; }
+    btn.disabled = false;
+  };
+</script>
+</body>
+</html>

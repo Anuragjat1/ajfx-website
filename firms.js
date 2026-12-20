@@ -1,0 +1,381 @@
+/* ==================================================================
+   AJFX — ALL PROP FIRM DATA LIVES HERE
+   ------------------------------------------------------------------
+   To change anything on the site, edit this file only.
+   - link:    your affiliate link for that firm (TODO: replace "#")
+   - sizes:   [accountSizeInK, listPriceUSD]   (null = "Price on site")
+   - codeOff: % off with code AJFX for that firm. A challenge can
+              override it with its own codeOff (e.g. FTM Instant = 50).
+   - deal:    extra offer text shown as a badge (e.g. Buy 1 Get 1 Free)
+   - perPoint: dollars needed for 1 reward point for that firm
+              (default DOLLARS_PER_POINT = 10; Funding Pips = 25)
+   - rules:   shown on the firm's challenge page
+   - faq:     shown on the FAQ page under that firm
+   - shown price = list price minus the AJFX discount
+
+   Plans, prices and rules were read from each firm's official
+   website on 17 Dec 2026. Firms change these often — re-check
+   before big promos. Prices are list prices before code AJFX.
+   ================================================================== */
+
+const CODE = "AJFX";
+const CHECKED = "17 Dec 2026";
+
+// Reward rule: 1 point for every $10 paid.
+const DOLLARS_PER_POINT = 10;
+const perPoint = (f) => (f && f.perPoint) || DOLLARS_PER_POINT;
+const pts = (usd, f) => Math.floor(usd / perPoint(f));
+
+const FIRMS = [
+  /* ============================ FUNDED NEXT ============================ */
+  {
+    id: "fundednext",
+    name: "Funded Next",
+    codeOff: 0,
+    deal: "2nd account 10% off · 3rd account 15% off",
+    short: "FundedNext",
+    logo: "images/fundednext.png",
+    icon: "images/fundednext_icon.png",
+    link: "#", // TODO: affiliate link
+    site: "https://help.fundednext.com",
+    blurb: "One of the biggest prop firms. Stellar 1-Step, 2-Step, Lite and Instant accounts from $2K to $200K.",
+    challenges: [
+      { type: "Stellar 1-Step", note: "One phase",
+        rules: [["Profit target","10%"],["Daily loss","3%"],["Max loss","6% static"],["Min days","2"],["Time limit","None"],["Profit split","80% (up to 95% with add-on)"],["Payouts","Every 5 business days"],["Fee refund","With 3rd reward"]],
+        sizes: [[6,65.99],[15,129.99],[25,219.99],[50,329.99],[100,569.99],[200,1099.99]] },
+      { type: "Stellar 2-Step", note: "Two phases",
+        rules: [["Profit target","8% → 5%"],["Daily loss","5%"],["Max loss","10% static"],["Min days","5 per phase"],["Time limit","None"],["Profit split","80% (60–95% by cycle)"],["Payouts","21-day first cycle, then 14 days"],["Fee refund","With 1st reward"]],
+        sizes: [[6,59.99],[15,119.99],[25,199.99],[50,299.99],[100,549.99],[200,999.99]] },
+      { type: "Stellar Lite", note: "Two phases, lower cost",
+        rules: [["Profit target","8% → 4%"],["Daily loss","4%"],["Max loss","8% static"],["Min days","2 per phase"],["Time limit","None"],["Profit split","80% (60–95% by cycle)"],["Payouts","Every 10 business days"],["Fee refund","With 3rd reward"]],
+        sizes: [[5,32.99],[10,59.99],[25,139.99],[50,229.99],[100,399.99],[200,798.99]] },
+      { type: "Stellar Instant", note: "No evaluation",
+        rules: [["Profit target","None"],["Daily loss","None"],["Max loss","6% trailing"],["Min days","None"],["Profit split","70% → 80% (tier 3+)"],["Payouts","On-demand at 5% or every 14 days"],["Fee refund","Not refundable"],["Max allocation","$20K"]],
+        sizes: [[2,59.99],[5,149.99],[10,299.99],[20,599.99]] },
+    ],
+    faq: [
+      ["Can I trade the news?", "Yes, but trades opened or closed within 5 minutes of high-impact news on that pair only count 40% of their profit. Losses count in full."],
+      ["Can I hold trades overnight or on weekends?", "Yes on Instant accounts (swap charges apply). A swap-free add-on is available on every plan."],
+      ["Are EAs and copy trading allowed?", "EAs are allowed on accounts under $50K only. Copy trading is only allowed between your own challenge accounts, never with other people or on funded accounts."],
+      ["What strategies are banned?", "Gambling-style trading, trades closed under 30 seconds (Quick Strike), HFT, grid, tick scalping, arbitrage, latency trading, hedging across accounts, account rolling and account sharing."],
+      ["Is there a consistency rule?", "Instant has none. On-demand payouts on 2-Step and Lite need your best day to be under 40% of total profit."],
+      ["How does KYC work?", "One KYC for all accounts: photo ID plus a liveness check, sometimes proof of address. Review takes about 48 hours. Finish it within 30 days of passing."],
+      ["How do I get paid?", "USDT, USDC, Rise, bank transfer, card and more. Settled within 24 hours of approval."],
+    ],
+  },
+
+  /* ============================ FUNDING PIPS ============================ */
+  {
+    id: "fundingpips",
+    name: "Funding Pips",
+    perPoint: 25, // 1 point for every $25
+    codeOff: 23,
+    short: "FundingPips",
+    logo: "https://www.google.com/s2/favicons?domain=fundingpips.com&sz=128",
+    logoFallback: "images/fundingpips.png",
+    link: "#", // TODO: affiliate link
+    site: "https://fundingpips.com/trading-objectives",
+    blurb: "3M+ traders. Instant Zero, 1-Step and 2-Step challenges from $5K with up to 100% profit split.",
+    challenges: [
+      { type: "Zero (Instant)", note: "No evaluation",
+        rules: [["Profit target","None"],["Daily loss","3%"],["Max loss","5% trailing (equity)"],["Max open risk","1% floating loss"],["Profitable days","7 per 30 days"],["Profit split","95%"],["Payouts","Every 14 days"],["Consistency","15%"]],
+        sizes: [[5,60],[10,88],[25,188],[50,244],[100,444],[200,888]] },
+      { type: "1-Step Flex", note: "One phase",
+        rules: [["Profit target","12%"],["Daily loss","2% or 3%"],["Max loss","12% static"],["Min days","None"],["Time limit","None"],["Profit split","80% bi-weekly, 100% on-demand"],["Leverage","Up to 1:100 FX"],["Inactivity","1 trade every 30 days"]],
+        sizes: [[5,74],[10,111],[25,255],[50,353],[100,666]] },
+      { type: "1-Step Labs001", note: "Daily payouts",
+        rules: [["Profit target","5%"],["Daily loss","1%"],["Max loss","3% trailing"],["Min days","None"],["Profit split","85%"],["Payouts","Daily once 3% up, max $1,000"],["Weekend holding","Not allowed when funded"],["Consistency","None"]],
+        sizes: [[100,99]] },
+      { type: "2-Step Standard", note: "Two phases",
+        rules: [["Profit target","8% → 5%"],["Daily loss","3% or 5%"],["Max loss","10% static"],["Min days","From 0"],["Time limit","None"],["Profit split","80% bi-weekly, 100% on-demand"],["Leverage","Up to 1:100 FX"],["Inactivity","1 trade every 30 days"]],
+        sizes: [[5,39],[10,72],[25,195],[50,349],[100,652]] },
+      { type: "2-Step Flex", note: "Two phases, biggest max loss",
+        rules: [["Profit target","10% → 8%"],["Daily loss","4%"],["Max loss","12% static"],["Min days","1"],["Time limit","None"],["Profit split","80–100% by cycle"],["Leverage","Up to 1:100 FX"],["Inactivity","1 trade every 30 days"]],
+        sizes: [[5,35],[10,64],[25,175],[50,299],[100,555]] },
+      { type: "2-Step Pro", note: "Two phases, lowest target",
+        rules: [["Profit target","6% → 6%"],["Daily loss","3%"],["Max loss","6% static"],["Min days","0"],["Time limit","None"],["Profit split","80% weekly, 100% on-demand"],["Leverage","Up to 1:100 FX"],["Inactivity","1 trade every 30 days"]],
+        sizes: [[5,29],[10,55],[25,145],[50,249],[100,466]] },
+    ],
+    faq: [
+      ["Can I trade the news?", "Yes during the evaluation. On funded (Master) accounts you can't open or close trades 5 minutes before or after red-folder news; those profits are removed. On Zero it's 10 minutes and breaks the account."],
+      ["Can I hold trades overnight or on weekends?", "Yes during the evaluation. Funded accounts need the +10% Swing add-on. Labs001 funded accounts can't hold at all."],
+      ["Is there a risk rule?", "Funding Pips asks you to keep risk around 1% per trade idea. It's a guideline, not an instant breach."],
+      ["Is there a consistency rule?", "On-demand payouts need your best day under 35% of profit and 7 days with 0.5%+ profit. Zero has a 15% consistency score. Flex and Labs001 have none."],
+      ["What about inactivity?", "Close at least 1 trade every 30 days or the account can be closed."],
+      ["What leverage do I get?", "Standard accounts: FX 1:100, metals 1:30, indices 1:20, energies 1:10, crypto 1:2. Swing and swap-free accounts get less."],
+    ],
+  },
+
+  /* ======================== FUNDED TRADER MARKETS ======================== */
+  {
+    id: "ftm",
+    name: "Funded Trader Markets",
+    codeOff: 75, // Instant plans override to 50 below
+    short: "FTM",
+    logo: "https://www.google.com/s2/favicons?domain=fundedtradermarkets.com&sz=128",
+    link: "#", // TODO: affiliate link
+    site: "https://fundedtradermarkets.com/faq",
+    blurb: "1-Step, 2-Step and Instant programs with no time limits, on-demand payouts and up to 90% profit split.",
+    challenges: [
+      { type: "1-Step Nitro", note: "One phase",
+        rules: [["Profit target","10%"],["Daily drawdown","4% (3% on 300K)"],["Max drawdown","6% trailing, locks at start"],["Min days","None (5 when funded)"],["Time limit","None"],["Profit split","90% on first $10K, then 80%"],["Payouts","On-demand"],["Consistency","50% eval, 45% funded"]],
+        sizes: [[5,80],[10,116],[25,236],[50,480],[100,622],[200,1096],[300,1622]] },
+      { type: "1-Step Infinity", note: "One phase, no consistency rule",
+        rules: [["Profit target","9%"],["Daily drawdown","3% static"],["Max drawdown","3% static"],["Min days","None"],["Profit split","80% → 90% (from 6th reward)"],["Payouts","On-demand, min $50"],["Consistency","None"],["Max allocation","$40K"]],
+        sizes: [[null,null]] },
+      { type: "2-Step Plus", note: "Two phases",
+        rules: [["Profit target","8% → 5%"],["Daily drawdown","4%"],["Max drawdown","10% balance-based"],["Min days","3 per phase"],["Time limit","None"],["Profit split","Up to 90%"],["Payouts","On-demand"],["Consistency","None when funded"]],
+        sizes: [[25,392],[100,998]] },
+      { type: "Instant Standard", note: "No evaluation", codeOff: 50,
+        rules: [["Profit target","None"],["Daily drawdown","3%"],["Max drawdown","5% trailing"],["Min days","5"],["Profit split","Up to 80%"],["Payouts","On-demand after 5 days"],["Consistency","15%"]],
+        sizes: [[25,176],[100,723]] },
+      { type: "Instant Pro", note: "No evaluation", codeOff: 50,
+        rules: [["Profit target","None"],["Daily drawdown","3%"],["Max drawdown","3% trailing"],["Min days","5"],["Profit split","Up to 80%"],["Consistency","15%"]],
+        sizes: [[100,600]] },
+      { type: "Instant Plus", note: "No evaluation", codeOff: 50,
+        rules: [["Profit target","None"],["Daily drawdown","3%"],["Max drawdown","6% trailing, locks at start"],["Min days","5"],["Profit split","80%"],["Consistency","15%"]],
+        sizes: [[100,884]] },
+    ],
+    faq: [
+      ["Can I trade the news?", "Yes on all programs. But opening and closing lots of trades within seconds around big releases (NFP, CPI, FOMC) counts as banned news scalping."],
+      ["Can I hold trades overnight or on weekends?", "Yes on all programs. Crypto can be traded on weekends."],
+      ["Are EAs and copy trading allowed?", "Bots are allowed, except HFT, news-scalping, arbitrage, tick-scalping and demo-exploit bots. Copying other people's trades or group trading is banned. FTM's own trade copier is fine for your own accounts."],
+      ["What strategies are banned?", "Gap trading around rollover, hedging across accounts, HFT, tick scalping, arbitrage, account sharing and account managers. Profit from trades held under 1 minute doesn't count."],
+      ["Do I need to KYC from my own country?", "Yes. KYC must match the country you bought from. VPNs and VPS are not allowed for buying, KYC or the dashboard."],
+      ["Which countries are restricted?", "Cuba, Syria, Iran, Lebanon, Iraq, Yemen, North Korea, Russia and Cyprus. US residents can't use MT5 or cTrader."],
+      ["What's the minimum payout?", "1% of the starting balance. Payouts are usually processed within 24 business hours."],
+    ],
+  },
+
+  /* ============================ BLUE GUARDIAN ============================ */
+  {
+    id: "blueguardian",
+    name: "Blue Guardian",
+    codeOff: 40,
+    short: "Blue Guardian",
+    logo: "https://www.google.com/s2/favicons?domain=blueguardian.com&sz=128",
+    link: "#", // TODO: affiliate link
+    site: "https://blueguardian.com/faq",
+    blurb: "CFD and futures firm: Instant, 1-Step, 2-Step and Nano accounts, plus futures plans like Zero and The Gauntlet.",
+    challenges: [
+      { type: "Instant (CFD)", note: "No evaluation",
+        rules: [["Profit target","None"],["Profit split","80% (90% with add-on)"],["Payouts","On-demand after 5 profitable days"],["Consistency","20% (15% on 300K+)"],["Payout cap","First 2 payouts $10K on 200K+"]],
+        sizes: [[5,84],[10,116.67],[25,242.67],[50,378],[100,726.83],[200,1213.33],[400,2566.67]] },
+      { type: "1-Step Standard (CFD)", note: "One phase",
+        rules: [["Profit target","9%"],["Daily loss","4%"],["Max loss","6% trailing, locks at start"],["Min days","3 (0.5% each)"],["Profit split","85% (90% with add-on)"],["Payouts","Every 14 days (7 with add-on)"],["Leverage","FX 1:50"],["Guardian Shield","Trades close at 2% floating loss"]],
+        sizes: [[null,null]] },
+      { type: "2-Step Standard (CFD)", note: "Two phases",
+        rules: [["Profit split","85% (90% with add-on)"],["Payouts","Every 14 days (7 with add-on)"]],
+        sizes: [[null,null]] },
+      { type: "Zero (Futures)", note: "One phase · NinjaTrader",
+        rules: [["Profit target","6%"],["Daily loss","Optional"],["Max drawdown","EOD or intraday trailing"],["Min days","None"],["Time limit","None"],["Profit split","90%"],["Payouts","Daily, min $500"],["Overnight","Not allowed"]],
+        sizes: [[25,null],[50,null],[100,null],[150,null]] },
+      { type: "The Gauntlet (Futures)", note: "3 phases, one shot",
+        rules: [["Profit target","$1,500"],["Max drawdown","$500 static"],["Daily loss","None"],["Consistency","None"],["Max payout","Up to $3,000"]],
+        sizes: [[50,69]] },
+    ],
+    faq: [
+      ["Can I trade the news?", "Yes during CFD evaluations. On funded 1-Step accounts you can't open or close trades 5 minutes before or after high-impact news. Futures Zero: evaluation only."],
+      ["Can I hold trades overnight or on weekends?", "Yes on CFD accounts. Futures positions close at 4:10 PM New York time, so no overnight holding."],
+      ["Are EAs and copy trading allowed?", "CFD: your own EAs are fine; HFT and arbitrage bots are banned. Futures: fully automated bots aren't allowed. Copy trading is only allowed between your own accounts."],
+      ["What strategies are banned?", "Exploiting platform errors or demo conditions, hedging across accounts, coordinated trading, letting someone else trade, and CFD tick scalping (trades under 2 minutes; those profits are removed)."],
+      ["What is Guardian Shield?", "On funded 1-Step accounts, all trades close if floating loss hits 2%. First time: profit split drops to 50%. Second time: the account is breached."],
+      ["What about inactivity?", "Accounts are closed after 10 days with no trade."],
+      ["How do payouts work?", "Crypto (max $1,000 per request) or Rise for bigger amounts. Minimum $100 (CFD) or $500 (futures). A 3% processing fee applies. KYC is needed before your first payout."],
+    ],
+  },
+
+  /* ========================= NEXT LEVEL FUNDED ========================= */
+  {
+    id: "nextlevelfunded",
+    name: "Next Level Funded",
+    codeOff: 55,
+    deal: "Buy 1 Get 1 Free",
+    short: "NLF",
+    logo: "https://www.google.com/s2/favicons?domain=nextlevelfunded.com&sz=128",
+    link: "#", // TODO: affiliate link
+    site: "https://nextlevelfunded.com/evaluations",
+    blurb: "1-Step, 2-Step and Instant (Flex, Pro, Crown) accounts up to $500K with up to 100% profit split.",
+    challenges: [
+      { type: "1-Step", note: "One phase",
+        rules: [["Profit target","8%"],["Daily drawdown","3%"],["Max drawdown","7% static"],["Min days","4"],["Max risk","1.5% per trade"],["Consistency","30%"],["Profit split","Up to 100%"],["Fee refund","With 3rd reward"]],
+        sizes: [[50,99],[100,199],[200,399],[400,799],[500,999]] },
+      { type: "2-Step", note: "Two phases",
+        rules: [["Profit target","8% → 6%"],["Daily drawdown","5%"],["Max drawdown","12% static"],["Min days","5"],["Max risk","1.5% per trade"],["Consistency","30%"],["Profit split","Up to 100%"],["Fee refund","With 3rd reward"]],
+        sizes: [[50,99],[100,199],[200,399],[400,799],[500,999]] },
+      { type: "Instant Flex", note: "No evaluation · most popular",
+        rules: [["Profit target","None"],["Daily drawdown","3% trailing"],["Max drawdown","4% static"],["Min trades","10"],["Max risk","1% per trade"],["Consistency","15%"],["Profit split","100%"],["Payouts","On-demand, daily cap by size"]],
+        sizes: [[10,19.80],[50,98],[100,194],[200,374],[400,734],[500,894]] },
+      { type: "Instant Pro", note: "No evaluation",
+        rules: [["Profit target","None"],["Daily drawdown","3%"],["Max drawdown","6%"],["Min trades","7"],["Max risk","1.5% per trade"],["Consistency","15%"],["Profit split","Up to 100%"],["Payouts","On-demand"]],
+        sizes: [[5,59],[10,99],[25,239],[50,459],[100,739],[200,1199]] },
+      { type: "Instant Crown", note: "No evaluation, no consistency rule",
+        rules: [["Profit target","None"],["Daily drawdown","2%"],["Max drawdown","4%"],["Min trades","10"],["Max risk","1.5% per trade"],["Consistency","None"],["Profit split","Up to 100%"],["Inactivity","21 days"]],
+        sizes: [[50,239],[100,395],[200,695],[400,1195],[500,1375]] },
+    ],
+    faq: [
+      ["Can I trade the news?", "Yes on all models, but profit above 0.5% made from trades during red-folder news is removed when you request a payout."],
+      ["Can I hold trades over the weekend?", "Yes, weekend holding is allowed on all models."],
+      ["Are EAs and copy trading allowed?", "EAs are allowed. Copy trading, signals and copying other traders are not allowed at any stage."],
+      ["What strategies are banned?", "Excessive scalping or HFT, martingale stacking, too much risk, exploiting price errors, latency arbitrage, hedging and arbitrage between accounts."],
+      ["What is the two-minute rule?", "Trades must stay open at least 2 minutes and use a stop loss. First break: 50% of the split is removed. Second break: the account is closed."],
+      ["What about inactivity?", "21 days in a row with no trading closes the account, and that can't be undone."],
+      ["Can I use a VPN?", "No. VPNs, VPS and proxies aren't allowed, and you must use the same identity for checkout, trading and payouts."],
+      ["Is the fee refunded?", "On 1-Step and 2-Step, the fee is refunded with your third successful payout."],
+    ],
+  },
+];
+
+/* ---------- general FAQ (about AJFX code + rewards) ---------- */
+const GENERAL_FAQ = [
+  ["How do I use code AJFX?", "Click Buy Now on any firm, pick your challenge, and type AJFX in the discount or coupon box at checkout."],
+  ["How much do I save with AJFX?", "Funding Pips 23% off · Blue Guardian 40% off · Funded Trader Markets 75% off challenges and 50% off Instant · Next Level Funded 55% off plus Buy 1 Get 1 Free · Funded Next: same as their current site offer (2nd account 10% off, 3rd 15% off)."],
+  ["How do reward points work?", `You get 1 point for every $${DOLLARS_PER_POINT} you pay for a challenge bought with code AJFX (Funding Pips: 1 point for every $25). A $250 challenge earns 25 points, or 10 points at Funding Pips.`],
+  ["How do I claim my points?", "After you buy, go to the Rewards page and submit your receipt or order confirmation with the amount you paid. Points are added once it's checked."],
+  ["What can I spend points on?", "Redemption details are coming soon."], // TODO: say what points can be redeemed for
+  ["Are these prices exact?", `Prices and sale prices come from each firm's website, checked on ${CHECKED}. Sales end and prices change often, so the checkout price is what counts.`],
+  ["Is this financial advice?", "No. Prop firm challenges are simulated trading evaluations and most traders don't pass. Only trade with money you can afford to lose and read each firm's full rules before buying."],
+];
+
+/* ---------- helpers (no need to edit below) ---------- */
+function firmMaxPoints(f) {
+  let m = 0;
+  f.challenges.forEach(c => c.sizes.forEach(([, list]) => { m = Math.max(m, rowPoints(f, list, codePrice(f, c, list)) ?? 0); }));
+  return m;
+}
+function offFor(f, c) { return (c && c.codeOff != null) ? c.codeOff : (f.codeOff || 0); }
+function codePrice(f, c, list) { const o = offFor(f, c); return list == null || !o ? null : Math.round(list * (100 - o)) / 100; }
+function maxOff(f) { return Math.max(f.codeOff || 0, ...f.challenges.map(c => c.codeOff || 0)); }
+function rowPoints(f, list, sale) { const p = sale ?? list; return p != null ? pts(p, f) : null; }
+function fmtPoints(n, f) { return n == null ? "1 pt / $" + perPoint(f) : "+" + n + " pts"; }
+function rateText(f) { return "1 pt per $" + perPoint(f); }
+function fmtSize(k) { return k == null ? "All sizes" : "$" + k + "K"; }
+function fmtPrice(p) { return p == null ? "See price" : "$" + (Number.isInteger(p) ? p.toLocaleString() : p.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })); }
+function pctOff(list, sale) { return list && sale ? Math.round((1 - sale / list) * 100) : 0; }
+const TILES = {
+  fundednext: "images/logos/fundednext.png",
+  fundingpips: "images/logos/fundingpips.svg",
+  ftm: "images/logos/ftm.svg",
+  blueguardian: "images/logos/blueguardian.png",
+  nextlevelfunded: "images/logos/nlf.png",
+};
+// every firm logo is a sharp square app-icon tile; CSS rounds its corners
+function logoTag(f, cls = "", small = false) {
+  const src = TILES[f.id] || f.icon || f.logo;
+  return `<img class="tile ${cls}" src="${src}" alt="${f.name}" loading="lazy">`;
+}
+
+/* ---------- socials (TODO: put your real links in url, and your @handle) ---------- */
+const SOCIALS = [
+  { name: "Instagram", handle: "@anuragxlive_", url: "https://www.instagram.com/anuragxlive_/", icon: `<svg viewBox="0 0 24 24"><path d="M12 2.2c3.2 0 3.6 0 4.8.1 1.2.1 1.8.2 2.2.4.6.2 1 .5 1.4.9.4.4.7.8.9 1.4.2.4.4 1 .4 2.2.1 1.3.1 1.6.1 4.8s0 3.6-.1 4.8c-.1 1.2-.2 1.8-.4 2.2-.2.6-.5 1-.9 1.4-.4.4-.8.7-1.4.9-.4.2-1 .4-2.2.4-1.3.1-1.6.1-4.8.1s-3.6 0-4.8-.1c-1.2-.1-1.8-.2-2.2-.4-.6-.2-1-.5-1.4-.9-.4-.4-.7-.8-.9-1.4-.2-.4-.4-1-.4-2.2C2.2 15.6 2.2 15.2 2.2 12s0-3.6.1-4.8c.1-1.2.2-1.8.4-2.2.2-.6.5-1 .9-1.4.4-.4.8-.7 1.4-.9.4-.2 1-.4 2.2-.4C8.4 2.2 8.8 2.2 12 2.2zm0 4.6a5.2 5.2 0 100 10.4 5.2 5.2 0 000-10.4zm0 8.6a3.4 3.4 0 110-6.8 3.4 3.4 0 010 6.8zm5.4-9.9a1.2 1.2 0 100 2.4 1.2 1.2 0 000-2.4z"/></svg>` },
+  { name: "YouTube", handle: "@anuragjat18", url: "https://www.youtube.com/@anuragjat18", icon: `<svg viewBox="0 0 24 24"><path d="M23.5 6.2a3 3 0 00-2.1-2.1C19.5 3.6 12 3.6 12 3.6s-7.5 0-9.4.5A3 3 0 00.5 6.2 31 31 0 000 12a31 31 0 00.5 5.8 3 3 0 002.1 2.1c1.9.5 9.4.5 9.4.5s7.5 0 9.4-.5a3 3 0 002.1-2.1A31 31 0 0024 12a31 31 0 00-.5-5.8zM9.6 15.6V8.4l6.3 3.6-6.3 3.6z"/></svg>` },
+  { name: "X (Twitter)", handle: "@anuragjat_18", url: "https://x.com/anuragjat_18", icon: `<svg viewBox="0 0 24 24"><path d="M18.2 2.3h3.4l-7.4 8.4 8.7 11.5h-6.8l-5.3-7-6.1 7H1.3l7.9-9L.9 2.3h7l4.8 6.4 5.5-6.4zm-1.2 17.9h1.9L7.1 4.2H5.1l11.9 16z"/></svg>` },
+  { name: "Telegram", handle: "t.me/forexanurag", url: "https://t.me/forexanurag", icon: `<svg viewBox="0 0 24 24"><path d="M21.9 4.3 18.6 19.9c-.2 1.1-.9 1.4-1.8.9l-5-3.7-2.4 2.3c-.3.3-.5.5-1 .5l.4-5.1 9.3-8.4c.4-.4-.1-.6-.6-.2L6 13.4 1.1 11.9c-1.1-.3-1.1-1.1.2-1.6L20.5 2.9c.9-.3 1.7.2 1.4 1.4z"/></svg>` },
+];
+const DISCORD = { name: "Discord", handle: "Support & community", url: "https://discord.gg/mJKdh3bvYn", icon: `<svg viewBox="0 0 24 24"><path d="M20.3 4.4A19.8 19.8 0 0 0 15.4 3l-.6 1.3a18.4 18.4 0 0 0-5.6 0L8.6 3a19.7 19.7 0 0 0-4.9 1.5C.6 9.1-.3 13.7.2 18.2a19.9 19.9 0 0 0 6 3l1.3-2.1c-.7-.3-1.4-.6-2-1l.5-.4a14.2 14.2 0 0 0 12.1 0l.5.4c-.6.4-1.3.7-2 1l1.3 2.1a19.8 19.8 0 0 0 6-3c.6-5.2-.9-9.8-3.6-13.8zM8.3 15.5c-1.2 0-2.2-1.1-2.2-2.4s1-2.4 2.2-2.4 2.2 1.1 2.2 2.4-1 2.4-2.2 2.4zm7.4 0c-1.2 0-2.2-1.1-2.2-2.4s1-2.4 2.2-2.4 2.2 1.1 2.2 2.4-1 2.4-2.2 2.4z"/></svg>` };
+
+/* ---------- shared footer (all pages) ---------- */
+function buildFooter() {
+  let ft = document.getElementById("siteFooter") || document.querySelector("footer");
+  if (!ft) return;
+  ft.id = "siteFooter"; ft.className = "tfoot";
+  ft.innerHTML = `
+    <div class="tf-in">
+      <div class="tf-top">
+        <h3>Be the first to get <em>new discount codes</em></h3>
+        <p>Follow me for new deals, codes and trading content.</p>
+      </div>
+      <div class="tf-cols">
+        <div class="tf-brand">
+          <a class="brand" href="index.html" style="text-decoration:none">AJ<span>FX</span></a>
+          <p>Get funded for less with code AJFX.</p>
+          <div class="tf-btns"><a class="btn sm" href="${DISCORD.url}" target="_blank" rel="noopener">${DISCORD.icon}Join Discord</a><button class="pill" onclick="copyCode()">Copy code ${CODE}</button></div>
+        </div>
+        <div><h5>Prop firms</h5>${FIRMS.map(f => `<a href="firm.html?f=${f.id}">${f.name}</a>`).join("")}</div>
+        <div><h5>Site</h5><a href="index.html#how">How it works</a><a href="rewards.html">Rewards</a><a href="faq.html">FAQ</a></div>
+        <div><h5>Follow</h5>${SOCIALS.map(s => `<a href="${s.url}" target="_blank" rel="noopener">${s.name}</a>`).join("")}<a href="${DISCORD.url}" target="_blank" rel="noopener">Discord (support)</a></div>
+      </div>
+      <div class="tf-bottom">
+        <span>© ${new Date().getFullYear()} AJFX · Anurag Jat</span>
+        <div class="tf-soc">${[...SOCIALS, DISCORD].map(s => `<a href="${s.url}" target="_blank" rel="noopener" aria-label="${s.name}">${s.icon}</a>`).join("")}</div>
+      </div>
+      <p class="tf-legal">Some links on this site are affiliate links. I may earn a commission at no extra cost to you. Trading involves risk. Nothing here is financial advice. Prices shown are approximate list prices and may change; always check the final price at checkout.</p>
+    </div>`;
+}
+
+/* ---------- top-left light + snowfall ---------- */
+function addAtmosphere() {
+  if (!document.querySelector(".corner-light")) document.body.insertAdjacentHTML("afterbegin", '<div class="corner-light" aria-hidden="true"></div>');
+  if (document.getElementById("snow") || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const cv = document.createElement("canvas"); cv.id = "snow"; cv.setAttribute("aria-hidden", "true");
+  document.body.prepend(cv);
+  const ctx = cv.getContext("2d");
+  let W, H, dpr, flakes = [];
+  const make = (top) => ({ x: Math.random() * W, y: top ? -10 : Math.random() * H, r: 0.6 + Math.random() * 2.2,
+    vy: 0.25 + Math.random() * 0.8, vx: -0.15 + Math.random() * 0.3, ph: Math.random() * 6.28, a: 0.35 + Math.random() * 0.55 });
+  function size() {
+    dpr = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight;
+    cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const n = Math.round(Math.min(140, W * H / 11000));
+    while (flakes.length < n) flakes.push(make(false));
+    flakes.length = n;
+  }
+  size(); addEventListener("resize", size);
+  function tick(t) {
+    ctx.clearRect(0, 0, W, H);
+    for (const f of flakes) {
+      f.y += f.vy; f.x += f.vx + Math.sin(t / 1400 + f.ph) * 0.25;
+      if (f.y > H + 10 || f.x < -10 || f.x > W + 10) Object.assign(f, make(true));
+      ctx.globalAlpha = f.a; ctx.fillStyle = "#e6fbff";
+      ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, 6.283); ctx.fill();
+    }
+    requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+}
+
+/* ---------- shared: dropdown menu + copy code + toast ---------- */
+function buildNav() {
+  addAtmosphere();
+  const nr = document.querySelector(".nav-r");
+  if (nr && !nr.querySelector(".nav-discord"))
+    nr.insertAdjacentHTML("afterbegin", `<a class="nav-link nav-discord" href="${DISCORD.url}" target="_blank" rel="noopener">${DISCORD.icon}Discord</a>`);
+  if (!document.querySelector(".annc")) {
+    const bar = document.createElement("div");
+    bar.className = "annc";
+    bar.innerHTML = `<span>UP TO 75% OFF PROP FIRM CHALLENGES WITH MY CODE</span><span class="sl">/</span><button onclick="copyCode()">USE CODE: <b>${CODE}</b></button>`;
+    document.body.prepend(bar);
+  }
+  if (typeof AJ !== "undefined") AJ.paintNav();
+  const menu = document.getElementById("firmMenu");
+  if (menu) menu.innerHTML = FIRMS.map(f => `
+    <a href="firm.html?f=${f.id}">
+      <span class="mi">${logoTag(f, "", true)}</span>
+      <span><b>${f.name}</b><small>Up to ${firmMaxPoints(f)} pts</small></span>
+    </a>`).join("");
+  const dd = document.querySelector(".dd");
+  if (dd) {
+    dd.querySelector(".dd-btn").addEventListener("click", e => { e.stopPropagation(); dd.classList.toggle("open"); });
+    document.addEventListener("click", () => dd.classList.remove("open"));
+  }
+}
+function copyCode() {
+  const done = () => {
+    const t = document.getElementById("toast");
+    t.classList.add("show");
+    clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("show"), 1700);
+  };
+  if (navigator.clipboard) navigator.clipboard.writeText(CODE).then(done, done); else done();
+}
+function initFx() {
+  document.querySelectorAll(".spot").forEach(c => c.addEventListener("pointermove", e => {
+    const r = c.getBoundingClientRect();
+    c.style.setProperty("--mx", (e.clientX - r.left) + "px");
+    c.style.setProperty("--my", (e.clientY - r.top) + "px");
+  }));
+  const io = new IntersectionObserver(es => es.forEach(e => {
+    if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); }
+  }), { threshold: .08 });
+  document.querySelectorAll(".rv").forEach((el, i) => { el.style.transitionDelay = (Math.min(i, 8) * 60) + "ms"; io.observe(el); });
+  const y = document.getElementById("yr"); if (y) y.textContent = new Date().getFullYear();
+}

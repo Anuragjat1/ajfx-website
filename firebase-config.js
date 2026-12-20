@@ -1,0 +1,17 @@
+/* =====================================================================
+   FIREBASE SETUP (see SETUP-LOGIN.md for the step-by-step guide)
+
+   While AJ_FIREBASE is null the site runs in DEMO MODE: login, points
+   and redemptions work, but everything is saved only in the visitor's
+   own browser. Nobody else can see it, so it is for testing only.
+
+   To go live, paste your Firebase web app config below, for example:
+
+   window.AJ_FIREBASE = {
+     apiKey: "AIza...",
+     authDomain: "ajfx-rewards.firebaseapp.com",
+     projectId: "ajfx-rewards",
+     appId: "1:1234567890:web:abc123"
+   };
+   ===================================================================== */
+window.AJ_FIREBASE = null;
