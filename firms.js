@@ -37,7 +37,7 @@ const FIRMS = [
     short: "FundedNext",
     logo: "images/fundednext.png",
     icon: "images/fundednext_icon.png",
-    link: "#", // TODO: paste your affiliate link here (until then Buy goes to the official site)
+    link: "https://fundednext.com/?fpr=AJFX", // your affiliate link
     home: "https://fundednext.com",
     site: "https://help.fundednext.com",
     blurb: "One of the biggest prop firms. Stellar 1-Step, 2-Step, Lite and Instant accounts from $2K to $200K.",
@@ -75,7 +75,7 @@ const FIRMS = [
     short: "FundingPips",
     logo: "https://www.google.com/s2/favicons?domain=fundingpips.com&sz=128",
     logoFallback: "images/fundingpips.png",
-    link: "#", // TODO: paste your affiliate link here (until then Buy goes to the official site)
+    link: "https://app.fundingpips.com/register?referral_code=AJFX", // your affiliate link
     home: "https://fundingpips.com",
     site: "https://fundingpips.com/trading-objectives",
     blurb: "3M+ traders. Instant Zero, 1-Step and 2-Step challenges from $5K with up to 100% profit split.",
@@ -116,7 +116,7 @@ const FIRMS = [
     codeOff: 75, // Instant plans override to 50 below
     short: "FTM",
     logo: "https://www.google.com/s2/favicons?domain=fundedtradermarkets.com&sz=128",
-    link: "#", // TODO: paste your affiliate link here (until then Buy goes to the official site)
+    link: "https://fundedtradermarkets.com/ref/anuragjat", // your affiliate link
     home: "https://fundedtradermarkets.com",
     site: "https://fundedtradermarkets.com/faq",
     blurb: "1-Step, 2-Step and Instant programs with no time limits, on-demand payouts and up to 90% profit split.",
@@ -158,7 +158,7 @@ const FIRMS = [
     codeOff: 40,
     short: "Blue Guardian",
     logo: "https://www.google.com/s2/favicons?domain=blueguardian.com&sz=128",
-    link: "#", // TODO: paste your affiliate link here (until then Buy goes to the official site)
+    link: "https://blueguardian.com/?afmc=ajfx", // your affiliate link
     home: "https://blueguardian.com",
     site: "https://blueguardian.com/faq",
     blurb: "CFD and futures firm: Instant, 1-Step, 2-Step and Nano accounts, plus futures plans like Zero and The Gauntlet.",
@@ -198,7 +198,7 @@ const FIRMS = [
     deal: "Buy 1 Get 1 Free",
     short: "NLF",
     logo: "https://www.google.com/s2/favicons?domain=nextlevelfunded.com&sz=128",
-    link: "#", // TODO: paste your affiliate link here (until then Buy goes to the official site)
+    link: "https://nextlevelfunded.com/?code=AJFX", // your affiliate link
     home: "https://www.nextlevelfunded.com",
     site: "https://nextlevelfunded.com/evaluations",
     blurb: "1-Step, 2-Step and Instant (Flex, Pro, Crown) accounts up to $500K with up to 100% profit split.",
