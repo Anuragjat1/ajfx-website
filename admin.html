@@ -7,7 +7,7 @@
 <meta name="description" content="AJFX rewards admin.">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#050507">
-<link rel="stylesheet" href="styles.css?v=62">
+<link rel="stylesheet" href="styles.css?v=63">
 <script id="themeBoot">(function(){var q=new URLSearchParams(location.search).get("theme"),t=q==="off"?"":(["emerald","violet","sunset"].indexOf(q)>-1?q:(localStorage.getItem("ajfx_theme_preview")||"violet"));if(t)document.documentElement.dataset.theme=t;})();</script>
 </head>
 <body class="tf acct-page admin-page">
@@ -60,6 +60,8 @@
         <button data-t="members">Members <em id="tM">0</em></button>
         <button data-t="gives">Giveaways <em id="tG">0</em></button>
         <button data-t="done">History</button>
+        <button data-t="leads">Giveaway emails</button>
+        <button data-t="spins">Spin & Win</button>
         <button data-t="pp">Prop payouts</button>
         <button data-t="bio">Bio stats</button>
       </div>
@@ -76,11 +78,11 @@
 <footer class="tfoot" id="siteFooter"></footer>
 
 <div class="toast" id="toast">Code <b>AJFX</b> copied ✓</div>
-<script src="firebase-config.js?v=62"></script>
-<script src="auth.js?v=62"></script>
-<script src="firms.js?v=62"></script>
-<script src="bio-stats.js?v=62"></script>
-<script src="cert.js?v=62"></script>
+<script src="firebase-config.js?v=63"></script>
+<script src="auth.js?v=63"></script>
+<script src="firms.js?v=63"></script>
+<script src="bio-stats.js?v=63"></script>
+<script src="cert.js?v=63"></script>
 <script>
   buildNav(); buildFooter(); initFx();
   document.getElementById("demoNote").innerHTML = AJ.LIVE ? "" : `<div class="demo-note"><b>Demo mode</b> Anyone can open this page in demo mode. Once Firebase is connected, only admin accounts can.</div>`;
@@ -183,6 +185,39 @@
         <span><small>${m.refBy ? "By " + esc(m.refBy.name) : "—"}</small><small>${m.invited ? m.invited + " invited" : ""}</small></span>
         <span><button class="btn ghost sm mlink" data-uid="${esc(m.uid)}">Manage</button></span></div>`).join("")}</div>`
         : `<div class="empty"><b>${q ? "No match" : "No members yet"}</b><span>${q ? "Try another name or email." : "People who sign up show here."}</span></div>`;
+    } else if (tab === "leads") {
+      if (leadList === null) h = `<div class="empty"><b>Loading emails…</b></div>`;
+      else if (leadErr) h = `<div class="empty"><b>Couldn't load emails</b><span>${esc(leadErr)}</span></div>`;
+      else {
+        const months = [...new Set(leadList.map(l => l.month))].sort().reverse();
+        if (!leadMonth || (leadMonth !== "all" && !months.includes(leadMonth))) leadMonth = months[0] || "all";
+        const rowsL = leadMonth === "all" ? leadList : leadList.filter(l => l.month === leadMonth);
+        const uniq = new Set(leadList.map(l => l.email)).size;
+        h = `<div class="lead-bar"><div class="pp-tot"><span>${leadMonth === "all" ? "All giveaway entries" : "Entries for " + monthName(leadMonth)}</span><strong>${rowsL.length.toLocaleString("en-IN")}</strong><small>${uniq.toLocaleString("en-IN")} different emails in total</small></div>
+          <div class="lead-act"><select id="leadMonth">${months.map(m => `<option value="${m}"${m === leadMonth ? " selected" : ""}>${monthName(m)}</option>`).join("")}<option value="all"${leadMonth === "all" ? " selected" : ""}>All months</option></select>
+          <button class="btn sm" id="leadPick" type="button"${rowsL.length && leadMonth !== "all" ? "" : " disabled"}>🎲 Pick a random winner</button>
+          <button class="btn ghost sm" id="leadCopy" type="button">Copy emails</button><button class="btn ghost sm" id="leadCsv" type="button">Download CSV</button></div></div>
+          ${leadWin ? `<div class="lead-win">🏆 Winner for ${monthName(leadWin.month)}: <b>${esc(leadWin.email)}</b> <small>picked at random from ${leadWin.of} entries</small></div>` : ""}
+          ${rowsL.length ? `<div class="tbl"><div class="tr th lead-row"><span>Email</span><span>Month</span><span>Entered on</span><span>From page</span></div>
+          ${rowsL.map(l => `<div class="tr lead-row"><span><b>${esc(l.email)}</b></span><span>${monthName(l.month)}</span><span>${fmtDate(l.at)}</span><span><small>${esc(l.src || "")}</small></span></div>`).join("")}</div>`
+          : `<div class="empty"><b>No emails yet</b><span>Emails people enter in the "Win a FREE $100K account" pop-up show here.</span></div>`}`;
+      }
+    } else if (tab === "spins") {
+      if (spinList === null) h = `<div class="empty"><b>Loading spins…</b></div>`;
+      else if (spinErr) h = `<div class="empty"><b>Couldn't load spins</b><span>${esc(spinErr)}</span></div>`;
+      else {
+        const jp = spinList.filter(x => x.kind.startsWith("acct")), owe = spinList.filter(x => x.points && !x.credited);
+        h = `<div class="spin-sum"><div class="pp-tot"><span>Total spins</span><strong>${spinList.length.toLocaleString("en-IN")}</strong><small>1 per account bought</small></div>
+          <div class="pp-tot"><span>Jackpots won</span><strong>${jp.length}</strong><small>${jp.filter(x => !x.credited).length} not handed out yet</small></div>
+          <div class="pp-tot"><span>Points to add</span><strong>${owe.reduce((a, x) => a + x.points, 0).toLocaleString("en-IN")}</strong><small>${owe.length} members waiting</small></div></div>
+          ${owe.length ? `<div class="lead-act" style="margin:4px 0 14px"><button class="btn sm" id="spinCreditAll" type="button">Add all ${owe.length} points prizes</button></div>` : ""}
+          ${spinList.length ? `<div class="tbl"><div class="tr th spin-row"><span>Member</span><span>Prize</span><span>Spun on</span><span>Status</span><span></span></div>
+          ${spinList.map(x => `<div class="tr spin-row${x.kind.startsWith("acct") ? " jp" : ""}"><span><b>${esc(x.name || "Member")}</b><small>${esc(x.email)}</small></span>
+            <span>${x.kind.startsWith("acct") ? "🏆 " : x.points ? "⭐ " : "🎁 "}${esc(x.kind === "offer" ? "Deal: " + ((FIRMS.find(f => f.id === x.firm) || {}).name || x.firm) : x.label)}</span><span>${fmtDate(x.at)}</span>
+            <span>${x.kind === "offer" ? `<small>Nothing to do</small>` : x.credited ? `<span class="chip st-approved">Done</span>` : `<span class="chip st-pending">${x.points ? "Add points" : "Give account"}</span>`}</span>
+            <span>${!x.credited && x.kind !== "offer" ? `<button class="btn ghost sm" data-spc="${esc(x.key)}" type="button">${x.points ? "Add " + x.points + " pts" : "Mark given"}</button>` : ""}</span></div>`).join("")}</div>`
+          : `<div class="empty"><b>No spins yet</b><span>When members spin the wheel on the Spin & Win page, every result shows here.</span></div>`}`;
+      }
     } else if (tab === "pp") {
       h = ppList === null ? `<div class="empty"><b>Loading prop firm payouts…</b></div>` : ppErr ? `<div class="empty"><b>Couldn't load payouts</b><span>${esc(ppErr)}</span></div>`
         : ppList.length ? `<div class="pp-tot" style="margin-bottom:14px"><span>Members' prop firm payouts</span><strong>${fmtUSD(ppList.reduce((a, p) => a + (+p.amount || 0), 0))}</strong><small>${ppList.length} uploaded</small></div>
@@ -245,6 +280,36 @@
   let mbNote = { cls: "", t: "" };
   /* ---------- bio stats (bio.anuragjat.com) ---------- */
   let ppList = null, ppErr = "";
+  /* ---------- giveaway pop-up emails + Spin & Win ---------- */
+  let leadList = null, leadErr = "", leadMonth = "", leadWin = null, spinList = null, spinErr = "";
+  const monthName = m => new Date(m + "-01T12:00:00").toLocaleString("en-IN", { month: "long", year: "numeric" });
+  async function loadLeads() { leadList = null; leadErr = ""; if (tab === "leads") paintBody(); try { leadList = await AJ.allLeads(); } catch (e) { leadList = []; leadErr = e.message; } if (tab === "leads") paintBody(); }
+  async function loadSpins() { spinList = null; spinErr = ""; if (tab === "spins") paintBody(); try { spinList = (await AJ.allSpins()).spins.sort((a, b) => b.at - a.at); } catch (e) { spinList = []; spinErr = e.message; } if (tab === "spins") paintBody(); }
+  async function creditSpin(x) {
+    if (x.points) await AJ.adjust(x.uid, x.points, "Spin & Win prize");
+    await AJ.creditSpin(x.key); x.credited = true;
+  }
+  $("adBody").addEventListener("change", e => { if (e.target.id === "leadMonth") { leadMonth = e.target.value; leadWin = null; paintBody(); } });
+  $("adBody").addEventListener("click", async e => {
+    const t = e.target.closest("button"); if (!t) return;
+    const rowsL = () => (leadMonth === "all" ? leadList : leadList.filter(l => l.month === leadMonth));
+    if (t.id === "leadPick") { const r = rowsL(); const i = crypto.getRandomValues(new Uint32Array(1))[0] % r.length; leadWin = { email: r[i].email, month: leadMonth, of: r.length }; paintBody(); }
+    else if (t.id === "leadCopy") { await navigator.clipboard.writeText(rowsL().map(l => l.email).join("\n")); t.textContent = "Copied ✓"; }
+    else if (t.id === "leadCsv") {
+      const csv = "email,month,entered,page\n" + rowsL().map(l => [l.email, l.month, new Date(l.at).toISOString(), l.src || ""].map(v => '"' + String(v).replace(/"/g, '""') + '"').join(",")).join("\n");
+      const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" })); a.download = `ajfx-giveaway-emails-${leadMonth}.csv`; a.click();
+    }
+    else if (t.dataset.spc) {
+      const x = spinList.find(s => s.key === t.dataset.spc); if (!x) return;
+      if (!confirm(x.points ? `Add ${x.points} points to ${x.name || x.email}?` : `Mark the ${x.label} for ${x.name || x.email} as handed out?`)) return;
+      t.disabled = true; try { await creditSpin(x); paintBody(); } catch (err) { alert(err.message); t.disabled = false; }
+    }
+    else if (t.id === "spinCreditAll") {
+      const owe = spinList.filter(x => x.points && !x.credited);
+      if (!confirm(`Add points to ${owe.length} members (${owe.reduce((a, x) => a + x.points, 0)} points in total)?`)) return;
+      t.disabled = true; for (const x of owe) { try { await creditSpin(x); } catch (err) { alert(err.message); break; } } paintBody();
+    }
+  });
   async function loadPP() { ppList = null; ppErr = ""; if (tab === "pp") paintBody(); try { ppList = await AJ.allPropPayouts(); } catch (e) { ppList = []; ppErr = e.message; } if (tab === "pp") paintBody(); }
   $("adBody").addEventListener("click", async e => {
     const v = e.target.closest("[data-ppv]"); if (v) { e.preventDefault(); const p = ppList.find(x => x.id === v.dataset.ppv); const w = window.open(""); if (w) w.document.write(`<body style="margin:0;background:#000;display:grid;place-items:center;min-height:100vh"><img src="${p.img}" style="max-width:100%;max-height:100vh">`); return; }
@@ -375,7 +440,7 @@
   });
   ["rcModal", "mbModal", "drawModal"].forEach(k => $(k).addEventListener("click", e => { if (e.target === $(k) || e.target.classList.contains("modal-x")) { $(k).hidden = true; if (k === "mbModal") openUid = null; } }));
   document.addEventListener("keydown", e => { if (e.key === "Escape") ["rcModal", "mbModal", "drawModal"].forEach(k => { $(k).hidden = true; }), openUid = null; });
-  document.querySelectorAll(".ad-tabs button").forEach(b => b.onclick = () => { tab = b.dataset.t; document.querySelectorAll(".ad-tabs button").forEach(x => x.classList.toggle("on", x === b)); paint(); if (tab === "bio") loadBio(); if (tab === "pp") loadPP(); });
+  document.querySelectorAll(".ad-tabs button").forEach(b => b.onclick = () => { tab = b.dataset.t; document.querySelectorAll(".ad-tabs button").forEach(x => x.classList.toggle("on", x === b)); paint(); if (tab === "bio") loadBio(); if (tab === "pp") loadPP(); if (tab === "leads") loadLeads(); if (tab === "spins") loadSpins(); });
 
   requireLogin().then(async () => {
     if (!(await AJ.isAdmin())) { $("noAccess").hidden = false; return; }

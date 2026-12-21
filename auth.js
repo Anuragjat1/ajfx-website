@@ -196,6 +196,22 @@ const AJ = (() => {
       },
       async getReceipt(cid) { return S().rcpt[cid] || null; },
       async bioEvents() { return []; },
+      async allLeads() { return S().leads || []; },
+      async spinCall(path, body) {   // local test only: same rules and odds as the server
+        const s = S(); s.spins ||= {};
+        const earned = s.claims.filter(c => c.uid === user.uid && c.status === "approved").length;
+        const used = Object.values(s.spins).filter(x => x.uid === user.uid).sort((a, b) => a.n - b.n);
+        if (path === "/spin/me") return { earned, spins: used, left: Math.max(0, earned - used.length) };
+        if (path === "/spin") {
+          if (used.length >= earned) throw new Error(earned ? "You've used all your spins. Buy another account with code AJFX to get one more." : "Buy a challenge with code AJFX and send your receipt to get a free spin.");
+          const n = used.length + 1, r = Math.random(), r2 = Math.random(), F = ["fundednext", "fundingpips", "ftm", "blueguardian", "nextlevelfunded", "earn2trade"];
+          const p = r < 1 / 5000 ? { kind: "acct5k", label: "FREE $5K account", points: 0 } : r2 < .98 ? { kind: "offer", firm: F[Math.floor(Math.random() * 6)], label: "Exclusive deal", points: 0 } : r2 < .998 ? { kind: "pts50", label: "+50 points", points: 50 } : { kind: "pts100", label: "+100 points", points: 100 };
+          const key = `spin:${user.uid}:${n}`;
+          s.spins[key] = { key, n, uid: user.uid, email: user.email, name: user.name, ...p, at: Date.now(), credited: false }; save(s); return { spin: s.spins[key], earned, left: earned - n };
+        }
+        if (path === "/spin/list") return { spins: Object.values(s.spins) };
+        if (path === "/spin/credit") { s.spins[body.key].credited = true; save(s); return { ok: true }; }
+      },
       watchPropPayouts(cb) { return subs(() => cb(S().pp.filter(p => p.uid === user?.uid))); },
       async addPropPayout(d) { const s = S(); s.pp.push({ ...d, id: id(), uid: user.uid, name: user.name, email: user.email, created: Date.now() }); save(s); },
       async deletePropPayout(pid) { const s = S(); s.pp = s.pp.filter(p => p.id !== pid); save(s); },
@@ -303,6 +319,15 @@ const AJ = (() => {
       addPropPayout: wrap(async d => { await db.collection("propPayouts").add({ ...d, uid: user.uid, name: user.name, email: user.email, created: FV.serverTimestamp() }); }),
       deletePropPayout: wrap(async pid => { await db.collection("propPayouts").doc(pid).delete(); }),
       allPropPayouts: wrap(async () => rows(await db.collection("propPayouts").orderBy("created", "desc").limit(200).get())),
+      allLeads: wrap(async () => rows(await db.collection("leads").orderBy("at", "desc").limit(5000).get()).map(x => ({ ...x, at: ms(x.at) }))),
+      spinCall: wrap(async (path, body) => {
+        const url = window.AJ_MAILER; if (!url) throw new Error("Spin isn't set up yet.");
+        const t = await auth.currentUser.getIdToken();
+        const r = await fetch(url.replace(/\/$/, "") + path, { method: "POST", headers: { authorization: "Bearer " + t, "content-type": "application/json" }, body: JSON.stringify(body || {}) });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(j.error || "Something went wrong. Try again.");
+        return j;
+      }),
       bioEvents: wrap(async since => { const s = await db.collection("bioEvents").where("at", ">=", new Date(since)).get(); return s.docs.map(d => { const x = d.data(); return { ...x, at: ms(x.at) }; }); }),
       getReceipt: wrap(async cid => { const d = await db.collection("receipts").doc(cid).get(); return d.exists ? d.data().data : null; }),
       redeem: wrap(async d => {
@@ -337,6 +362,7 @@ const AJ = (() => {
     adjust: (uid, pts, why) => { const p = Math.trunc(+pts); if (!p || Math.abs(p) > 10000000) return Promise.reject(new Error("Enter a number of points (use minus to remove).")); if (String(why || "").trim().length < 2) return Promise.reject(new Error("Add a short reason. The member sees it.")); return impl.adjust(uid, p, String(why).trim().slice(0, 140)); },
     saveGiveaway: (d, gid) => { try { return impl.saveGiveaway(checkGiveaway(d), gid); } catch (e) { return Promise.reject(e); } },
     setGiveaway: (gid, p) => impl.setGiveaway(gid, p), deleteGiveaway: gid => impl.deleteGiveaway(gid), setRedeem: (i, p, cert) => impl.setRedeem(i, p, cert),
+    allLeads: () => impl.allLeads(), spin: () => impl.spinCall("/spin"), mySpin: () => impl.spinCall("/spin/me"), allSpins: () => impl.spinCall("/spin/list"), creditSpin: key => impl.spinCall("/spin/credit", { key }),
     watchPropPayouts: cb => impl.watchPropPayouts(cb), deletePropPayout: i => impl.deletePropPayout(i), allPropPayouts: () => impl.allPropPayouts(),
     addPropPayout: d => { try { return impl.addPropPayout(checkPropPayout(d)); } catch (e) { return Promise.reject(e); } },
   };

@@ -4,3 +4,8 @@ name = "ajfx-mailer"
 main = "worker.js"
 compatibility_date = "2026-12-01"
 workers_dev = true
+
+# Spin & Win results (one per account). Prizes are decided here, never in the browser.
+[[kv_namespaces]]
+binding = "SPINS"
+id = "fb3814cf90fc44929882550919656989"

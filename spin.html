@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AJFX — Spin & Win a Free Funded Account</title>
+<meta name="description" content="Get a free spin on the AJFX wheel for every prop firm account you buy with code AJFX. Win a free funded account up to $100K, bonus points or exclusive deals.">
+<meta name="theme-color" content="#050507">
+<link rel="stylesheet" href="styles.css?v=63">
+<script id="themeBoot">(function(){var q=new URLSearchParams(location.search).get("theme"),t=q==="off"?"":(["emerald","violet","sunset"].indexOf(q)>-1?q:(localStorage.getItem("ajfx_theme_preview")||"violet"));if(t)document.documentElement.dataset.theme=t;})();</script>
+</head>
+<body class="tf">
+<div class="bg"><div class="orb a"></div><div class="orb b"></div><div class="orb c"></div></div>
+<div class="grain"></div>
+
+<header class="topnav">
+  <div class="topnav-in">
+    <a class="brand" href="index.html" style="text-decoration:none">AJ<span>FX</span></a>
+    <nav class="nav">
+      <div class="dd">
+        <button class="dd-btn">Prop firms <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2.5 4.5L6 8l3.5-3.5"/></svg></button>
+        <div class="dd-menu" id="firmMenu"></div>
+      </div>
+      <a href="tools.html">Tools</a>
+      <a href="index.html#how">How it works</a>
+      <a href="rewards.html">Rewards</a>
+      <a href="faq.html">FAQ</a>
+    </nav>
+    <div class="nav-r">
+      <button class="nav-link" onclick="copyCode()">Copy code</button>
+      <a class="btn sm" href="index.html#firms">Get funded</a>
+    </div>
+  </div>
+</header>
+
+<div class="wrap">
+  <div id="demoNote"></div>
+  <section class="spin-page">
+    <div class="spin-copy">
+      <span class="eyebrow" style="margin-top:0">1 free spin for every account you buy</span>
+      <h1>Spin &amp; <em>Win</em></h1>
+      <p class="tag">Win a <b>free funded account up to $100K</b>, bonus points or an exclusive prop firm deal. Every spin wins something.</p>
+      <div class="spin-how">
+        <div><span>1</span><p>Buy any challenge with code <b>AJFX</b></p></div>
+        <div><span>2</span><p>Send your receipt on the <a href="rewards.html#submit">Rewards</a> page</p></div>
+        <div><span>3</span><p>Once it's approved, you get <b>1 free spin</b></p></div>
+      </div>
+      <a class="btn ghost" href="index.html#firms">See prop firm codes</a>
+    </div>
+
+    <div class="spin-box">
+      <div class="wheel-wrap">
+        <div class="wheel-pin" aria-hidden="true"></div>
+        <canvas id="wheel" width="1040" height="1040" aria-label="Prize wheel"></canvas>
+        <button class="wheel-hub" id="spinBtn" type="button">SPIN</button>
+      </div>
+      <button class="btn spin-go" id="spinGo" type="button">Spin the wheel</button>
+      <p class="spin-msg" id="spinMsg" role="status"></p>
+      <div class="spin-past" id="spinPast"></div>
+    </div>
+  </section>
+
+  <div class="modal" id="winModal" hidden><div class="modal-in glass win-in"><button class="modal-x" aria-label="Close">×</button><div id="winView"></div></div></div>
+</div>
+
+<footer class="tfoot" id="siteFooter"></footer>
+<div class="toast" id="toast">Code <b>AJFX</b> copied ✓</div>
+<script src="firebase-config.js?v=63"></script>
+<script src="auth.js?v=63"></script>
+<script src="firms.js?v=63"></script>
+<script>
+  buildNav(); buildFooter(); initFx();
+  document.getElementById("demoNote").innerHTML = demoBanner();
+  const $ = id => document.getElementById(id);
+
+  /* ---------- the wheel ---------- */
+  const SEGS = [
+    { t: "+50", s: "POINTS", k: "pts50" }, { t: "DEAL", s: "EXCLUSIVE", k: "offer" }, { t: "FREE", s: "$5K ACCOUNT", k: "acct5k", gold: 1 },
+    { t: "+100", s: "POINTS", k: "pts100" }, { t: "DEAL", s: "EXCLUSIVE", k: "offer" }, { t: "FREE", s: "$100K ACCOUNT", k: "acct100k", gold: 1 },
+    { t: "+50", s: "POINTS", k: "pts50" }, { t: "DEAL", s: "EXCLUSIVE", k: "offer" }, { t: "FREE", s: "$10K ACCOUNT", k: "acct10k", gold: 1 },
+    { t: "+100", s: "POINTS", k: "pts100" }, { t: "DEAL", s: "EXCLUSIVE", k: "offer" }, { t: "FREE", s: "$50K ACCOUNT", k: "acct50k", gold: 1 },
+  ];
+  const N = SEGS.length, A = 360 / N, cv = $("wheel"), x = cv.getContext("2d"), R = 520;
+  function drawWheel() {
+    x.clearRect(0, 0, 1040, 1040); x.save(); x.translate(R, R);
+    SEGS.forEach((g, i) => {
+      const a0 = (i * A - 90) * Math.PI / 180, a1 = ((i + 1) * A - 90) * Math.PI / 180;
+      x.beginPath(); x.moveTo(0, 0); x.arc(0, 0, R - 10, a0, a1); x.closePath();
+      if (g.gold) { const gg = x.createLinearGradient(-R, -R, R, R); gg.addColorStop(0, "#ffe9a8"); gg.addColorStop(.5, "#e2b04e"); gg.addColorStop(1, "#fff1c4"); x.fillStyle = gg; }
+      else x.fillStyle = g.k === "offer" ? (i % 2 ? "#2a1d63" : "#24185a") : (i % 2 ? "#7c4dff" : "#6a3cf0");
+      x.fill(); x.strokeStyle = "rgba(255,255,255,.25)"; x.lineWidth = 3; x.stroke();
+      x.save(); x.rotate((i * A + A / 2 - 90) * Math.PI / 180); x.textAlign = "right"; x.textBaseline = "middle";
+      x.fillStyle = g.gold ? "#3d2600" : "#fff"; x.font = "900 54px Inter, system-ui, sans-serif"; x.fillText(g.t, R - 50, -14);
+      x.font = "700 21px Inter, system-ui, sans-serif"; x.fillStyle = g.gold ? "rgba(61,38,0,.8)" : "rgba(255,255,255,.75)"; x.fillText(g.s, R - 50, 30);
+      x.restore();
+    });
+    x.beginPath(); x.arc(0, 0, R - 10, 0, Math.PI * 2); x.strokeStyle = "#fff"; x.lineWidth = 14; x.stroke();
+    for (let i = 0; i < N * 2; i++) { const a = (i * A / 2) * Math.PI / 180; x.beginPath(); x.arc(Math.cos(a) * (R - 10), Math.sin(a) * (R - 10), 8, 0, Math.PI * 2); x.fillStyle = i % 2 ? "#ffd84d" : "#fff"; x.fill(); }
+    x.restore();
+  }
+  drawWheel(); document.fonts && document.fonts.ready.then(drawWheel);
+  let rot = 0;
+  function spinTo(kind) {
+    const idx = SEGS.map((g, i) => g.k === kind ? i : -1).filter(i => i >= 0), i = idx[Math.floor(Math.random() * idx.length)];
+    const jitter = (Math.random() - .5) * (A * .6);
+    const target = 360 * 7 + (360 - (i * A + A / 2)) + jitter;
+    rot = rot - (rot % 360) + target;
+    cv.style.transition = "transform 5.2s cubic-bezier(.12,.72,.08,1)"; cv.style.transform = `rotate(${rot}deg)`;
+    return new Promise(r => setTimeout(r, 5400));
+  }
+  function restTo(kind) { const i = SEGS.findIndex(g => g.k === kind); rot = 360 - (i * A + A / 2); cv.style.transition = "none"; cv.style.transform = `rotate(${rot}deg)`; }
+
+  /* ---------- prize text ---------- */
+  function prizeHtml(s, fresh) {
+    if (s.kind && s.kind.startsWith("acct")) return `<div class="win-big gold">🏆</div><span class="win-tag">JACKPOT</span><h2>You won a ${esc(s.label)}!</h2>
+      <p>Congratulations! We've emailed you, and we'll contact you within 2 working days to set up your free account.</p><a class="btn full" href="dashboard.html">Go to my dashboard</a>`;
+    if (s.kind === "pts50" || s.kind === "pts100") return `<div class="win-big">⭐</div><span class="win-tag">YOU WON</span><h2>+${s.points} bonus points</h2>
+      <p>${s.credited ? "They're in your account." : "They'll show in your account within 24 hours."} Use them with your other points: 1 point = ₹1.</p><a class="btn full" href="dashboard.html#points">See my points</a>`;
+    const f = FIRMS.find(z => z.id === s.firm) || FIRMS[0], off = maxOff(f);
+    return `<div class="win-big">🎁</div><span class="win-tag">YOUR DEAL</span><h2>${off ? `Up to ${off}% off` : "Exclusive deal"} at ${esc(f.name)}</h2>
+      <p>Use code <b>${CODE}</b> at checkout${f.id === "nextlevelfunded" ? ", plus Buy 1 Get 1 Free on selected accounts" : ""}. Then send your receipt to earn reward points on top.</p>
+      <a class="btn full buy" href="${buyUrl(f)}" target="_blank" rel="noopener sponsored">Claim at ${esc(f.short || f.name)} →</a>`;
+  }
+  const showWin = (s, fresh) => { $("winView").innerHTML = prizeHtml(s, fresh); $("winModal").hidden = false; };
+  $("winModal").addEventListener("click", e => { if (e.target.id === "winModal" || e.target.closest(".modal-x")) $("winModal").hidden = true; });
+
+  /* ---------- state: 1 spin per approved account ---------- */
+  let left = 0, past = [], busy = false, loaded = false;
+  const prizeName = x => x.kind === "offer" ? "Deal at " + ((FIRMS.find(f => f.id === x.firm) || {}).short || (FIRMS.find(f => f.id === x.firm) || {}).name || "a prop firm") : x.label;
+  function paintState() {
+    $("spinGo").textContent = !AJ.user ? "Log in to spin" : left ? `Spin the wheel (${left} left)` : "Get a spin";
+    $("spinBtn").textContent = left || !AJ.user ? "SPIN" : "✓";
+    $("spinMsg").innerHTML = !AJ.user ? "Log in or create a free account to spin."
+      : left ? `You have <b>${left} free spin${left > 1 ? "s" : ""}</b>!`
+      : past.length ? "No spins left. Buy another account with code <b>AJFX</b> to get one more." : "Buy a challenge with code <b>AJFX</b> and send your receipt to get your free spin.";
+    $("spinPast").innerHTML = past.length ? `<b>Your prizes</b>${[...past].reverse().map(x => `<button type="button" data-k="${esc(x.key)}">${x.kind.startsWith("acct") ? "🏆" : x.points ? "⭐" : "🎁"} ${esc(prizeName(x))}</button>`).join("")}` : "";
+  }
+  $("spinPast").addEventListener("click", e => { const b = e.target.closest("[data-k]"); if (b) showWin(past.find(x => x.key === b.dataset.k)); });
+  AJ.onUser(async u => {
+    if (!u) { paintState(); return; }
+    try { const r = await AJ.mySpin(); left = r.left; past = r.spins || []; loaded = true; if (past.length && !left) restTo(past[past.length - 1].kind); } catch (e) { $("spinMsg").textContent = e.message; return; }
+    paintState();
+  });
+  async function go() {
+    if (busy) return;
+    if (!AJ.user) { location.href = "login.html?m=up&next=spin.html"; return; }
+    if (!loaded) return;
+    if (!left) { location.href = "index.html#firms"; return; }
+    busy = true; $("spinGo").disabled = true; $("spinMsg").textContent = "Spinning…";
+    try {
+      const r = await AJ.spin();
+      await spinTo(r.spin.kind);
+      past.push(r.spin); left = r.left; paintState(); showWin(r.spin, true);
+    } catch (e) { $("spinMsg").textContent = e.message; }
+    busy = false; $("spinGo").disabled = false;
+  }
+  $("spinGo").onclick = go; $("spinBtn").onclick = go;
+</script>
+</body>
+</html>

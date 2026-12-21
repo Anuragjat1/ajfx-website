@@ -113,6 +113,28 @@ service cloud.firestore {
       allow delete: if isAdmin() || (signedIn() && resource.data.uid == me());
     }
 
+    // Monthly giveaway pop-up: one entry per email per month (ID = "YYYY-MM_email"). Only admins can read the list.
+    match /leads/{id} {
+      allow read, delete: if isAdmin();
+      allow create: if request.resource.data.keys().hasOnly(['email', 'month', 'src', 'at'])
+        && str(request.resource.data.email, 6, 100)
+        && request.resource.data.email.matches('^[^@ ]+@[^@ ]+[.][^@ ]+$')
+        && str(request.resource.data.month, 7, 7) && str(request.resource.data.src, 0, 40)
+        && id == request.resource.data.month + '_' + request.resource.data.email
+        && request.resource.data.at == request.time;
+      allow update: if false;
+    }
+
+    // Spin & Win: one lock per spin (ID = "uid_n"), created by the mailer with the member's own login.
+    // How many spins a member has (one per approved account) and the prize are checked by the mailer, never here.
+    match /spinLocks/{id} {
+      allow read: if isAdmin() || (signedIn() && resource.data.uid == me());
+      allow create: if signedIn() && request.resource.data.uid == me() && id.matches(me() + '_[0-9]{1,4}')
+        && request.resource.data.keys().hasOnly(['uid', 'at']) && request.resource.data.at == request.time;
+      allow update: if false;
+      allow delete: if isAdmin();
+    }
+
     match /redemptions/{id} {
       allow read: if isAdmin() || (signedIn() && resource.data.uid == me());
       allow create: if signedIn()

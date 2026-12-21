@@ -423,8 +423,61 @@ function addAtmosphere() {
 }
 
 /* ---------- shared: dropdown menu + copy code + toast ---------- */
+/* ---------- monthly $100K giveaway pop-up (public pages only) ---------- */
+const GW_POP_KEY = "ajfx_gw_pop";
+function gwMonth() { return new Date().toISOString().slice(0, 7); }
+async function saveLead(email, src) {
+  const month = gwMonth(), id = month + "_" + email;
+  const cfg = window.AJ_FIREBASE;
+  if (!cfg) { const k = "ajfx_demo_v1", d = JSON.parse(localStorage.getItem(k) || "{}"); d.leads ||= []; if (!d.leads.some(l => l.id === id)) d.leads.push({ id, email, month, src, at: Date.now() }); localStorage.setItem(k, JSON.stringify(d)); return; }
+  const r = await fetch(`https://firestore.googleapis.com/v1/projects/${cfg.projectId}/databases/(default)/documents:commit?key=${cfg.apiKey}`, {
+    method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ writes: [{ update: { name: `projects/${cfg.projectId}/databases/(default)/documents/leads/${id}`, fields: { email: { stringValue: email }, month: { stringValue: month }, src: { stringValue: src } } },
+      updateTransforms: [{ fieldPath: "at", setToServerValue: "REQUEST_TIME" }], currentDocument: { exists: false } }] }) });
+  if (!r.ok && r.status !== 400 && r.status !== 409) throw new Error("Couldn't save. Please try again.");
+}
+function giveawayPopup() {
+  if (document.body.classList.contains("acct-page") || /(admin|login|dashboard)\.html$/.test(location.pathname)) return;
+  let st = {}; try { st = JSON.parse(localStorage.getItem(GW_POP_KEY) || "{}"); } catch {}
+  if (st.entered === gwMonth() || (st.closed && Date.now() - st.closed < 3 * 864e5)) return;
+  setTimeout(() => {
+    if (document.querySelector(".gwp")) return;
+    const w = document.createElement("div"); w.className = "gwp"; w.setAttribute("role", "dialog"); w.setAttribute("aria-modal", "true"); w.setAttribute("aria-label", "Monthly giveaway");
+    const mon = new Date().toLocaleString("en-US", { month: "long" });
+    w.innerHTML = `<div class="gwp-card">
+      <button class="gwp-x" aria-label="Close">×</button>
+      <div class="gwp-art"><span class="gwp-badge">🎁 ${mon} giveaway</span><i>UP TO</i><b>$100K</b><small>FUNDED ACCOUNT</small></div>
+      <div class="gwp-body" id="gwpBody">
+        <h3>Win a <em>FREE</em> account up to <em>$100K</em></h3>
+        <p>Every month one lucky trader wins a free prop firm challenge worth up to $100K. Enter your email to join the ${mon} draw. It's free.</p>
+        <form id="gwpForm" novalidate><input type="email" id="gwpEmail" placeholder="you@email.com" autocomplete="email" required><button class="btn" type="submit">Enter the draw</button></form>
+        <p class="gwp-msg" id="gwpMsg" role="status"></p>
+        <p class="gwp-fine">One entry per email each month. Winner picked at random and emailed on the 1st. We'll only email you about giveaways and deals.</p>
+        <button class="gwp-no" type="button">No thanks</button>
+      </div></div>`;
+    document.body.appendChild(w); requestAnimationFrame(() => w.classList.add("show"));
+    const close = () => { w.classList.remove("show"); setTimeout(() => w.remove(), 250); if (!st.entered) { st.closed = Date.now(); localStorage.setItem(GW_POP_KEY, JSON.stringify(st)); } };
+    w.querySelector(".gwp-x").onclick = close; w.querySelector(".gwp-no").onclick = close;
+    w.addEventListener("click", e => { if (e.target === w) close(); });
+    addEventListener("keydown", function k(e) { if (e.key === "Escape") { close(); removeEventListener("keydown", k); } });
+    w.querySelector("#gwpForm").onsubmit = async e => {
+      e.preventDefault();
+      const em = w.querySelector("#gwpEmail").value.trim().toLowerCase(), msg = w.querySelector("#gwpMsg"), btn = e.target.querySelector("button");
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em) || em.length > 100) { msg.className = "gwp-msg err"; msg.textContent = "Please enter a valid email."; return; }
+      btn.disabled = true; msg.className = "gwp-msg"; msg.textContent = "Saving…";
+      try {
+        await saveLead(em, location.pathname.split("/").pop() || "index.html");
+        st = { entered: gwMonth() }; localStorage.setItem(GW_POP_KEY, JSON.stringify(st));
+        w.querySelector("#gwpBody").innerHTML = `<h3>You're in! 🎉</h3><p>Your email is entered in the ${mon} draw for a <b>FREE account up to $100K</b>. We'll email the winner on the 1st.</p>
+          <a class="btn full" href="spin.html">🎡 Spin the wheel for another prize</a><button class="gwp-no" type="button">Close</button>`;
+        w.querySelector("#gwpBody .gwp-no").onclick = close;
+      } catch (err) { msg.className = "gwp-msg err"; msg.textContent = err.message; btn.disabled = false; }
+    };
+  }, 4000);
+}
 function buildNav() {
   addAtmosphere();
+  giveawayPopup();
   const nr = document.querySelector(".nav-r");
   if (nr && !nr.querySelector(".nav-discord"))
     nr.insertAdjacentHTML("afterbegin", `<a class="nav-link nav-discord" href="${DISCORD.url}" target="_blank" rel="noopener">${DISCORD.icon}Discord</a>`);
@@ -441,7 +494,9 @@ function buildNav() {
     <a href="firm.html?f=${f.id}">
       <span class="mi">${logoTag(f, "", true)}</span>
       <span><b>${f.name}</b><small>Up to ${firmMaxPoints(f).toLocaleString("en-IN")} pts</small></span>
-    </a>`).join("") + `<a href="tools.html" class="dd-tools"><span class="mi">🧰</span><span><b>Trading tools</b><small>Free calculators</small></span></a>`;
+    </a>`).join("") + `<a href="tools.html" class="dd-tools"><span class="mi">🧰</span><span><b>Trading tools</b><small>Free calculators</small></span></a><a href="spin.html" class="dd-tools"><span class="mi">🎡</span><span><b>Spin & Win</b><small>Win a free account up to $100K</small></span></a>`;
+  const nv = document.querySelector(".topnav .nav");
+  if (nv && !nv.querySelector(".nav-spin")) { const t = nv.querySelector('a[href="tools.html"]'); const a2 = document.createElement("a"); a2.href = "spin.html"; a2.className = "nav-spin" + (/spin\.html$/.test(location.pathname) ? " on" : ""); a2.textContent = "🎡 Spin & Win"; t ? t.after(a2) : nv.appendChild(a2); }
   const dd = document.querySelector(".dd");
   if (dd) {
     dd.querySelector(".dd-btn").addEventListener("click", e => { e.stopPropagation(); dd.classList.toggle("open"); });

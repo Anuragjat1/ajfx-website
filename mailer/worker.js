@@ -31,8 +31,12 @@ export default {
     if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
     const url = new URL(req.url);
     if (req.method === "GET" && url.pathname === "/") return reply(200, { ok: true, service: "ajfx-mailer" });
-    if (req.method !== "POST" || url.pathname !== "/notify") return reply(404, { error: "not found" });
+    if (req.method !== "POST" || !["/notify", "/spin", "/spin/me", "/spin/list", "/spin/credit"].includes(url.pathname)) return reply(404, { error: "not found" });
     if (!ORIGINS.includes(origin)) return reply(403, { error: "origin not allowed" });
+    if (url.pathname.startsWith("/spin")) {
+      try { return reply(200, await spinRoute(url.pathname, req, env)); }
+      catch (e) { return reply(e.status || 500, { error: e.message || "failed" }); }
+    }
 
     try {
       const token = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
@@ -85,6 +89,75 @@ export default {
     }
   },
 };
+
+/* ---------- Spin & Win ----------
+   One free spin for every account a member bought (every approved receipt).
+   The prize is drawn here with crypto randomness, never in the browser.
+   1. Spin number n is locked in Firestore as spinLocks/{uid}_{n} with "must not exist yet",
+      so the same spin can't be used twice, even if it is sent many times at once.
+   2. Results are kept in KV (only this worker can write it), so nobody can fake a prize. */
+const JACKPOTS = [[1 / 60000, "acct100k", "FREE $100K account"], [1 / 30000, "acct50k", "FREE $50K account"], [1 / 20000, "acct10k", "FREE $10K account"], [1 / 5000, "acct5k", "FREE $5K account"]];
+const OFFER_FIRMS = ["fundednext", "fundingpips", "ftm", "blueguardian", "nextlevelfunded", "earn2trade"];
+const rand = () => crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296;
+function drawPrize() {
+  let r = rand(), acc = 0;
+  for (const [p, kind, label] of JACKPOTS) { acc += p; if (r < acc) return { kind, label, points: 0 }; }
+  const r2 = rand();
+  if (r2 < 0.98) return { kind: "offer", firm: OFFER_FIRMS[Math.floor(rand() * OFFER_FIRMS.length)], points: 0, label: "Exclusive deal" };
+  if (r2 < 0.998) return { kind: "pts50", points: 50, label: "+50 points" };
+  return { kind: "pts100", points: 100, label: "+100 points" };
+}
+async function approvedAccounts(uid, token) {
+  const r = await fetch(`${FS}:runQuery`, { method: "POST", headers: { authorization: "Bearer " + token, "content-type": "application/json" },
+    body: JSON.stringify({ structuredQuery: { from: [{ collectionId: "claims" }], where: { fieldFilter: { field: { fieldPath: "uid" }, op: "EQUAL", value: { stringValue: uid } } }, select: { fields: [{ fieldPath: "status" }] }, limit: 1000 } }) });
+  if (!r.ok) throw new Error("couldn't check your accounts (" + r.status + ")");
+  return (await r.json()).filter(x => x.document && x.document.fields && x.document.fields.status && x.document.fields.status.stringValue === "approved").length;
+}
+async function mySpins(env, uid) {
+  const out = []; let cursor;
+  do { const l = await env.SPINS.list({ prefix: `spin:${uid}:`, cursor }); cursor = l.list_complete ? null : l.cursor;
+    for (const k of l.keys) { const v = await env.SPINS.get(k.name, "json"); if (v) out.push(v); } } while (cursor);
+  return out.sort((a, b) => a.n - b.n);
+}
+async function spinRoute(path, req, env) {
+  if (!env.SPINS) throw new Error("spin storage missing");
+  const token = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
+  const me = await verifyFirebaseToken(token);
+  const body = await req.json().catch(() => ({}));
+  if (path === "/spin/me" || path === "/spin") {
+    const [earned, used] = await Promise.all([approvedAccounts(me.uid, token), mySpins(env, me.uid)]);
+    if (path === "/spin/me") return { earned, spins: used, left: Math.max(0, earned - used.length) };
+    if (used.length >= earned) throw Object.assign(new Error(earned ? "You've used all your spins. Buy another account with code AJFX to get one more." : "Buy a challenge with code AJFX and send your receipt to get a free spin."), { status: 409 });
+    const n = used.length + 1;
+    const lock = await fetch(`${FS}:commit`, {
+      method: "POST", headers: { authorization: "Bearer " + token, "content-type": "application/json" },
+      body: JSON.stringify({ writes: [{ update: { name: `projects/${PROJECT}/databases/(default)/documents/spinLocks/${me.uid}_${n}`, fields: { uid: { stringValue: me.uid } } },
+        updateTransforms: [{ fieldPath: "at", setToServerValue: "REQUEST_TIME" }], currentDocument: { exists: false } }] }) });
+    if (!lock.ok) throw Object.assign(new Error("That spin was already used. Refresh the page."), { status: 409 });
+    const u = await fsGet(`users/${me.uid}`, token) || {};
+    const spin = { key: `spin:${me.uid}:${n}`, n, uid: me.uid, email: me.email || u.email || "", name: u.name || "", ...drawPrize(), at: Date.now(), credited: false };
+    await env.SPINS.put(spin.key, JSON.stringify(spin));
+    if (spin.kind.startsWith("acct") && spin.email) {
+      try { await resend(env, spin.email, `🎉 You won a ${spin.label} on the AJFX wheel!`, spinWon(spin)); } catch (e) {}
+    }
+    return { spin, earned, left: earned - n };
+  }
+  if (!(await fsGet(`admins/${me.uid}`, token))) throw Object.assign(new Error("admins only"), { status: 403 });
+  if (path === "/spin/list") {
+    const out = []; let cursor;
+    do { const l = await env.SPINS.list({ prefix: "spin:", cursor }); cursor = l.list_complete ? null : l.cursor;
+      for (const k of l.keys) { const v = await env.SPINS.get(k.name, "json"); if (v) out.push(v); } } while (cursor);
+    return { spins: out.sort((a, b) => b.at - a.at) };
+  }
+  if (path === "/spin/credit") {
+    const key = String(body.key || ""); if (!/^spin:[\w-]+:\d+$/.test(key)) throw Object.assign(new Error("bad spin"), { status: 400 });
+    const v = await env.SPINS.get(key, "json");
+    if (!v) throw Object.assign(new Error("no spin"), { status: 404 });
+    v.credited = true; v.creditedAt = Date.now(); await env.SPINS.put(key, JSON.stringify(v));
+    return { ok: true };
+  }
+  throw Object.assign(new Error("not found"), { status: 404 });
+}
 
 /* ---------- Firebase login check (RS256 JWT, Google's public keys) ---------- */
 let keyCache = { at: 0, keys: null };
@@ -184,6 +257,10 @@ const payoutPaid = (r, cert) => layout({ tag: "Paid", color: "#5cf0a8", title: `
 const payoutRejected = r => layout({ tag: "Payout declined", color: "#ff8a8a", title: "Your payout request was declined",
   intro: `Hi ${esc(first(r.name))}, we couldn't send this payout. <b style="color:#fff">Your ${r.points} points are back in your balance</b>, so you can request again.`,
   rows: [["Amount", money(r)], ["Reason", esc(r.note || "Not given")]] });
+const spinWon = s => layout({ tag: "Spin & Win", color: "#ffd84d", title: `🎉 You won a ${esc(s.label)}!`,
+  intro: `Congratulations ${esc(first(s.name))}! You hit the jackpot on the AJFX wheel.`,
+  rows: [["Prize", esc(s.label)], ["Account", esc(s.email)]], note: "We'll email you within 2 working days with the details to claim your account. You can also message us on Discord.",
+  cta: { text: "Open my dashboard", href: SITE + "/dashboard.html" } });
 const giveawayWon = (g, u) => layout({ tag: "Giveaway winner", color: "#ff9ee0", title: `🎉 You won the ${esc(g.title)}!`,
   intro: `Congratulations ${esc(first(u.name))}! You were drawn as a winner.`,
   rows: [["Prize", esc(g.prize)]], note: "We'll contact you about your prize. You can also message us on Discord.", cta: { text: "See the giveaway", href: SITE + "/dashboard.html" } });
