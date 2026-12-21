@@ -7,7 +7,7 @@
 <meta name="description" content="AJFX rewards admin.">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#050507">
-<link rel="stylesheet" href="styles.css?v=57">
+<link rel="stylesheet" href="styles.css?v=58">
 <script id="themeBoot">(function(){var q=new URLSearchParams(location.search).get("theme"),t=q==="off"?"":(["emerald","violet","sunset"].indexOf(q)>-1?q:(localStorage.getItem("ajfx_theme_preview")||"violet"));if(t)document.documentElement.dataset.theme=t;})();</script>
 </head>
 <body class="tf acct-page admin-page">
@@ -59,6 +59,7 @@
         <button data-t="members">Members <em id="tM">0</em></button>
         <button data-t="gives">Giveaways <em id="tG">0</em></button>
         <button data-t="done">History</button>
+        <button data-t="bio">Bio stats</button>
       </div>
       <div id="adTools"></div>
       <div id="adBody"></div>
@@ -73,9 +74,10 @@
 <footer class="tfoot" id="siteFooter"></footer>
 
 <div class="toast" id="toast">Code <b>AJFX</b> copied ✓</div>
-<script src="firebase-config.js?v=57"></script>
-<script src="auth.js?v=57"></script>
-<script src="firms.js?v=57"></script>
+<script src="firebase-config.js?v=58"></script>
+<script src="auth.js?v=58"></script>
+<script src="firms.js?v=58"></script>
+<script src="bio-stats.js?v=58"></script>
 <script>
   buildNav(); buildFooter(); initFx();
   document.getElementById("demoNote").innerHTML = AJ.LIVE ? "" : `<div class="demo-note"><b>Demo mode</b> Anyone can open this page in demo mode. Once Firebase is connected, only admin accounts can.</div>`;
@@ -133,8 +135,10 @@
     $("tC").textContent = pc.length; $("tR").textContent = pr.length; $("tM").textContent = M.length; $("tG").textContent = G.length;
     $("adTools").innerHTML = tab === "members"
       ? `<div class="ad-tools"><input id="mSearch" placeholder="Search name or email" value="${esc(q)}"><select id="mSort"><option value="new">Newest first</option><option value="pts">Most points</option><option value="acc">Most accounts</option><option value="spent">Most spent</option></select><button class="btn sm" id="mExport" title="Download every member's email as a CSV file">⬇ Export emails (CSV)</button></div>`
+      : tab === "bio" ? `<div class="ad-tools"><select id="bioRange">${[[1, "Today"], [7, "Last 7 days"], [30, "Last 30 days"], [90, "Last 90 days"]].map(([d, l]) => `<option value="${d}"${d === bioDays ? " selected" : ""}>${l}</option>`).join("")}</select><button class="btn ghost sm" id="bioRefresh">↻ Refresh</button><span class="fine">bio.anuragjat.com · anonymous (no names or emails) · times in your timezone</span></div>`
       : tab === "gives" ? `<div class="ad-tools"><button class="btn sm" id="gwNewBtn">${showNewGw ? "Close" : "+ New giveaway"}</button><span class="fine">Every challenge bought with code AJFX (receipt approved) during the giveaway = 1 entry.</span></div>${showNewGw ? gwForm() : ""}` : "";
     if (tab === "members") { $("mSort").value = sort; $("mSearch").oninput = e => { q = e.target.value; const pos = e.target.selectionStart; paintBody(); }; $("mSort").onchange = e => { sort = e.target.value; paintBody(); }; $("mExport").onclick = exportCsv; }
+    if (tab === "bio") { $("bioRange").onchange = e => { bioDays = +e.target.value; loadBio(); }; $("bioRefresh").onclick = loadBio; }
     if (tab === "gives") { $("gwNewBtn").onclick = () => { showNewGw = !showNewGw; paint(); }; if (showNewGw) bindGwForm(); }
     paintBody();
     if (openUid) paintMember();
@@ -176,6 +180,8 @@
         <span><small>${m.refBy ? "By " + esc(m.refBy.name) : "—"}</small><small>${m.invited ? m.invited + " invited" : ""}</small></span>
         <span><button class="btn ghost sm mlink" data-uid="${esc(m.uid)}">Manage</button></span></div>`).join("")}</div>`
         : `<div class="empty"><b>${q ? "No match" : "No members yet"}</b><span>${q ? "Try another name or email." : "People who sign up show here."}</span></div>`;
+    } else if (tab === "bio") {
+      h = bioEv === null ? `<div class="empty"><b>Loading bio stats…</b></div>` : bioErr ? `<div class="empty"><b>Couldn't load bio stats</b><span>${esc(bioErr)}</span></div>` : bioStatsHtml(bioEv, bioDays);
     } else if (tab === "gives") {
       h = G.length ? newest(G).map(gwCard).join("") : `<div class="empty"><b>No giveaways yet</b><span>Create one: pick a prize and dates. Everyone who buys a challenge with code AJFX in that time gets an entry, and you draw the winners here.</span></div>`;
     } else {
@@ -227,6 +233,14 @@
     };
   }
   let mbNote = { cls: "", t: "" };
+  /* ---------- bio stats (bio.anuragjat.com) ---------- */
+  let bioEv = null, bioErr = "", bioDays = 7;
+  async function loadBio() {
+    bioEv = null; bioErr = ""; if (tab === "bio") paintBody();
+    const since = bioDays === 1 ? new Date(bioDay(Date.now()) + "T00:00:00+05:30").getTime() : Date.now() - bioDays * 864e5;
+    try { bioEv = await AJ.bioEvents(since); } catch (e) { bioEv = []; bioErr = e.message; }
+    if (tab === "bio") paintBody();
+  }
   function openMember(uid) { openUid = uid; mbNote = { cls: "", t: "" }; $("mbView").innerHTML = ""; paintMember(); $("mbModal").hidden = false; }
 
   /* ---------- giveaways ---------- */
@@ -344,7 +358,7 @@
   });
   ["rcModal", "mbModal", "drawModal"].forEach(k => $(k).addEventListener("click", e => { if (e.target === $(k) || e.target.classList.contains("modal-x")) { $(k).hidden = true; if (k === "mbModal") openUid = null; } }));
   document.addEventListener("keydown", e => { if (e.key === "Escape") ["rcModal", "mbModal", "drawModal"].forEach(k => { $(k).hidden = true; }), openUid = null; });
-  document.querySelectorAll(".ad-tabs button").forEach(b => b.onclick = () => { tab = b.dataset.t; document.querySelectorAll(".ad-tabs button").forEach(x => x.classList.toggle("on", x === b)); paint(); });
+  document.querySelectorAll(".ad-tabs button").forEach(b => b.onclick = () => { tab = b.dataset.t; document.querySelectorAll(".ad-tabs button").forEach(x => x.classList.toggle("on", x === b)); paint(); if (tab === "bio") loadBio(); });
 
   requireLogin().then(async () => {
     if (!(await AJ.isAdmin())) { $("noAccess").hidden = false; return; }

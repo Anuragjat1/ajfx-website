@@ -85,6 +85,18 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
+    // bio.anuragjat.com stats: the bio page adds one small event per visit, story view or link click
+    // (no names, emails or IPs). Anyone can add an event in this exact shape; only admins can read them.
+    match /bioEvents/{id} {
+      allow read, delete: if isAdmin();
+      allow create: if request.resource.data.keys().hasOnly(['e', 'k', 's', 'v', 'm', 'at'])
+        && request.resource.data.e in ['view', 'story', 'slide', 'click']
+        && str(request.resource.data.k, 0, 24) && str(request.resource.data.s, 0, 12)
+        && str(request.resource.data.v, 6, 16) && request.resource.data.m is bool
+        && request.resource.data.at == request.time;
+      allow update: if false;
+    }
+
     match /redemptions/{id} {
       allow read: if isAdmin() || (signedIn() && resource.data.uid == me());
       allow create: if signedIn()

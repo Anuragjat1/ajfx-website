@@ -187,6 +187,7 @@ const AJ = (() => {
         s.claims.push({ ...rest, hasReceipt: true, id: cid, uid: user.uid, email: user.email, name: user.name, status: "pending", points: 0, created: Date.now() }); save(s);
       },
       async getReceipt(cid) { return S().rcpt[cid] || null; },
+      async bioEvents() { return []; },
       async redeem(d) {
         const s = S(); const t = totals(s.claims.filter(c => c.uid === user.uid), s.reds.filter(r => r.uid === user.uid), s.refs.filter(r => r.uid === user.uid), s.adjs.filter(r => r.uid === user.uid));
         const r = checkRedeem(d, t.available);
@@ -285,6 +286,7 @@ const AJ = (() => {
         b.set(db.collection("receipts").doc(ref.id), { uid: user.uid, data: receipt });
         await b.commit();
       }),
+      bioEvents: wrap(async since => { const s = await db.collection("bioEvents").where("at", ">=", new Date(since)).get(); return s.docs.map(d => { const x = d.data(); return { ...x, at: ms(x.at) }; }); }),
       getReceipt: wrap(async cid => { const d = await db.collection("receipts").doc(cid).get(); return d.exists ? d.data().data : null; }),
       redeem: wrap(async d => {
         const [cs, rs, fs, js] = await Promise.all([db.collection("claims").where("uid", "==", user.uid).get(), db.collection("redemptions").where("uid", "==", user.uid).get(), db.collection("refcredits").where("uid", "==", user.uid).get(), db.collection("adjustments").where("uid", "==", user.uid).get()]);
@@ -313,7 +315,7 @@ const AJ = (() => {
     signUp: (...a) => impl.signUp(...a), signIn: (...a) => impl.signIn(...a), google: () => impl.google(),
     reset: e => impl.reset(e), signOut: () => impl.signOut(), isAdmin: () => impl.isAdmin(),
     watchMine: cb => impl.watchMine(cb), watchAll: cb => impl.watchAll(cb),
-    submitClaim: d => impl.submitClaim(d), getReceipt: i => impl.getReceipt(i), redeem: d => impl.redeem(d),
+    submitClaim: d => impl.submitClaim(d), getReceipt: i => impl.getReceipt(i), bioEvents: since => impl.bioEvents(since), redeem: d => impl.redeem(d),
     setClaim: (i, p, c) => impl.setClaim(i, p, c),
     watchGiveaways: cb => { let stop = null, dead = false; ready.then(() => { if (!dead) try { stop = impl.watchGiveaways(cb); } catch (e) { cb([]); } }); return () => { dead = true; stop && stop(); }; },
     adjust: (uid, pts, why) => { const p = Math.trunc(+pts); if (!p || Math.abs(p) > 100000) return Promise.reject(new Error("Enter a number of points (use minus to remove).")); if (String(why || "").trim().length < 2) return Promise.reject(new Error("Add a short reason. The member sees it.")); return impl.adjust(uid, p, String(why).trim().slice(0, 140)); },
