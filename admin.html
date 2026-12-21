@@ -7,7 +7,7 @@
 <meta name="description" content="AJFX rewards admin.">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#050507">
-<link rel="stylesheet" href="styles.css?v=79">
+<link rel="stylesheet" href="styles.css?v=80">
 <script id="themeBoot">(function(){var q=new URLSearchParams(location.search).get("theme"),t=q==="off"?"":(["emerald","violet","sunset"].indexOf(q)>-1?q:(localStorage.getItem("ajfx_theme_preview")||"violet"));if(t)document.documentElement.dataset.theme=t;})();</script>
 </head>
 <body class="tf acct-page admin-page">
@@ -80,11 +80,11 @@
 <footer class="tfoot" id="siteFooter"></footer>
 
 <div class="toast" id="toast">Code <b>AJFX</b> copied ✓</div>
-<script src="firebase-config.js?v=79"></script>
-<script src="auth.js?v=79"></script>
-<script src="firms.js?v=79"></script>
-<script src="bio-stats.js?v=79"></script>
-<script src="cert.js?v=79"></script>
+<script src="firebase-config.js?v=80"></script>
+<script src="auth.js?v=80"></script>
+<script src="firms.js?v=80"></script>
+<script src="bio-stats.js?v=80"></script>
+<script src="cert.js?v=80"></script>
 <script>
   buildNav(); buildFooter(); initFx();
   document.getElementById("demoNote").innerHTML = AJ.LIVE ? "" : `<div class="demo-note"><b>Demo mode</b> Anyone can open this page in demo mode. Once Firebase is connected, only admin accounts can.</div>`;
@@ -277,8 +277,10 @@
         <div class="row"><input id="mbPts" type="number" step="1" placeholder="Points (−10 removes)" value="${esc(keep.p)}"><input id="mbWhy" placeholder="Reason, e.g. Giveaway winner" maxlength="140" value="${esc(keep.r)}"><button class="btn sm" id="mbGo">Apply</button></div>
         <p class="formmsg ${mbNote.cls}" id="mbMsg">${esc(mbNote.t)}</p>
       </div>
+      ${memberPayouts(m)}
       <h4 class="mb-h">Activity</h4>
       ${acts.length ? `<div class="mb-acts">${acts.map(a => `<div><span>${fmtDate(a.t)}</span><span><b>${a.k}</b><small>${esc(a.d)}</small></span><span class="tpts">${a.p}</span><span>${statusChip(a.s)}</span></div>`).join("")}</div>` : `<p class="fine">No activity yet.</p>`}`;
+    $("mbView").querySelectorAll("[data-mbv]").forEach(a => a.onclick = e => { e.preventDefault(); const p = mbPP.find(x => x.id === a.dataset.mbv); const w = window.open(""); if (w) w.document.write(`<title>${esc(p.firmName)} payout</title><body style="margin:0;background:#000;display:grid;place-items:center;min-height:100vh"><img src="${p.img}" style="max-width:100%;max-height:100vh"></body>`); });
     $("mbView").querySelectorAll(".qp").forEach(b => b.onclick = () => { $("mbPts").value = b.dataset.n; if (!$("mbWhy").value) $("mbWhy").value = +b.dataset.n > 0 ? "Bonus from Anurag" : "Correction"; $("mbWhy").focus(); });
     $("mbGo").onclick = async () => {
       const n = Math.trunc(+$("mbPts").value), msg = $("mbMsg");
@@ -289,7 +291,24 @@
       paintMember();
     };
   }
-  let mbNote = { cls: "", t: "" };
+  let mbNote = { cls: "", t: "" }, mbPP = null, mbPPErr = "";
+  /* the member's prop firm payouts and verified certificates (admin only) */
+  function memberPayouts(m) {
+    if (mbPP === null) return `<h4 class="mb-h">Prop firm payouts</h4><p class="fine">Loading payouts…</p>`;
+    if (mbPPErr) return `<h4 class="mb-h">Prop firm payouts</h4><p class="fine">Couldn't load payouts: ${esc(mbPPErr)}</p>`;
+    const st = p => p.status || "pending", order = { approved: 0, pending: 1, rejected: 2 };
+    const list = mbPP.slice().sort((a, b) => order[st(a)] - order[st(b)] || (Date.parse(b.paidOn) || 0) - (Date.parse(a.paidOn) || 0));
+    const ok = list.filter(p => st(p) === "approved"), tot = payoutTotals(ok);
+    const n = k => list.filter(p => st(p) === k).length;
+    return `<h4 class="mb-h">Prop firm payouts</h4>
+      <div class="mb-pp-sum"><div><small>Verified total</small><b class="acc">${fmtUSD(tot.total)}</b><small>${ok.length} verified certificate${ok.length === 1 ? "" : "s"}</small></div>
+        <div><small>Uploaded</small><b>${list.length}</b><small>${n("pending")} to review · ${n("rejected")} rejected</small></div>
+        ${ok.length ? `<a class="btn ghost sm" href="verified.html?u=${encodeURIComponent(m.uid)}" target="_blank" rel="noopener">Open verified page</a>` : ""}</div>
+      ${list.length ? `<div class="pp-grid mb-pp">${list.map(p => `<div class="pp-card pp-${st(p)}"><a href="#" class="pp-img" data-mbv="${esc(p.id)}"><img src="${esc(p.img)}" alt="" loading="lazy"></a>
+        <div class="pp-meta"><span class="pp-firm">${firmMark(p)}<b>${esc(p.firmName)}</b></span>${p.kind === "lifetime" ? `<span class="pp-kind">Lifetime total</span>` : ""}<strong>${fmtUSD(p.amount)}</strong>
+        <small>Paid ${fmtDate(Date.parse(p.paidOn))} · added ${fmtDate(p.created)}</small><div class="pp-rev">${statusChip(st(p))}</div></div></div>`).join("")}</div>`
+        : `<p class="fine">No prop firm payouts uploaded yet.</p>`}`;
+  }
   /* ---------- bio stats (bio.anuragjat.com) ---------- */
   let ppList = null, ppErr = "", ppFilter = "pending", ppEdit = null;
   /* --- correct a payout's firm, amount or date --- */
@@ -383,7 +402,8 @@
     try { bioEv = await AJ.bioEvents(since); } catch (e) { bioEv = []; bioErr = e.message; }
     if (tab === "bio") paintBody();
   }
-  function openMember(uid) { openUid = uid; mbNote = { cls: "", t: "" }; $("mbView").innerHTML = ""; paintMember(); $("mbModal").hidden = false; }
+  function openMember(uid) { openUid = uid; mbNote = { cls: "", t: "" }; mbPP = null; mbPPErr = ""; $("mbView").innerHTML = ""; paintMember(); $("mbModal").hidden = false;
+    AJ.memberPropPayouts(uid).then(l => { if (openUid !== uid) return; mbPP = l; paintMember(); }).catch(e => { if (openUid !== uid) return; mbPP = []; mbPPErr = e.message; paintMember(); }); }
 
   /* ---------- giveaways ---------- */
   function gwForm() {

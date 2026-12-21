@@ -1831,3 +1831,9 @@ html[data-theme] .chip, html[data-theme] .link-rules, html[data-theme] .pop-tag,
 .opt-ch button b{font-size:14px}.opt-ch button small{font-size:11.5px;color:var(--muted)}
 .opt-ch button.on{border-color:rgba(255,255,255,.55);background:rgba(255,255,255,.1)}
 @media(max-width:640px){.opt{grid-template-columns:1fr}.opt-ch button{min-width:0;flex:1}}
+
+/* admin member panel: prop firm payouts */
+.mb-pp-sum{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+.mb-pp-sum>div{display:flex;flex-direction:column;padding:10px 14px;border-radius:12px;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.03);min-width:150px}
+.mb-pp-sum>div b{font-size:20px}.mb-pp-sum small{color:var(--muted);font-size:12px}
+.mb-pp{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));margin-bottom:14px}

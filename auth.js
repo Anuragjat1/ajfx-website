@@ -227,6 +227,7 @@ const AJ = (() => {
         if (status === "approved") s.ver[p.id] = { id: p.id, uid: q.uid, name: q.name, firm: q.firm, firmName: q.firmName, amount: q.amount, paidOn: q.paidOn, kind: q.kind || "single", img: q.img, approved: Date.now() }; else delete s.ver[p.id]; save(s); },
       async verifiedPayouts(uid) { return Object.values(S().ver || {}).filter(v => v.uid === uid); },
       async allPropPayouts() { return S().pp; },
+      async memberPropPayouts(uid) { return S().pp.filter(x => x.uid === uid); },
       async redeem(d) {
         const s = S(); const t = totals(s.claims.filter(c => c.uid === user.uid), s.reds.filter(r => r.uid === user.uid), s.refs.filter(r => r.uid === user.uid), s.adjs.filter(r => r.uid === user.uid));
         const r = checkRedeem(d, t.available);
@@ -343,6 +344,7 @@ const AJ = (() => {
       }),
       verifiedPayouts: wrap(async uid => rows(await db.collection("verified").where("uid", "==", uid).limit(500).get()).map(v => ({ ...v, approved: ms(v.approved) }))),
       allPropPayouts: wrap(async () => rows(await db.collection("propPayouts").orderBy("created", "desc").limit(200).get())),
+      memberPropPayouts: wrap(async uid => rows(await db.collection("propPayouts").where("uid", "==", uid).limit(500).get())),
       allLeads: wrap(async () => rows(await db.collection("leads").orderBy("at", "desc").limit(5000).get()).map(x => ({ ...x, at: ms(x.at) }))),
       spinCall: wrap(async (path, body) => {
         const url = window.AJ_MAILER; if (!url) throw new Error("Spin isn't set up yet.");
@@ -389,7 +391,7 @@ const AJ = (() => {
     allLeads: () => impl.allLeads(), spin: () => impl.spinCall("/spin"), mySpin: () => impl.spinCall("/spin/me"), allSpins: () => impl.spinCall("/spin/list"), creditSpin: key => impl.spinCall("/spin/credit", { key }),
     watchPropPayouts: cb => impl.watchPropPayouts(cb), deletePropPayout: (i, admin) => impl.deletePropPayout(i, admin),
     editPropPayout: (p, d) => { try { const c = checkPropPayout({ ...d, img: "x" }); delete c.img; return impl.editPropPayout(p, c); } catch (e) { return Promise.reject(e); } },
-    firmLogos: () => impl.firmLogos(), saveFirmLogo: (slug, d) => impl.saveFirmLogo(slug, d), findFirmLogo: (n, d) => impl.findFirmLogo(n, d), readPayout: img => impl.readPayout(img), allPropPayouts: () => impl.allPropPayouts(), reviewPropPayout: (p, st) => impl.reviewPropPayout(p, st), verifiedPayouts: u => impl.verifiedPayouts(u),
+    firmLogos: () => impl.firmLogos(), saveFirmLogo: (slug, d) => impl.saveFirmLogo(slug, d), findFirmLogo: (n, d) => impl.findFirmLogo(n, d), readPayout: img => impl.readPayout(img), allPropPayouts: () => impl.allPropPayouts(), memberPropPayouts: u => impl.memberPropPayouts(u), reviewPropPayout: (p, st) => impl.reviewPropPayout(p, st), verifiedPayouts: u => impl.verifiedPayouts(u),
     addPropPayout: d => { try { return impl.addPropPayout(checkPropPayout(d)); } catch (e) { return Promise.reject(e); } },
   };
 })();
