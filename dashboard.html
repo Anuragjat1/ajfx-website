@@ -7,7 +7,7 @@
 <meta name="description" content="Your AJFX reward points, receipts and payouts.">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#050507">
-<link rel="stylesheet" href="styles.css?v=64">
+<link rel="stylesheet" href="styles.css?v=65">
 <script id="themeBoot">(function(){var q=new URLSearchParams(location.search).get("theme"),t=q==="off"?"":(["emerald","violet","sunset"].indexOf(q)>-1?q:(localStorage.getItem("ajfx_theme_preview")||"violet"));if(t)document.documentElement.dataset.theme=t;})();</script>
 </head>
 <body class="tf acct-page dashboard-page">
@@ -145,14 +145,15 @@
     <div class="glass pw-box">
       <div class="pw-h"><div><h2 class="card-h">💸 My prop firm payouts</h2><p class="sub sm">Got paid by a prop firm? Add it here. We check every payout by hand, then it shows on your verified wall.</p></div>
         <button class="btn sm" type="button" id="ppOpen">+ Add payout</button></div>
-      <form class="pp-form" id="ppForm" hidden novalidate>
-        <div class="fld"><label for="ppFirm">Prop firm</label><select id="ppFirm"></select></div>
-        <div class="fld" id="ppOtherF" hidden><label for="ppOther">Firm name</label><input id="ppOther" maxlength="40" placeholder="e.g. FTMO"></div>
-        <div class="fld"><label for="ppAmt">Payout amount ($)</label><input id="ppAmt" type="number" min="1" step="0.01" inputmode="decimal" placeholder="e.g. 1250"></div>
-        <div class="fld"><label for="ppDate">Date paid</label><input id="ppDate" type="date"></div>
-        <div class="fld full"><label for="ppImg">Screenshot or payout certificate</label><input id="ppImg" type="file" accept="image/*"></div>
-        <div class="pp-acts full"><button class="btn sm" type="submit" id="ppGo">Save payout</button><button class="btn ghost sm" type="button" id="ppCancel">Cancel</button></div>
-        <p class="formmsg full" id="ppMsg" role="status"></p>
+      <form class="pp-form pp-multi" id="ppForm" hidden novalidate>
+        <label class="pp-drop" id="ppDrop" for="ppFiles">
+          <input id="ppFiles" type="file" accept="image/*" multiple>
+          <span class="pp-drop-ic">🖼️</span><b>Choose payout screenshots or certificates</b>
+          <small>Pick one or many at once. Each image becomes one payout. You can also drop images here.</small>
+        </label>
+        <div class="pp-rows" id="ppRows"></div>
+        <div class="pp-acts" id="ppActs" hidden><button class="btn sm" type="submit" id="ppGo">Submit for review</button><button class="btn ghost sm" type="button" id="ppMore">+ Add more images</button><button class="btn ghost sm" type="button" id="ppCancel">Cancel</button></div>
+        <p class="formmsg" id="ppMsg" role="status"></p>
       </form>
       <div class="pp-pend" id="ppPend"></div>
       <div class="vf-box" id="vfBox" hidden>
@@ -194,10 +195,10 @@
 <footer class="tfoot" id="siteFooter"></footer>
 
 <div class="toast" id="toast">Code <b>AJFX</b> copied ✓</div>
-<script src="firebase-config.js?v=64"></script>
-<script src="auth.js?v=64"></script>
-<script src="firms.js?v=64"></script>
-<script src="cert.js?v=64"></script>
+<script src="firebase-config.js?v=65"></script>
+<script src="auth.js?v=65"></script>
+<script src="firms.js?v=65"></script>
+<script src="cert.js?v=65"></script>
 <script>
   buildNav(); buildFooter(); initFx();
   document.getElementById("demoNote").innerHTML = demoBanner();
@@ -365,11 +366,68 @@
   /* ---------- prop firm payouts the member uploads ---------- */
   function toastMsg(t) { const el = $("toast"); if (!el) return alert(t); const old = el.innerHTML; el.textContent = t; el.classList.add("show"); setTimeout(() => { el.classList.remove("show"); el.innerHTML = old; }, 3200); }
   let pps = [];
-  $("ppFirm").innerHTML = FIRMS.map(f => `<option value="${f.id}">${esc(f.name)}</option>`).join("") + `<option value="other">Other firm</option>`;
-  $("ppFirm").onchange = () => { $("ppOtherF").hidden = $("ppFirm").value !== "other"; };
-  $("ppDate").max = new Date().toISOString().slice(0, 10);
-  const ppToggle = open => { $("ppForm").hidden = !open; $("ppOpen").hidden = open; $("ppMsg").textContent = ""; };
+  /* upload form: several payouts at once, each with its own image preview */
+  let ppDraft = [], ppSeq = 0;
+  const today = new Date().toISOString().slice(0, 10);
+  const firmOpts = sel => FIRMS.map(f => `<option value="${f.id}"${f.id === sel ? " selected" : ""}>${esc(f.name)}</option>`).join("") + `<option value="other"${sel === "other" ? " selected" : ""}>Other firm</option>`;
+  function ppRows() {
+    $("ppActs").hidden = !ppDraft.length;
+    $("ppGo").textContent = ppDraft.length > 1 ? `Submit ${ppDraft.length} payouts for review` : "Submit for review";
+    $("ppDrop").classList.toggle("small", !!ppDraft.length);
+    $("ppRows").innerHTML = ppDraft.map((r, i) => `<div class="pp-row${r.err ? " bad" : ""}" data-k="${r.k}">
+      <button type="button" class="pp-thumb" data-big="${r.k}" aria-label="View image ${i + 1} full size"><img src="${r.url}" alt="Payout image ${i + 1}"><span>${i + 1}</span></button>
+      <div class="pp-row-f">
+        <div class="fld"><label>Prop firm</label><select data-f="firm">${firmOpts(r.firm)}</select></div>
+        ${r.firm === "other" ? `<div class="fld"><label>Firm name</label><input data-f="other" maxlength="40" placeholder="e.g. FTMO" value="${esc(r.other)}"></div>` : ""}
+        <div class="fld"><label>Amount ($)</label><input data-f="amount" type="number" min="1" step="0.01" inputmode="decimal" placeholder="e.g. 1250" value="${esc(r.amount)}"></div>
+        <div class="fld"><label>Date paid</label><input data-f="date" type="date" max="${today}" value="${esc(r.date)}"></div>
+        ${r.err ? `<p class="formmsg err">${esc(r.err)}</p>` : ""}
+      </div>
+      <button type="button" class="pp-x" data-rm="${r.k}" aria-label="Remove image ${i + 1}">×</button></div>`).join("");
+  }
+  function ppAdd(files) {
+    const imgs = [...files].filter(f => f.type.startsWith("image/"));
+    if (files.length && !imgs.length) { $("ppMsg").className = "formmsg err"; $("ppMsg").textContent = "Please choose image files (screenshots or certificates)."; return; }
+    const room = 10 - ppDraft.length;
+    imgs.slice(0, room).forEach(f => ppDraft.push({ k: "r" + (++ppSeq), file: f, url: URL.createObjectURL(f), firm: (ppDraft[ppDraft.length - 1] || {}).firm || FIRMS[0].id, other: "", amount: "", date: "", err: "" }));
+    $("ppMsg").className = "formmsg"; $("ppMsg").textContent = imgs.length > room ? `You can add up to 10 at a time. ${imgs.length - room} image${imgs.length - room > 1 ? "s were" : " was"} left out.` : "";
+    ppRows();
+  }
+  const ppReset = () => { ppDraft.forEach(r => URL.revokeObjectURL(r.url)); ppDraft = []; $("ppFiles").value = ""; ppRows(); };
+  const ppToggle = open => { $("ppForm").hidden = !open; $("ppOpen").hidden = open; $("ppMsg").textContent = ""; if (!open) ppReset(); };
   $("ppOpen").onclick = () => ppToggle(true); $("ppCancel").onclick = () => ppToggle(false);
+  $("ppMore").onclick = () => $("ppFiles").click();
+  $("ppFiles").onchange = e => { ppAdd(e.target.files); e.target.value = ""; };
+  $("ppDrop").addEventListener("dragover", e => { e.preventDefault(); $("ppDrop").classList.add("over"); });
+  $("ppDrop").addEventListener("dragleave", () => $("ppDrop").classList.remove("over"));
+  $("ppDrop").addEventListener("drop", e => { e.preventDefault(); $("ppDrop").classList.remove("over"); ppAdd(e.dataTransfer.files); });
+  $("ppRows").addEventListener("input", e => { const row = e.target.closest("[data-k]"), f = e.target.dataset.f; if (!row || !f) return; const r = ppDraft.find(x => x.k === row.dataset.k); r[f] = e.target.value; if (r.err) { r.err = ""; row.classList.remove("bad"); const m = row.querySelector(".formmsg"); if (m) m.remove(); } if (f === "firm") ppRows(); });
+  $("ppRows").addEventListener("click", e => {
+    const rm = e.target.closest("[data-rm]"); if (rm) { const r = ppDraft.find(x => x.k === rm.dataset.rm); URL.revokeObjectURL(r.url); ppDraft = ppDraft.filter(x => x !== r); ppRows(); return; }
+    const big = e.target.closest("[data-big]"); if (big) { const r = ppDraft.find(x => x.k === big.dataset.big); const w = window.open(r.url, "_blank"); if (!w) location.href = r.url; }
+  });
+  $("ppForm").onsubmit = async e => {
+    e.preventDefault();
+    const msg = $("ppMsg"), btn = $("ppGo");
+    if (!ppDraft.length) { msg.className = "formmsg err"; msg.textContent = "Choose at least one image."; return; }
+    ppDraft.forEach(r => { const f = FIRMS.find(x => x.id === r.firm); r.err = "";
+      if (r.firm === "other" && String(r.other).trim().length < 2) r.err = "Type the prop firm name.";
+      else if (!(+r.amount > 0)) r.err = "Enter the payout amount in dollars.";
+      else if (!/^\d{4}-\d{2}-\d{2}$/.test(r.date) || r.date > today) r.err = "Pick the date you got paid."; });
+    if (ppDraft.some(r => r.err)) { ppRows(); msg.className = "formmsg err"; msg.textContent = "Fix the highlighted payouts, then submit again."; return; }
+    btn.disabled = true; $("ppMore").disabled = true; let ok = 0;
+    for (const r of [...ppDraft]) {
+      msg.className = "formmsg"; msg.textContent = `Uploading ${ok + 1} of ${ppDraft.length + ok}…`;
+      try {
+        const f = FIRMS.find(x => x.id === r.firm), img = await AJ.packReceipt(r.file);
+        await AJ.addPropPayout({ firm: r.firm, firmName: f ? f.name : String(r.other).trim(), amount: r.amount, paidOn: r.date, img });
+        URL.revokeObjectURL(r.url); ppDraft = ppDraft.filter(x => x !== r); ok++;
+      } catch (err) { r.err = err.message; }
+    }
+    btn.disabled = false; $("ppMore").disabled = false; ppRows();
+    if (!ppDraft.length) { ppToggle(false); toastMsg(`${ok} payout${ok > 1 ? "s" : ""} sent for review ✓ They show on your wall once we approve them.`); }
+    else { msg.className = "formmsg err"; msg.textContent = `${ok ? ok + " sent for review. " : ""}${ppDraft.length} couldn't be sent: see the message on each.`; }
+  };
   let vfKey = "";
   function paintPP() {
     const sorted = [...pps].sort((a, b) => (b.paidOn || "").localeCompare(a.paidOn || "") || b.created - a.created);
@@ -377,7 +435,7 @@
     const tot = list.reduce((a, p) => a + (+p.amount || 0), 0);
     $("ppTot").hidden = !list.length; $("ppCount").textContent = list.length; $("qtWall").textContent = fmtUSD(tot).replace(/\.00$/, "");
     $("ppTot").innerHTML = `<span>Verified total paid by prop firms</span><strong>${fmtUSD(tot)}</strong><small>${list.length} verified payout${list.length > 1 ? "s" : ""}</small>`;
-    $("ppPend").innerHTML = waiting.length ? `<div class="pp-pend-h">Your uploads</div>${waiting.map(p => `<div class="pp-pend-row"><span><b>${esc(p.firmName)}</b> · ${fmtUSD(p.amount)}<small>${fmtDate(Date.parse(p.paidOn))}</small></span>
+    $("ppPend").innerHTML = waiting.length ? `<div class="pp-pend-h">Your uploads</div>${waiting.map(p => `<div class="pp-pend-row"><a href="#" class="pp-pend-img" data-view="${esc(p.id)}"><img src="${esc(p.img)}" alt="Your ${esc(p.firmName)} payout image" loading="lazy"></a><span><b>${esc(p.firmName)}</b> · ${fmtUSD(p.amount)}<small>${fmtDate(Date.parse(p.paidOn))}</small></span>
         <span>${p.status === "rejected" ? `<span class="chip st-rejected">Not approved</span>` : `<span class="chip st-pending">Under review</span>`}</span>
         <button class="linkbtn" type="button" data-del="${esc(p.id)}">Remove</button></div>`).join("")}<p class="fine">${waiting.some(p => p.status !== "rejected") ? "We usually check payouts within 2 working days." : "Not approved means we couldn't confirm the payout from the screenshot. Upload a clearer one showing the firm, amount and date."}</p>` : "";
     $("ppGrid").innerHTML = list.length ? list.map(p => { const f = FIRMS.find(x => x.id === p.firm);
@@ -394,24 +452,13 @@
     }
   }
   $("vfCopy").onclick = async () => { try { await navigator.clipboard.writeText($("vfUrl").value); $("vfCopy").textContent = "Copied ✓"; setTimeout(() => $("vfCopy").textContent = "Copy", 1800); } catch { $("vfUrl").select(); } };
-  $("ppPend").onclick = async e => { const d = e.target.closest("[data-del]"); if (!d || !confirm("Remove this upload?")) return; try { await AJ.deletePropPayout(d.dataset.del); } catch (err) { alert(err.message); } };
+  $("ppPend").onclick = async e => {
+    const v = e.target.closest("[data-view]"); if (v) { e.preventDefault(); const p = pps.find(x => x.id === v.dataset.view); const w = window.open(""); if (w) w.document.write(`<title>${esc(p.firmName)} payout</title><body style="margin:0;background:#000;display:grid;place-items:center;min-height:100vh"><img src="${p.img}" style="max-width:100%;max-height:100vh">`); return; }
+    const d = e.target.closest("[data-del]"); if (!d || !confirm("Remove this upload?")) return; try { await AJ.deletePropPayout(d.dataset.del); } catch (err) { alert(err.message); } };
   $("ppGrid").onclick = async e => {
     const v = e.target.closest("[data-view]"); if (v) { e.preventDefault(); const p = pps.find(x => x.id === v.dataset.view); const w = window.open(""); if (w) w.document.write(`<title>${esc(p.firmName)} payout</title><body style="margin:0;background:#000;display:grid;place-items:center;min-height:100vh"><img src="${p.img}" style="max-width:100%;max-height:100vh">`); return; }
     const d = e.target.closest("[data-del]"); if (!d || !confirm("Remove this payout from your wall?")) return;
     try { await AJ.deletePropPayout(d.dataset.del); } catch (err) { alert(err.message); }
-  };
-  $("ppForm").onsubmit = async e => {
-    e.preventDefault();
-    const msg = $("ppMsg"), btn = $("ppGo"), fid = $("ppFirm").value, f = FIRMS.find(x => x.id === fid);
-    btn.disabled = true; msg.className = "formmsg full"; msg.textContent = "Saving…";
-    try {
-      const file = $("ppImg").files[0];
-      if (file && !file.type.startsWith("image/")) throw new Error("Please upload an image (screenshot or certificate).");
-      const img = file ? await AJ.packReceipt(file) : null;
-      await AJ.addPropPayout({ firm: fid, firmName: f ? f.name : $("ppOther").value, amount: $("ppAmt").value, paidOn: $("ppDate").value, img });
-      ["ppOther", "ppAmt", "ppDate", "ppImg"].forEach(k => $(k).value = ""); ppToggle(false); toastMsg("Sent for review ✓ It shows on your wall once we approve it.");
-    } catch (err) { msg.className = "formmsg err full"; msg.textContent = err.message; }
-    btn.disabled = false;
   };
 
   /* ---------- pages: side menu ---------- */
