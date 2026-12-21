@@ -1902,3 +1902,4 @@ html[data-theme] .chip, html[data-theme] .link-rules, html[data-theme] .pop-tag,
 .spa-thread{height:520px;flex:1}
 .spa .sp-msg{max-width:70%}
 @media (max-width:860px){.spa{grid-template-columns:1fr}.spa-list{max-height:260px}}
+.sp-gone{font-size:12.5px;color:var(--muted);font-style:italic}

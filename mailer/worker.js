@@ -365,7 +365,7 @@ async function readPayout(env, img) {
    by their real bytes (not the name), and served so a browser can never
    run them as a page or script.
    ===================================================================== */
-const MAX_FILE = 30 * 1024 * 1024;
+const MAX_FILE = 30 * 1024 * 1024, STORE_CAP = 8 * 1024 ** 3, KEEP_DAYS = 90;
 const bad = (m, status = 400) => Object.assign(new Error(m), { status });
 const rid = (n = 18) => { const b = crypto.getRandomValues(new Uint8Array(n)); return btoa(String.fromCharCode(...b)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); };
 const clip = (v, n) => String(v == null ? "" : v).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "").trim().slice(0, n);
@@ -412,7 +412,7 @@ async function supportRoute(url, req, env) {
   };
   const pub = (t, withKey) => ({ id: t.id, key: withKey ? t.key : undefined, name: t.name, email: t.email, subject: t.subject, status: t.status, created: t.created, updated: t.updated, last_from: t.last_from, unread_admin: t.unread_admin, unread_user: t.unread_user, member: !!t.uid });
   const msgs = async (tid, since) => (await all("SELECT m.id, m.sender, m.text, m.created, f.id AS fid, f.mime, f.kind, f.size, f.name FROM messages m LEFT JOIN files f ON f.id = m.file WHERE m.ticket = ? AND m.id > ? ORDER BY m.id LIMIT 500", tid, +since || 0))
-    .map(m => ({ id: m.id, from: m.sender, text: m.text || "", at: m.created, file: m.fid ? { id: m.fid, mime: m.mime, kind: m.kind, size: m.size, name: m.name } : null }));
+    .map(m => ({ id: m.id, from: m.sender, text: m.text || "", at: m.created, file: m.fid ? (now - m.created > KEEP_DAYS * 86400e3 ? { expired: true, kind: m.kind, name: m.name } : { id: m.fid, mime: m.mime, kind: m.kind, size: m.size, name: m.name }) : null }));
 
   /* ---- upload a file (raw body). Returns a file id to attach to the next message. ---- */
   if (path === "upload") {
@@ -423,6 +423,9 @@ async function supportRoute(url, req, env) {
     if (!len) throw bad("Empty file.");
     if (len > MAX_FILE) throw bad("Files can be up to 30 MB.", 413);
     if (!admin) { const n = await one("SELECT COUNT(*) AS n FROM files WHERE ticket = ? AND created > ?", t.id, now - 3600e3); if (n.n >= 20) throw bad("Too many files in the last hour. Try again later.", 429); }
+    // stay inside R2's free 10 GB: files are kept 90 days (bucket lifecycle rule), and uploads pause past 8 GB
+    const used = await one("SELECT COALESCE(SUM(size), 0) AS s FROM files WHERE created > ?", now - KEEP_DAYS * 86400e3);
+    if (used.s + len > STORE_CAP) throw bad("File storage is full right now. Please describe it in text, or send a link.", 507);
     const buf = new Uint8Array(await req.arrayBuffer());
     if (buf.length > MAX_FILE) throw bad("Files can be up to 30 MB.", 413);
     let kind = sniff(buf);

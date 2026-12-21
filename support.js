@@ -44,6 +44,7 @@
   }
   const fileUrl = id => API() + "/support/f/" + encodeURIComponent(id);
   function fileHtml(f) {
+    if (f.expired) return `<span class="sp-gone">${esc(f.name || "File")} · removed after 90 days</span>`;
     const u = fileUrl(f.id);
     if (f.kind === "image") return `<a class="sp-media" href="${u}" target="_blank" rel="noopener"><img src="${u}" alt="${esc(f.name)}" loading="lazy"></a>`;
     if (f.kind === "video") return `<video class="sp-media" src="${u}" controls preload="metadata" playsinline></video>`;

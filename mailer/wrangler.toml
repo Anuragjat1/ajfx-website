@@ -20,7 +20,7 @@ binding = "SUPPORT"
 database_name = "ajfx-support"
 database_id = "8e6cef9b-e587-4f3d-80f4-2c7498b2c907"
 
-# Turn on R2 in the Cloudflare dashboard first, then:  npx wrangler r2 bucket create ajfx-support-files
-# [[r2_buckets]]
-# binding = "FILES"
-# bucket_name = "ajfx-support-files"
+# Chat files. Bucket has a lifecycle rule deleting files after 90 days.
+[[r2_buckets]]
+binding = "FILES"
+bucket_name = "ajfx-support-files"
