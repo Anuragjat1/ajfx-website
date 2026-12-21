@@ -548,16 +548,11 @@ async function drawAllTime(c, style, d) { await certFonts(); allTimeDraw(c, styl
 const ALLTIME_STYLE = "metal"; // chosen: full-frame black metal card
 const verifiedLink = uid => location.origin.replace(/^https?:\/\//, "") + "/verified.html?u=" + uid;
 function allTimeFor(name, uid, list) {
-  // one entry per firm, even when members typed its name differently ("QT FUNDED" / "Qt funded")
-  const by = {}; list.forEach(p => {
-    const lf = typeof firmOfPayout === "function" ? firmOfPayout(p) : null, key = lf ? "id:" + lf.id : String(p.firmName || "").toLowerCase().replace(/[^a-z0-9]/g, "");
-    const nm = lf ? (lf.short || lf.name) : (typeof FIRM_LOGOS === "object" && FIRM_LOGOS[key] && FIRM_LOGOS[key].name) || String(p.firmName || "").trim();
-    (by[key] ||= { name: nm, amount: 0 }).amount += +p.amount || 0; });
   const days = list.map(p => p.paidOn).filter(Boolean).sort();
   const mon = s => new Date(s + "T12:00:00").toLocaleString("en-US", { month: "short", year: "numeric" });
-  const total = list.reduce((a, p) => a + (+p.amount || 0), 0);
+  const t = payoutTotals(list), total = t.total; // lifetime certificates count once, payouts inside them aren't added again
   return { name: String(name || "AJFX member").trim(), total: "$" + Math.round(total).toLocaleString("en-US"), count: list.length,
-    firms: Object.values(by), since: days.length ? mon(days[0]) : "", until: days.length ? mon(days[days.length - 1]) : "",
+    firms: t.firms.filter(f => f.amount > 0).map(f => ({ name: f.name, amount: f.amount })), since: days.length ? mon(days[0]) : "", until: days.length ? mon(days[days.length - 1]) : "",
     no: "AJFX-ALL-" + String(uid).slice(0, 6).toUpperCase(), link: verifiedLink(uid) };
 }
 async function allTimeImage(d, q = 0.92) { const c = document.createElement("canvas"); await drawAllTime(c, ALLTIME_STYLE, d); return c.toDataURL("image/jpeg", q); }

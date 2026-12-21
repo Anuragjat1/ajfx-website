@@ -7,7 +7,7 @@
 <meta name="description" content="Your AJFX reward points, receipts and payouts.">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#050507">
-<link rel="stylesheet" href="styles.css?v=66">
+<link rel="stylesheet" href="styles.css?v=69">
 <script id="themeBoot">(function(){var q=new URLSearchParams(location.search).get("theme"),t=q==="off"?"":(["emerald","violet","sunset"].indexOf(q)>-1?q:(localStorage.getItem("ajfx_theme_preview")||"violet"));if(t)document.documentElement.dataset.theme=t;})();</script>
 </head>
 <body class="tf acct-page dashboard-page">
@@ -149,7 +149,7 @@
         <label class="pp-drop" id="ppDrop" for="ppFiles">
           <input id="ppFiles" type="file" accept="image/*" multiple>
           <span class="pp-drop-ic">🖼️</span><b>Choose payout screenshots or certificates</b>
-          <small>Pick one or many at once. Each image becomes one payout. You can also drop images here.</small>
+          <small>Pick one or many at once. We read the firm, amount and date from each image for you. You can also drop images here.</small>
         </label>
         <div class="pp-rows" id="ppRows"></div>
         <div class="pp-acts" id="ppActs" hidden><button class="btn sm" type="submit" id="ppGo">Submit for review</button><button class="btn ghost sm" type="button" id="ppMore">+ Add more images</button><button class="btn ghost sm" type="button" id="ppCancel">Cancel</button></div>
@@ -195,10 +195,10 @@
 <footer class="tfoot" id="siteFooter"></footer>
 
 <div class="toast" id="toast">Code <b>AJFX</b> copied ✓</div>
-<script src="firebase-config.js?v=66"></script>
-<script src="auth.js?v=66"></script>
-<script src="firms.js?v=66"></script>
-<script src="cert.js?v=67"></script>
+<script src="firebase-config.js?v=69"></script>
+<script src="auth.js?v=69"></script>
+<script src="firms.js?v=69"></script>
+<script src="cert.js?v=69"></script>
 <script>
   buildNav(); buildFooter(); initFx();
   document.getElementById("demoNote").innerHTML = demoBanner();
@@ -370,26 +370,49 @@
   let ppDraft = [], ppSeq = 0;
   const today = new Date().toISOString().slice(0, 10);
   const firmOpts = sel => FIRMS.map(f => `<option value="${f.id}"${f.id === sel ? " selected" : ""}>${esc(f.name)}</option>`).join("") + `<option value="other"${sel === "other" ? " selected" : ""}>Other firm</option>`;
-  function ppRows() {
-    $("ppActs").hidden = !ppDraft.length;
-    $("ppGo").textContent = ppDraft.length > 1 ? `Submit ${ppDraft.length} payouts for review` : "Submit for review";
-    $("ppDrop").classList.toggle("small", !!ppDraft.length);
-    $("ppRows").innerHTML = ppDraft.map((r, i) => `<div class="pp-row${r.err ? " bad" : ""}" data-k="${r.k}">
+  const SCAN = { busy: `<span class="pp-spin"></span>Reading the certificate…`, done: "✓ Filled in from your image. Check it's right.", part: "✓ Filled in what we could read. Add the rest.",
+    warn: "This doesn't look like a payout. Check you picked the right image.", fail: "Couldn't read this image. Fill in the details below." };
+  const rowHtml = (r, i) => `<div class="pp-row${r.err ? " bad" : ""}" data-k="${r.k}">
       <button type="button" class="pp-thumb" data-big="${r.k}" aria-label="View image ${i + 1} full size"><img src="${r.url}" alt="Payout image ${i + 1}"><span>${i + 1}</span></button>
       <div class="pp-row-f">
+        ${r.scan ? `<p class="pp-scan ${r.scan}">${SCAN[r.scan]}</p>` : ""}
         <div class="fld"><label>Prop firm</label><select data-f="firm">${firmOpts(r.firm)}</select></div>
         ${r.firm === "other" ? `<div class="fld"><label>Firm name</label><input data-f="other" maxlength="40" placeholder="e.g. FTMO" value="${esc(r.other)}"></div>` : ""}
+        <div class="fld"><label>Type</label><select data-f="kind"><option value="single"${r.kind !== "lifetime" ? " selected" : ""}>One payout</option><option value="lifetime"${r.kind === "lifetime" ? " selected" : ""}>Lifetime total</option></select></div>
         <div class="fld"><label>Amount ($)</label><input data-f="amount" type="number" min="1" step="0.01" inputmode="decimal" placeholder="e.g. 1250" value="${esc(r.amount)}"></div>
         <div class="fld"><label>Date paid</label><input data-f="date" type="date" max="${today}" value="${esc(r.date)}"></div>
         ${r.err ? `<p class="formmsg err">${esc(r.err)}</p>` : ""}
       </div>
-      <button type="button" class="pp-x" data-rm="${r.k}" aria-label="Remove image ${i + 1}">×</button></div>`).join("");
+      <button type="button" class="pp-x" data-rm="${r.k}" aria-label="Remove image ${i + 1}">×</button></div>`;
+  function ppRows() {
+    $("ppActs").hidden = !ppDraft.length;
+    $("ppGo").textContent = ppDraft.length > 1 ? `Submit ${ppDraft.length} payouts for review` : "Submit for review";
+    $("ppDrop").classList.toggle("small", !!ppDraft.length);
+    $("ppRows").innerHTML = ppDraft.map(rowHtml).join("");
+  }
+  // redraw one row only, so typing in another row isn't interrupted
+  const ppRow = r => { const el = $("ppRows").querySelector(`[data-k="${r.k}"]`), i = ppDraft.indexOf(r); if (el && i >= 0) el.outerHTML = rowHtml(r, i); };
+  /* read firm, amount and date from the image (Cloudflare AI); never overwrite what the member typed */
+  async function ppScan(r) {
+    r.scan = "busy"; r.touched = {};
+    try {
+      r.img = await AJ.packReceipt(r.file);
+      const o = await AJ.readPayout(r.img); if (!ppDraft.includes(r)) return;
+      if (o.firm && !r.touched.firm && !r.touched.other) { const lf = firmOfPayout({ firmName: o.firm }), lg = FIRM_LOGOS[firmSlug(o.firm)];
+        if (lf) { r.firm = lf.id; r.other = ""; } else { r.firm = "other"; r.other = (lg && lg.name) || o.firm; } }
+      if (o.amount && !r.touched.amount) r.amount = String(o.amount);
+      if (o.date && !r.touched.date) r.date = o.date;
+      if (!r.touched.kind) r.kind = o.lifetime ? "lifetime" : "single";
+      r.scan = o.isPayout === false ? "warn" : o.firm && o.amount && o.date ? "done" : o.firm || o.amount || o.date ? "part" : "fail";
+    } catch (e) { r.scan = "fail"; }
+    ppRow(r);
   }
   function ppAdd(files) {
     const imgs = [...files].filter(f => f.type.startsWith("image/"));
     if (files.length && !imgs.length) { $("ppMsg").className = "formmsg err"; $("ppMsg").textContent = "Please choose image files (screenshots or certificates)."; return; }
     const room = 10 - ppDraft.length;
-    imgs.slice(0, room).forEach(f => ppDraft.push({ k: "r" + (++ppSeq), file: f, url: URL.createObjectURL(f), firm: (ppDraft[ppDraft.length - 1] || {}).firm || FIRMS[0].id, other: "", amount: "", date: "", err: "" }));
+    const added = imgs.slice(0, room).map(f => ({ k: "r" + (++ppSeq), file: f, url: URL.createObjectURL(f), firm: (ppDraft[ppDraft.length - 1] || {}).firm || FIRMS[0].id, other: "", kind: "single", amount: "", date: "", err: "" }));
+    ppDraft.push(...added); added.forEach(ppScan);
     $("ppMsg").className = "formmsg"; $("ppMsg").textContent = imgs.length > room ? `You can add up to 10 at a time. ${imgs.length - room} image${imgs.length - room > 1 ? "s were" : " was"} left out.` : "";
     ppRows();
   }
@@ -401,7 +424,7 @@
   $("ppDrop").addEventListener("dragover", e => { e.preventDefault(); $("ppDrop").classList.add("over"); });
   $("ppDrop").addEventListener("dragleave", () => $("ppDrop").classList.remove("over"));
   $("ppDrop").addEventListener("drop", e => { e.preventDefault(); $("ppDrop").classList.remove("over"); ppAdd(e.dataTransfer.files); });
-  $("ppRows").addEventListener("input", e => { const row = e.target.closest("[data-k]"), f = e.target.dataset.f; if (!row || !f) return; const r = ppDraft.find(x => x.k === row.dataset.k); r[f] = e.target.value; if (r.err) { r.err = ""; row.classList.remove("bad"); const m = row.querySelector(".formmsg"); if (m) m.remove(); } if (f === "firm") ppRows(); });
+  $("ppRows").addEventListener("input", e => { const row = e.target.closest("[data-k]"), f = e.target.dataset.f; if (!row || !f) return; const r = ppDraft.find(x => x.k === row.dataset.k); r[f] = e.target.value; (r.touched ||= {})[f] = true; if (r.err) { r.err = ""; row.classList.remove("bad"); const m = row.querySelector(".formmsg"); if (m) m.remove(); } if (f === "firm") ppRows(); });
   $("ppRows").addEventListener("click", e => {
     const rm = e.target.closest("[data-rm]"); if (rm) { const r = ppDraft.find(x => x.k === rm.dataset.rm); URL.revokeObjectURL(r.url); ppDraft = ppDraft.filter(x => x !== r); ppRows(); return; }
     const big = e.target.closest("[data-big]"); if (big) { const r = ppDraft.find(x => x.k === big.dataset.big); const w = window.open(r.url, "_blank"); if (!w) location.href = r.url; }
@@ -419,8 +442,8 @@
     for (const r of [...ppDraft]) {
       msg.className = "formmsg"; msg.textContent = `Uploading ${ok + 1} of ${ppDraft.length + ok}…`;
       try {
-        const f = FIRMS.find(x => x.id === r.firm), img = await AJ.packReceipt(r.file);
-        await AJ.addPropPayout({ firm: r.firm, firmName: f ? f.name : String(r.other).trim(), amount: r.amount, paidOn: r.date, img });
+        const f = FIRMS.find(x => x.id === r.firm), img = r.img || await AJ.packReceipt(r.file);
+        await AJ.addPropPayout({ firm: r.firm, firmName: f ? f.name : String(r.other).trim(), amount: r.amount, paidOn: r.date, kind: r.kind, img });
         URL.revokeObjectURL(r.url); ppDraft = ppDraft.filter(x => x !== r); ok++;
       } catch (err) { r.err = err.message; }
     }
@@ -429,10 +452,11 @@
     else { msg.className = "formmsg err"; msg.textContent = `${ok ? ok + " sent for review. " : ""}${ppDraft.length} couldn't be sent: see the message on each.`; }
   };
   let vfKey = "";
+  const ppNote = (p, T) => p.kind === "lifetime" ? `<span class="pp-kind">Lifetime total</span>` : T.covered.has(p.id) ? `<span class="pp-kind in">Included in lifetime total</span>` : "";
   function paintPP() {
     const sorted = [...pps].sort((a, b) => (b.paidOn || "").localeCompare(a.paidOn || "") || b.created - a.created);
     const list = sorted.filter(p => p.status === "approved"), waiting = sorted.filter(p => p.status !== "approved");
-    const tot = list.reduce((a, p) => a + (+p.amount || 0), 0);
+    const T = payoutTotals(list), tot = T.total;
     $("ppTot").hidden = !list.length; $("ppCount").textContent = list.length; $("qtWall").textContent = fmtUSD(tot).replace(/\.00$/, "");
     $("ppTot").innerHTML = `<span>Verified total paid by prop firms</span><strong>${fmtUSD(tot)}</strong><small>${list.length} verified payout${list.length > 1 ? "s" : ""}</small>`;
     $("ppPend").innerHTML = waiting.length ? `<div class="pp-pend-h">Your uploads</div>${waiting.map(p => `<div class="pp-pend-row"><a href="#" class="pp-pend-img" data-view="${esc(p.id)}"><img src="${esc(p.img)}" alt="Your ${esc(p.firmName)} payout image" loading="lazy"></a><span><b>${esc(p.firmName)}</b> · ${fmtUSD(p.amount)}<small>${fmtDate(Date.parse(p.paidOn))}</small></span>
@@ -441,7 +465,7 @@
     $("ppGrid").innerHTML = list.length ? list.map(p => {
       return `<div class="pp-card"><a href="${esc(p.img)}" target="_blank" rel="noopener" class="pp-img" data-view="${esc(p.id)}"><img src="${esc(p.img)}" alt="Payout from ${esc(p.firmName)}" loading="lazy"></a>
         <div class="pp-meta"><span class="pp-firm">${firmMark(p)}<b>${esc(p.firmName)}</b></span><strong>${fmtUSD(p.amount)}</strong>
-        <small>${fmtDate(Date.parse(p.paidOn))} · <span class="vf-ok">✓ Verified</span></small></div></div>`; }).join("")
+        <small>${fmtDate(Date.parse(p.paidOn))} · <span class="vf-ok">✓ Verified</span></small>${ppNote(p, T)}</div></div>`; }).join("")
       : waiting.length ? "" : `<div class="empty"><b>No payouts added yet</b><span>Add your prop firm payouts. Once we verify them, you get a public link and an all-time payouts certificate.</span></div>`;
     $("vfBox").hidden = !list.length;
     if (list.length && AJ.user) {

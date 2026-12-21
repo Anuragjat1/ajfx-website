@@ -9,3 +9,7 @@ workers_dev = true
 [[kv_namespaces]]
 binding = "SPINS"
 id = "fb3814cf90fc44929882550919656989"
+
+# Cloudflare AI: reads payout certificates (firm, amount, date) when members upload them.
+[ai]
+binding = "AI"

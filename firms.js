@@ -318,6 +318,23 @@ function firmMark(p) {
   const ini = String(p.firmName || "?").trim().split(/\s+/).slice(0, 2).map(w => w[0] || "").join("").toUpperCase();
   return `<span class="mi"><span class="tile firm-ini">${ini.replace(/[<>&"]/g, "")}</span></span>`;
 }
+// one key per firm, even when members type its name differently ("QT FUNDED" / "Qt funded")
+const firmKey = p => { const lf = firmOfPayout(p); return lf ? "id:" + lf.id : firmSlug(p.firmName); };
+const firmLabel = p => { const lf = firmOfPayout(p), l = FIRM_LOGOS[firmSlug(p.firmName)]; return lf ? (lf.short || lf.name) : (l && l.name) || String(p.firmName || "").trim(); };
+/* Totals with lifetime certificates: for each firm, the newest lifetime certificate gives the amount
+   up to its date; single payouts from that firm dated on or before it are already inside it (shown, not added).
+   Returns { total, firms: [{ key, name, amount }], covered: Set of payout ids not added } */
+function payoutTotals(list) {
+  const by = {}, covered = new Set();
+  list.forEach(p => { (by[firmKey(p)] ||= []).push(p); });
+  const firms = Object.entries(by).map(([key, ps]) => {
+    const life = ps.filter(p => p.kind === "lifetime").sort((a, b) => (b.paidOn || "").localeCompare(a.paidOn || "") || (+b.amount || 0) - (+a.amount || 0))[0];
+    let amount = 0;
+    ps.forEach(p => { if (life && p !== life && (p.kind === "lifetime" || (p.paidOn || "") <= (life.paidOn || ""))) covered.add(p.id); else amount += +p.amount || 0; });
+    return { key, name: firmLabel(life || ps[0]), amount };
+  });
+  return { total: firms.reduce((a, f) => a + f.amount, 0), firms, covered };
+}
 const loadFirmLogos = () => (typeof AJ !== "undefined" && AJ.firmLogos ? AJ.firmLogos().then(o => { FIRM_LOGOS = o || {}; return FIRM_LOGOS; }).catch(() => FIRM_LOGOS) : Promise.resolve(FIRM_LOGOS));
 
 /* ---------- socials (TODO: put your real links in url, and your @handle) ---------- */

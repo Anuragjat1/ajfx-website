@@ -7,7 +7,7 @@
 <meta name="description" content="AJFX rewards admin.">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#050507">
-<link rel="stylesheet" href="styles.css?v=66">
+<link rel="stylesheet" href="styles.css?v=69">
 <script id="themeBoot">(function(){var q=new URLSearchParams(location.search).get("theme"),t=q==="off"?"":(["emerald","violet","sunset"].indexOf(q)>-1?q:(localStorage.getItem("ajfx_theme_preview")||"violet"));if(t)document.documentElement.dataset.theme=t;})();</script>
 </head>
 <body class="tf acct-page admin-page">
@@ -78,11 +78,11 @@
 <footer class="tfoot" id="siteFooter"></footer>
 
 <div class="toast" id="toast">Code <b>AJFX</b> copied ✓</div>
-<script src="firebase-config.js?v=66"></script>
-<script src="auth.js?v=66"></script>
-<script src="firms.js?v=66"></script>
-<script src="bio-stats.js?v=66"></script>
-<script src="cert.js?v=67"></script>
+<script src="firebase-config.js?v=69"></script>
+<script src="auth.js?v=69"></script>
+<script src="firms.js?v=69"></script>
+<script src="bio-stats.js?v=69"></script>
+<script src="cert.js?v=69"></script>
 <script>
   buildNav(); buildFooter(); initFx();
   document.getElementById("demoNote").innerHTML = AJ.LIVE ? "" : `<div class="demo-note"><b>Demo mode</b> Anyone can open this page in demo mode. Once Firebase is connected, only admin accounts can.</div>`;
@@ -224,11 +224,11 @@
           const st = p => p.status || "pending", order = { pending: 0, approved: 1, rejected: 2 };
           const shown = ppList.filter(p => ppFilter === "all" || st(p) === ppFilter).sort((a, b) => order[st(a)] - order[st(b)] || b.created - a.created);
           const n = k => ppList.filter(p => st(p) === k).length, ok = ppList.filter(p => st(p) === "approved");
-          return `<div class="lead-bar"><div class="pp-tot"><span>Verified prop firm payouts</span><strong>${fmtUSD(ok.reduce((a, p) => a + (+p.amount || 0), 0))}</strong><small>${ok.length} approved</small></div>
+          return `<div class="lead-bar"><div class="pp-tot"><span>Verified prop firm payouts</span><strong>${fmtUSD(Object.values(ok.reduce((m, p) => ((m[p.uid] ||= []).push(p), m), {})).reduce((a, ps) => a + payoutTotals(ps).total, 0))}</strong><small>${ok.length} approved</small></div>
             <div class="seg pp-filt">${[["pending", "To review"], ["approved", "Approved"], ["rejected", "Rejected"], ["all", "All"]].map(([k, l]) => `<button type="button" data-ppf="${k}" class="${ppFilter === k ? "on" : ""}">${l} <em>${k === "all" ? ppList.length : n(k)}</em></button>`).join("")}</div></div>
           ${shown.length ? `<div class="pp-grid">${shown.map(p => `<div class="pp-card pp-${st(p)}"><a href="#" class="pp-img" data-ppv="${esc(p.id)}"><img src="${esc(p.img)}" alt="" loading="lazy"></a>
             <div class="pp-meta"><b>${esc(p.name || "Member")}</b><small>${esc(p.email || "")}</small>
-            ${ppEdit === p.id ? ppEditForm(p) : `<span class="pp-firm">${firmMark(p)}<b>${esc(p.firmName)}</b><button class="linkbtn" type="button" data-ppe="${esc(p.id)}">Edit</button></span>${ppLogoLine(p)}<strong>${fmtUSD(p.amount)}</strong>
+            ${ppEdit === p.id ? ppEditForm(p) : `<span class="pp-firm">${firmMark(p)}<b>${esc(p.firmName)}</b><button class="linkbtn" type="button" data-ppe="${esc(p.id)}">Edit</button></span>${ppLogoLine(p)}${p.kind === "lifetime" ? `<span class="pp-kind">Lifetime total</span>` : ""}<strong>${fmtUSD(p.amount)}</strong>
             <small>Paid ${fmtDate(Date.parse(p.paidOn))} · added ${fmtDate(p.created)}</small>`}
             <div class="pp-rev">${st(p) === "pending" ? `<button class="btn sm" type="button" data-ppa="${esc(p.id)}">Approve</button><button class="btn ghost sm" type="button" data-ppr="${esc(p.id)}">Reject</button>`
               : `${statusChip(st(p))}<button class="linkbtn" type="button" data-${st(p) === "approved" ? "ppr" : "ppa"}="${esc(p.id)}">${st(p) === "approved" ? "Undo approval" : "Approve instead"}</button>`}</div>
@@ -295,6 +295,7 @@
     return `<div class="pp-edit" data-ppform="${esc(p.id)}">
       <select data-k="firm">${FIRMS.map(f => `<option value="${f.id}"${f.id === sel ? " selected" : ""}>${esc(f.name)}</option>`).join("")}<option value="other"${sel === "other" ? " selected" : ""}>Other firm</option></select>
       <input data-k="other" maxlength="40" placeholder="Firm name, e.g. QT Funded" value="${lf ? "" : esc(p.firmName)}"${lf ? " hidden" : ""}>
+      <select data-k="kind"><option value="single"${p.kind !== "lifetime" ? " selected" : ""}>One payout</option><option value="lifetime"${p.kind === "lifetime" ? " selected" : ""}>Lifetime total (covers earlier payouts from this firm)</option></select>
       <div class="row2"><input data-k="amount" type="number" step="0.01" min="0" value="${esc(p.amount)}" aria-label="Amount in $"><input data-k="paidOn" type="date" value="${esc(p.paidOn)}" aria-label="Paid on"></div>
       <div class="acts"><button class="btn sm" type="button" data-ppsave="${esc(p.id)}">Save</button><button class="linkbtn" type="button" data-ppcancel>Cancel</button></div>
       <small class="formmsg err" data-k="msg"></small></div>`; };
@@ -327,7 +328,7 @@
       const d = prompt(`Website of ${p.firmName} (for example qtfunded.com). Leave empty to remove the logo.`, cur ? cur.domain : ""); if (d === null) return;
       if (d.trim()) ppFindLogo(p, d.trim()); else if (cur) { try { await AJ.saveFirmLogo(firmSlug(p.firmName), null); delete FIRM_LOGOS[firmSlug(p.firmName)]; paintBody(); } catch (err) { alert(err.message); } } return; }
     const sv = e.target.closest("[data-ppsave]"); if (sv) { const p = pid(sv.dataset.ppsave), box = sv.closest(".pp-edit"), v = k => box.querySelector(`[data-k="${k}"]`).value;
-      const firm = v("firm"), lf = FIRMS.find(x => x.id === firm), d = { firm, firmName: lf ? lf.name : v("other").trim(), amount: v("amount"), paidOn: v("paidOn") };
+      const firm = v("firm"), lf = FIRMS.find(x => x.id === firm), d = { firm, firmName: lf ? lf.name : v("other").trim(), amount: v("amount"), paidOn: v("paidOn"), kind: v("kind") };
       sv.disabled = true; try { await AJ.editPropPayout(p, d); Object.assign(p, { ...d, amount: Math.round(+d.amount * 100) / 100 }); ppEdit = null; paintBody(); } catch (err) { box.querySelector('[data-k="msg"]').textContent = err.message; sv.disabled = false; } return; }
     const t = e.target.closest("[data-ppa],[data-ppr]"); if (!t) return;
     const ok = !!t.dataset.ppa, p = ppList.find(x => x.id === (t.dataset.ppa || t.dataset.ppr)); if (!p) return;

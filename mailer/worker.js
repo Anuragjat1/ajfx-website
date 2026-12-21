@@ -31,8 +31,19 @@ export default {
     if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
     const url = new URL(req.url);
     if (req.method === "GET" && url.pathname === "/") return reply(200, { ok: true, service: "ajfx-mailer" });
-    if (req.method !== "POST" || !["/notify", "/spin", "/spin/me", "/spin/list", "/spin/credit", "/firmlogo"].includes(url.pathname)) return reply(404, { error: "not found" });
+    if (req.method !== "POST" || !["/notify", "/spin", "/spin/me", "/spin/list", "/spin/credit", "/firmlogo", "/readpayout"].includes(url.pathname)) return reply(404, { error: "not found" });
     if (!ORIGINS.includes(origin)) return reply(403, { error: "origin not allowed" });
+    if (url.pathname === "/readpayout") {
+      try {
+        const me = await verifyFirebaseToken((req.headers.get("authorization") || "").replace(/^Bearer\s+/i, ""));
+        const day = new Date().toISOString().slice(0, 10), ck = `read:${me.uid}:${day}`, used = +(await env.SPINS.get(ck)) || 0;
+        if (used >= 40) return reply(429, { error: "Auto-fill limit reached for today. Fill the details by hand." });
+        await env.SPINS.put(ck, String(used + 1), { expirationTtl: 172800 });
+        const b = await req.json().catch(() => ({})), img = String(b.img || "");
+        if (!/^data:image\/(jpeg|png|webp);base64,/.test(img) || img.length > 1500000) return reply(400, { error: "bad image" });
+        return reply(200, await readPayout(env, img));
+      } catch (e) { return reply(e.status || 500, { error: e.message || "failed" }); }
+    }
     if (url.pathname === "/firmlogo") {
       try {
         const token = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
@@ -320,4 +331,19 @@ async function findFirm(name, domain) {
     } catch (e) {}
   }
   return { found: true, domain: s.host, title: s.title, about: s.about, logo, others: sites.slice(1, 4).map(x => x.host) };
+}
+
+/* ---------- read a payout certificate with Cloudflare AI: firm, amount, date ---------- */
+async function readPayout(env, img) {
+  const prompt = 'This image is a payout certificate or payout screenshot from a prop trading firm. Reply with JSON only: '
+    + '{"firm": prop firm name or null, "amount": payout amount in US dollars as a number or null, "date": payout date as YYYY-MM-DD or null, "isPayout": true if it shows money paid to the trader, "lifetime": true only if the main title or headline amount is a lifetime, all-time, overall or total-payouts figure}. '
+    + 'A certificate for one reward, payout or withdrawal is not lifetime, even if it also lists a small "total rewards" line. '
+    + 'Amount is the main money paid out (not account size, not a phase pass). Date: the payout, paid-out or processed date, else the certificate date. '
+    + 'Write dates as YYYY-MM-DD; read 01/06/2026 style dates as day/month/year.';
+  const r = await env.AI.run("@cf/mistralai/mistral-small-3.1-24b-instruct", { messages: [{ role: "user", content: [{ type: "text", text: prompt }, { type: "image_url", image_url: { url: img } }] }], max_tokens: 200, temperature: 0 });
+  let o = r && r.response; if (typeof o === "string") { const m = o.match(/\{[\s\S]*\}/); try { o = m ? JSON.parse(m[0]) : {}; } catch (e) { o = {}; } } o = o || {};
+  const amount = Math.round(+o.amount * 100) / 100, today = new Date(Date.now() + 864e5).toISOString().slice(0, 10);
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(o.date || "") && o.date <= today && o.date >= "2015-01-01" ? o.date : null;
+  const firm = typeof o.firm === "string" ? o.firm.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/[._]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 40) : null;
+  return { firm: firm && firm.length >= 2 ? firm : null, amount: amount > 0 && amount < 1e7 ? amount : null, date, isPayout: o.isPayout !== false, lifetime: o.lifetime === true };
 }

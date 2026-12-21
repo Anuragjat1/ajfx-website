@@ -1787,3 +1787,11 @@ html[data-theme] .chip, html[data-theme] .link-rules, html[data-theme] .pop-tag,
 .pp-logo .warn { color: #ffb86b; }
 .pp-edit select, .pp-edit input { background: rgba(255,255,255,.06); color: #fff; border: 1px solid rgba(255,255,255,.16); border-radius: 10px; padding: 8px 10px; font: inherit; font-size: 13px; color-scheme: dark; }
 .pp-edit select option { background: #15131c; color: #fff; }
+/* upload: reading the certificate (auto-fill) */
+.pp-scan { grid-column: 1 / -1; margin: 0 0 2px; font-size: 12.5px; display: flex; align-items: center; gap: 7px; color: rgba(255,255,255,.7); }
+.pp-scan.done, .pp-scan.part { color: #5cf0a8; } .pp-scan.warn { color: #ffb86b; } .pp-scan.fail { color: rgba(255,255,255,.55); }
+.pp-spin { width: 13px; height: 13px; border-radius: 50%; border: 2px solid rgba(255,255,255,.25); border-top-color: #b9aaff; animation: ppspin .8s linear infinite; flex-shrink: 0; }
+@keyframes ppspin { to { transform: rotate(360deg); } }
+/* lifetime payout certificates */
+.pp-kind { align-self: flex-start; font-size: 11px; font-weight: 700; letter-spacing: .02em; padding: 3px 8px; border-radius: 999px; margin-top: 4px; color: #f3d98c; background: rgba(230,190,90,.14); border: 1px solid rgba(230,190,90,.35); }
+.pp-kind.in { color: rgba(255,255,255,.65); background: rgba(255,255,255,.06); border-color: rgba(255,255,255,.14); font-weight: 600; }
