@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AJFX — Compare Prop Firm Plans Side by Side</title>
+<meta name="description" content="Compare prop firm plans side by side: prices with code AJFX, profit target, daily loss, max loss, consistency, profit split, payouts and the AJFX rating for Funded Next, Funding Pips, FTM, Blue Guardian, Next Level Funded, Earn2Trade and more.">
+<meta name="theme-color" content="#050507">
+<link rel="stylesheet" href="styles.css?v=79">
+<script id="themeBoot">(function(){var q=new URLSearchParams(location.search).get("theme"),t=q==="off"?"":(["emerald","violet","sunset"].indexOf(q)>-1?q:(localStorage.getItem("ajfx_theme_preview")||"violet"));if(t)document.documentElement.dataset.theme=t;})();</script>
+</head>
+<body class="tf">
+<div class="bg"><div class="orb a"></div><div class="orb b"></div><div class="orb c"></div></div>
+<div class="grain"></div>
+
+<header class="topnav">
+  <div class="topnav-in">
+    <a class="brand" href="index.html" style="text-decoration:none">AJ<span>FX</span></a>
+    <nav class="nav">
+      <div class="dd">
+        <button class="dd-btn">Prop firms <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2.5 4.5L6 8l3.5-3.5"/></svg></button>
+        <div class="dd-menu" id="firmMenu"></div>
+      </div>
+      <a href="tools.html">Tools</a>
+      <a href="compare.html" class="on">Compare</a>
+      <a href="index.html#how">How it works</a>
+      <a href="rewards.html">Rewards</a>
+      <a href="faq.html">FAQ</a>
+      <a href="guides.html">Guides</a>
+    </nav>
+    <div class="nav-r">
+      <button class="nav-link" onclick="copyCode()">Copy code</button>
+      <a class="btn sm" href="index.html#firms">Get funded</a>
+    </div>
+  </div>
+</header>
+
+<div class="wrap">
+  <section class="hero">
+    <span class="eyebrow rv" style="margin-top:0">Plan comparison</span>
+    <h1 class="rv" style="font-size:clamp(40px,7vw,76px)">Compare <em>plans</em></h1>
+    <p class="tag rv">Pick up to 4 plans from any firm, or several plans from the same firm, and see the price with code AJFX, every rule and the AJFX rating side by side.</p>
+  </section>
+
+  <div class="cmp-tools rv">
+    <div class="seg" id="mkt"><button data-m="all" class="on">All</button><button data-m="cfd">Forex / CFD</button><button data-m="futures">Futures</button><button data-m="perps">Crypto perps</button></div>
+    <div class="cmp-act"><button class="btn sm ghost" id="addBtn">+ Add plan</button><button class="btn sm ghost" id="shareBtn">Copy link</button></div>
+  </div>
+
+  <div class="cmp-wrap glass rv"><table class="cmp" id="cmp"></table></div>
+  <p class="disclaim">Prices include the AJFX discount where the firm gives one, checked <span id="chk"></span>. Green marks the best value in a row where it can be compared. Rules change often: always confirm on the firm's website before buying.</p>
+</div>
+
+<footer class="tfoot" id="siteFooter"></footer>
+<div class="toast" id="toast">Code <b>AJFX</b> copied ✓</div>
+<style>
+.cmp-tools{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin:6px 0 16px}
+.seg{display:inline-flex;gap:4px;padding:4px;border-radius:999px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.03);flex-wrap:wrap}
+.seg button{white-space:nowrap;font:inherit;font-size:14px;color:var(--muted);background:none;border:0;padding:8px 16px;border-radius:999px;cursor:pointer}
+.seg button.on{background:rgba(255,255,255,.12);color:#fff}
+.cmp-act{display:flex;gap:8px}
+.seg{max-width:100%;overflow-x:auto;flex-wrap:nowrap}
+@media(max-width:640px){.cmp{min-width:0;font-size:13px}.cmp th,.cmp td{padding:10px 11px}.cmp tr>*:first-child{width:92px;min-width:92px;font-size:12px}.slot{min-width:150px}.cmp .grp td{font-size:10.5px}.seg button{padding:7px 12px;font-size:13px}}
+.cmp-wrap{padding:0;overflow-x:auto;margin-bottom:18px}
+.cmp{width:100%;border-collapse:collapse;min-width:760px;font-size:14px}
+.cmp th,.cmp td{padding:13px 16px;text-align:left;vertical-align:top;border-bottom:1px solid rgba(255,255,255,.07);border-left:1px solid rgba(255,255,255,.06)}
+.cmp tr>*:first-child{border-left:0;position:sticky;left:0;z-index:1;background:#0c0b12;width:190px;min-width:150px;color:var(--muted);font-weight:500}
+.cmp thead td{vertical-align:top}
+.cmp .grp td{background:rgba(255,255,255,.04);font-size:11.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);font-weight:600;padding:9px 16px}
+.cmp .grp td:first-child{background:#13121a}
+.slot{display:flex;flex-direction:column;gap:8px;min-width:180px}
+.slot-top{display:flex;align-items:center;gap:10px}
+.slot-top .tile{width:34px;height:34px;border-radius:9px}
+.slot-top b{font-size:15px;line-height:1.2}
+.slot select{font:inherit;font-size:13.5px;color:#fff;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.14);border-radius:10px;padding:8px 10px;width:100%}
+.slot select option,.slot select optgroup{background:#15141c;color:#fff}
+.slot .x{align-self:flex-end;font:inherit;font-size:12px;color:var(--muted);background:none;border:0;cursor:pointer;padding:0}
+.cmp .na{color:rgba(245,242,236,.32)}
+.cmp .best{color:#7ee2a8;font-weight:600}
+.cmp .big{font-size:18px;font-weight:700;color:#fff}
+.cmp .best .big{color:#7ee2a8}
+.cmp .strike{text-decoration:line-through;color:var(--muted);font-size:12.5px;margin-left:6px}
+.cmp .stars{font-size:14px;margin-right:6px}
+.cmp td .btn{width:100%}
+</style>
+<script src="firebase-config.js?v=79"></script>
+<script src="auth.js?v=79"></script>
+<script src="firms.js?v=79"></script>
+<script>
+  document.getElementById("chk").textContent = CHECKED;
+  const MKT = { blueguardianfutures: "futures", fundednextfutures: "futures", earn2trade: "futures", ftmperps: "perps" };
+  const mktOf = f => MKT[f.id] || "cfd";
+  const MKT_NAME = { cfd: "Forex / CFD", futures: "Futures", perps: "Crypto perps" };
+  // different firms name the same rule differently
+  const ALIAS = { "Daily drawdown": "Daily loss", "Max drawdown": "Max loss", "Min days": "Min trading days", "Payout cap": "Payouts" };
+  const ORDER = ["Profit target","Payout goal","Daily loss","Max loss","Max contracts","Max risk","Max open risk","Guardian Shield","Min trading days","Min trades","Profitable days","Time limit","Activity","Consistency","Profit split","Payouts","Fee refund","Reset fee","News","Overnight","Weekend holding","Leverage","Inactivity","Max allocation"];
+  const findF = id => FIRMS.find(f => f.id === id);
+  const shortType = t => t.replace(/\s*\(.*\)/, "");
+
+  let market = "all";
+  let slots = [];
+  function defaultSlot(fid, ci = 0) {
+    const f = findF(fid) || FIRMS[0], c = f.challenges[ci] || f.challenges[0];
+    const k = c.sizes.find(s => s[0] === 50 || s[0] === 100) || c.sizes[0];
+    return { f: f.id, c: f.challenges.indexOf(c), k: k[0], o: optDefaults(c) };
+  }
+  // start from the URL: ?c=firm.plan.size,... or ?a=firm
+  (() => {
+    const q = new URLSearchParams(location.search);
+    if (q.get("c")) slots = q.get("c").split(",").map(x => { const [f, c, k] = x.split("."); const F = findF(f); if (!F) return null; const ci = Math.min(+c || 0, F.challenges.length - 1); const kk = k === "x" ? null : +k; const C = F.challenges[ci], o = optDefaults(C); const ov = (x.split(".")[3] || "").split("-"); (C.options || []).forEach((op, j) => { if (ov[j] && op.choices.some(ch => ch.v === ov[j])) o[op.key] = ov[j]; }); return { f, c: ci, k: C.sizes.some(s => s[0] === kk) ? kk : C.sizes[0][0], o }; }).filter(Boolean).slice(0, 4);
+    if (!slots.length && q.get("a")) { const F = findF(q.get("a")); if (F) slots = [defaultSlot(F.id, 0), defaultSlot(F.id, Math.min(1, F.challenges.length - 1))]; }
+    if (!slots.length) slots = [defaultSlot("fundednext"), defaultSlot("ftm")];
+  })();
+
+  function ruleVal(c, label, k, o) {
+    for (const [l, v] of optRules(c, o)) if ((ALIAS[l] || l) === label) return v && typeof v === "object" ? (v[k] ?? null) : v;
+    return null;
+  }
+  function firmOpts(sel) {
+    return Object.keys(MKT_NAME).filter(m => market === "all" || m === market).map(m => `<optgroup label="${MKT_NAME[m]}">${FIRMS.filter(f => mktOf(f) === m).map(f => `<option value="${f.id}" ${f.id === sel ? "selected" : ""}>${f.name}</option>`).join("")}</optgroup>`).join("");
+  }
+  function num(v) { if (v == null) return null; const m = String(v).replace(/,/g, "").match(/[\d.]+/); return m ? parseFloat(m[0]) : null; }
+
+  function render() {
+    const S = slots.map(s => { const f = findF(s.f), c = f.challenges[s.c], row = c.sizes.find(x => x[0] === s.k) || c.sizes[0]; s.o = s.o || optDefaults(c); const k = row[0], list = optList(c, k, s.o); const sale = codePrice(f, c, list); return { s, f, c, k, list, sale, pay: sale ?? list, r: ratingOf(f) }; });
+    const head = `<thead><tr><td>Comparing</td>${S.map((x, i) => `<td><div class="slot">
+      <div class="slot-top">${logoTag(x.f)}<b>${x.f.name}<br><span style="font-weight:500;color:var(--muted);font-size:13px">${shortType(x.c.type)}</span></b></div>
+      <select data-i="${i}" data-p="f" aria-label="Firm">${firmOpts(x.f.id)}${market !== "all" && mktOf(x.f) !== market ? `<option value="${x.f.id}" selected>${x.f.name}</option>` : ""}</select>
+      <select data-i="${i}" data-p="c" aria-label="Plan">${x.f.challenges.map((c, j) => `<option value="${j}" ${j === x.s.c ? "selected" : ""}>${shortType(c.type)}</option>`).join("")}</select>
+      <select data-i="${i}" data-p="k" aria-label="Account size">${x.c.sizes.map(([k]) => `<option value="${k ?? "x"}" ${k === x.k ? "selected" : ""}>${fmtSize(k)}</option>`).join("")}</select>
+      ${(x.c.options || []).map(op => `<select data-i="${i}" data-p="o" data-k="${op.key}" aria-label="${op.label}">${op.choices.map(ch => `<option value="${ch.v}" ${(x.s.o[op.key] ?? op.def) === ch.v ? "selected" : ""}>${op.label}: ${ch.label}</option>`).join("")}</select>`).join("")}
+      ${S.length > 1 ? `<button class="x" data-rm="${i}">Remove ✕</button>` : ""}</div></td>`).join("")}</tr></thead>`;
+    const best = (vals, low) => { const n = vals.map(v => v == null ? null : v); const ok = n.filter(v => v != null); if (ok.length < 2 || new Set(ok).size < 2) return n.map(() => false); const b = low ? Math.min(...ok) : Math.max(...ok); return n.map(v => v === b); };
+    const cell = (v, isBest) => v == null || v === "" ? `<td class="na">—</td>` : `<td class="${isBest ? "best" : ""}">${v}</td>`;
+    const grp = t => `<tr class="grp"><td>${t}</td>${S.map(() => "<td></td>").join("")}</tr>`;
+    const row = (label, vals, bestArr) => `<tr><td>${label}</td>${vals.map((v, i) => cell(v, bestArr && bestArr[i])).join("")}</tr>`;
+    let html = head + "<tbody>";
+    html += grp("Overview");
+    html += row("Market", S.map(x => MKT_NAME[mktOf(x.f)]));
+    html += row("Type", S.map(x => x.c.note));
+    html += row("AJFX rating", S.map(x => x.r ? `${starsTag(x.r.score)}<b>${x.r.score.toFixed(1)}</b> / 5` : null), best(S.map(x => x.r ? x.r.score : null), false));
+    html += row("Sizes available", S.map(x => x.c.sizes.map(([k]) => fmtSize(k)).join(" · ")));
+    html += grp("Price");
+    html += row("Account size", S.map(x => fmtSize(x.k)));
+    // price per $10K of funding, so different sizes can be compared fairly
+    const per = S.map(x => x.pay != null && x.k ? x.pay / x.k * 10 : null);
+    html += row("You pay with AJFX", S.map(x => x.pay == null ? "See price" : `<span class="big">${fmtPrice(x.pay)}</span>${x.sale != null && x.list ? `<span class="strike">${fmtPrice(x.list)}</span>` : ""}${x.c.fee ? ` <small>${x.c.fee}</small>` : " <small>one-time</small>"}`), best(S.map(x => x.k === S[0].k ? x.pay : null).every((v, i) => v != null) ? S.map(x => x.pay) : S.map(() => null), true));
+    html += row("Cost per $10K", S.map((x, i) => per[i] == null ? null : fmtPrice(Math.round(per[i] * 100) / 100)), best(per, true));
+    html += row("Discount", S.map(x => { const o = offFor(x.f, x.c); return o ? o + "% off with AJFX" : "Same as their site offer"; }));
+    html += row("Extra deal", S.map(x => dealOf(x.f) || null));
+    html += row("Reward points", S.map(x => x.pay != null ? fmtPoints(rowPoints(x.f, x.list, x.sale), x.f) : null), best(S.map(x => x.pay != null ? rowPoints(x.f, x.list, x.sale) : null), false));
+    html += grp("Rules");
+    const labels = []; S.forEach(x => optRules(x.c, x.s.o).forEach(([l]) => { const L = ALIAS[l] || l; if (!labels.includes(L)) labels.push(L); }));
+    labels.sort((a, b) => (ORDER.indexOf(a) + 1 || 99) - (ORDER.indexOf(b) + 1 || 99));
+    labels.forEach(L => {
+      const vals = S.map(x => ruleVal(x.c, L, x.k, x.s.o));
+      let b = null;
+      if (L === "Profit split") b = best(vals.map(v => { const m = v && String(v).match(/(\d+)%(?!.*\d+%)/); const all = v ? [...String(v).matchAll(/(\d+)%/g)].map(m => +m[1]) : []; return all.length ? Math.max(...all) : null; }), false);
+      html += row(L, vals, b);
+    });
+    html += grp("Buy");
+    html += `<tr><td></td>${S.map(x => `<td><a class="btn sm buy" href="${buyUrl(x.f)}" target="_blank" rel="noopener sponsored">Buy ${x.f.short}</a><a class="btn sm ghost" style="margin-top:8px" href="firm.html?f=${x.f.id}">All ${x.f.short} plans</a></td>`).join("")}</tr>`;
+    html += "</tbody>";
+    document.getElementById("cmp").innerHTML = html;
+    document.getElementById("addBtn").style.display = slots.length >= 4 ? "none" : "";
+    history.replaceState(null, "", "compare.html?c=" + slots.map(s => { const C = findF(s.f).challenges[s.c]; return `${s.f}.${s.c}.${s.k ?? "x"}` + (C.options ? "." + C.options.map(op => s.o[op.key] ?? op.def).join("-") : ""); }).join(","));
+  }
+  document.getElementById("cmp").addEventListener("change", e => {
+    const t = e.target, i = +t.dataset.i, s = slots[i]; if (!s) return;
+    if (t.dataset.p === "f") slots[i] = defaultSlot(t.value, 0);
+    if (t.dataset.p === "c") { const f = findF(s.f); slots[i] = { f: s.f, c: +t.value, o: optDefaults(f.challenges[+t.value]), k: (f.challenges[+t.value].sizes.find(x => x[0] === s.k) || f.challenges[+t.value].sizes[0])[0] }; }
+    if (t.dataset.p === "k") s.k = t.value === "x" ? null : +t.value;
+    if (t.dataset.p === "o") s.o[t.dataset.k] = t.value;
+    render();
+  });
+  document.getElementById("cmp").addEventListener("click", e => { const r = e.target.dataset.rm; if (r != null) { slots.splice(+r, 1); render(); } });
+  document.getElementById("addBtn").onclick = () => { const last = slots[slots.length - 1], f = findF(last.f); const pick = market === "all" || mktOf(f) === market ? f.id : FIRMS.find(x => mktOf(x) === market).id; const nc = pick === last.f ? (last.c + 1) % f.challenges.length : 0; slots.push(defaultSlot(pick, nc)); render(); };
+  document.getElementById("shareBtn").onclick = () => { navigator.clipboard.writeText(location.href).then(() => { const t = document.getElementById("toast"); t.innerHTML = "Comparison link copied ✓"; t.classList.add("show"); setTimeout(() => { t.classList.remove("show"); t.innerHTML = "Code <b>AJFX</b> copied ✓"; }, 1800); }); };
+  document.getElementById("mkt").onclick = e => { const m = e.target.dataset.m; if (!m) return; market = m; document.querySelectorAll("#mkt button").forEach(b => b.classList.toggle("on", b.dataset.m === m));
+    if (m !== "all") { const pool = FIRMS.filter(f => mktOf(f) === m); slots = slots.filter(s => mktOf(findF(s.f)) === m); if (!slots.length) slots = pool.slice(0, 2).map(f => defaultSlot(f.id)); if (slots.length < 2) slots.push(defaultSlot(slots[0].f, 1)); }
+    render(); };
+  render();
+  buildNav(); buildFooter(); initFx();
+</script>
+</body>
+</html>

@@ -122,14 +122,11 @@ const FIRMS = [
     link: "https://fundedtradermarkets.com/ref/anuragjat", // your affiliate link
     home: "https://fundedtradermarkets.com",
     site: "https://fundedtradermarkets.com/faq",
-    blurb: "1-Step, 2-Step and Instant programs with no time limits, on-demand payouts and up to 90% profit split.",
+    blurb: "1-Step, 2-Step and Instant forex/CFD programs with no time limits, on-demand payouts and up to 90% profit split. The 24/7 perps program is listed separately as FTM Perps.",
     challenges: [
       { type: "1-Step Nitro", note: "One phase",
         rules: [["Profit target","10%"],["Daily drawdown","4% (3% on 300K)"],["Max drawdown","6% trailing, locks at start"],["Min days","None (5 when funded)"],["Time limit","None"],["Profit split","90% on first $10K, then 80%"],["Payouts","On-demand"],["Consistency","50% eval, 45% funded"]],
         sizes: [[5,80],[10,116],[25,236],[50,480],[100,622],[200,1096],[300,1622]] },
-      { type: "1-Step Infinity", note: "One phase, no consistency rule",
-        rules: [["Profit target","9%"],["Daily drawdown","3% static"],["Max drawdown","3% static"],["Min days","None"],["Profit split","80% → 90% (from 6th reward)"],["Payouts","On-demand, min $50"],["Consistency","None"],["Max allocation","$40K"]],
-        sizes: [[null,null]] },
       { type: "2-Step Plus", note: "Two phases",
         rules: [["Profit target","8% → 5%"],["Daily drawdown","4%"],["Max drawdown","10% balance-based"],["Min days","3 per phase"],["Time limit","None"],["Profit split","Up to 90%"],["Payouts","On-demand"],["Consistency","None when funded"]],
         sizes: [[25,392],[100,998]] },
@@ -164,17 +161,23 @@ const FIRMS = [
     link: "https://blueguardian.com/?afmc=ajfx", // your affiliate link
     home: "https://blueguardian.com",
     site: "https://blueguardian.com/faq",
-    blurb: "CFD prop firm: Instant, 1-Step and 2-Step accounts with up to 90% profit split. Futures plans are listed separately as Blue Guardian Futures.",
+    blurb: "CFD prop firm: Instant, 1-Step Standard, 1-Step Nano, 2-Step Standard and 2-Step Nano from $5K to $400K, up to 100% profit split. Futures plans are listed separately as Blue Guardian Futures.",
     challenges: [
-      { type: "Instant (CFD)", note: "No evaluation",
-        rules: [["Profit target","None"],["Profit split","80% (90% with add-on)"],["Payouts","On-demand after 5 profitable days"],["Consistency","20% (15% on 300K+)"],["Payout cap","First 2 payouts $10K on 200K+"]],
+      { type: "Instant", note: "No evaluation · most popular",
+        rules: [["Profit target","None"],["Daily loss","3%"],["Max loss","6% trailing"],["Profit split","80% (90% with add-on)"],["Payouts","On-demand after 5 profitable days"],["Consistency","20% (15% on 300K+)"],["Leverage","1:30"],["News","Not allowed"],["Payout cap","First 2 payouts $10K on 200K+"]],
         sizes: [[5,84],[10,116.67],[25,242.67],[50,378],[100,726.83],[200,1213.33],[400,2566.67]] },
-      { type: "1-Step Standard (CFD)", note: "One phase",
-        rules: [["Profit target","9%"],["Daily loss","4%"],["Max loss","6% trailing, locks at start"],["Min days","3 (0.5% each)"],["Profit split","85% (90% with add-on)"],["Payouts","Every 14 days (7 with add-on)"],["Leverage","FX 1:50"],["Guardian Shield","Trades close at 2% floating loss"]],
-        sizes: [[null,null]] },
-      { type: "2-Step Standard (CFD)", note: "Two phases",
-        rules: [["Profit split","85% (90% with add-on)"],["Payouts","Every 14 days (7 with add-on)"]],
-        sizes: [[null,null]] },
+      { type: "1-Step Standard", note: "One phase · fastest path to funded",
+        rules: [["Profit target","9%"],["Daily loss","4%"],["Max loss","6% trailing, locks at start"],["Min trading days","3 (0.5% each)"],["Time limit","None"],["Profit split","85% (90% with add-on)"],["Payouts","Every 14 days (7 with add-on)"],["Leverage","1:100 eval, 1:50 funded"],["News","Eval yes, funded no"],["Guardian Shield","Funded trades close at 2% floating loss"]],
+        sizes: [[5,46.67],[10,77],[25,156.33],[50,233.33],[100,464.33],[200,858.67]] },
+      { type: "1-Step Nano", note: "Cheapest one-phase model · up to 100% split",
+        rules: [["Profit target","10%"],["Daily loss","4%"],["Max loss","6% trailing"],["Min trading days","None (5 when funded)"],["Time limit","None"],["Consistency","50%"],["Profit split","Up to 100%"],["Payouts","Up to weekly"],["Leverage","1:50"],["News","Eval yes, funded no"]],
+        sizes: [[5,31.10],[10,45.10],[25,91.77],[50,186.67],[100,373.33],[200,682.50]] },
+      { type: "2-Step Standard", note: "Two phases · room to prove your skills",
+        rules: [["Profit target","8% → 4%"],["Daily loss","4%"],["Max loss","8% static"],["Time limit","None"],["Profit split","85% (90% with add-on)"],["Payouts","Every 14 days (7 with add-on)"],["Leverage","1:50"],["News","Eval yes, funded no"]],
+        sizes: [[5,37.33],[10,87.50],[25,179.67],[50,270.67],[100,540.17],[200,1085]] },
+      { type: "2-Step Nano", note: "Cheapest two-phase model · biggest max loss",
+        rules: [["Profit target","8% → 5%"],["Daily loss","3%"],["Max loss","10% static"],["Time limit","None"],["Consistency","None in eval, 50% funded"],["Profit split","Up to 100%"],["Payouts","Bi-weekly"],["Payout cap",{25:"$500",50:"$1,000",100:"$2,000",200:"$4,000"}],["Leverage","1:50"],["News","Eval yes, funded no"]],
+        sizes: [[25,77.77],[50,148.17],[100,278.83],[200,536.67]] },
     ],
     faq: [
       ["Can I trade the news?", "Yes during evaluations. On funded 1-Step accounts you can't open or close trades 5 minutes before or after high-impact news."],
@@ -192,21 +195,56 @@ const FIRMS = [
     id: "blueguardianfutures",
     name: "Blue Guardian Futures",
     codeOff: 40,
+    deal: "Buy 4, get your 5th account FREE",
     short: "BG Futures",
     logo: "https://www.google.com/s2/favicons?domain=blueguardian.com&sz=128",
     link: "https://blueguardian.com/?afmc=ajfx&market=futures#evaluation", // your affiliate link, opens on the futures plans
     home: "https://blueguardian.com/?market=futures",
     site: "https://blueguardian.com/faq?product=futures",
-    blurb: "Futures prop firm on NinjaTrader/Tradovate: Elite, Reserve, Zero and instant Direct accounts from $25K to $150K, 90% profit split, one-time fee.",
+    blurb: "Futures prop firm on NinjaTrader/Tradovate: Elite, Reserve, Zero and instant Direct accounts from $25K to $150K, 90% profit split, one-time fee. On Reserve and Zero you pick your own rules (daily loss, consistency, drawdown) and the price changes.",
     challenges: [
       { type: "Elite", note: "One phase · payouts every 3 days",
         rules: [["Profit target",{25:"$1,500",50:"$3,000",100:"$6,000",150:"$9,000"}],["Daily loss",{25:"None",50:"$1,000 (soft breach)",100:"$2,000 (soft breach)",150:"$3,000 (soft breach)"}],["Max drawdown",{25:"$1,000 EOD trailing",50:"$2,000 EOD trailing",100:"$3,500 EOD trailing",150:"$5,000 EOD trailing"}],["Max contracts",{25:"1 mini / 10 micro",50:"4 mini / 40 micro",100:"8 mini / 80 micro",150:"12 mini / 120 micro"}],["Consistency","None in eval, 40% funded"],["Profit split","90%"],["Payouts",{25:"Every 3 days, cap $1,500 → $2,000",50:"Every 3 days, cap $2,500 → $3,000",100:"Every 3 days, cap $3,000 → $3,500",150:"Every 3 days, cap $4,000 → $4,500"}],["News","Allowed"]],
         sizes: [[25,165],[50,231.67],[100,365],[150,498.33]] },
       { type: "Reserve", note: "One phase · cheapest, with or without daily loss",
-        rules: [["Profit target",{25:"$1,500",50:"$3,000",100:"$6,000",150:"$9,000"}],["Daily loss",{25:"$600 or none (your pick)",50:"$1,200 or none (your pick)",100:"$1,700 or none (your pick)",150:"$3,000 or none (your pick)"}],["Max drawdown",{25:"$1,000 EOD trailing",50:"$2,000 EOD trailing",100:"$3,000 EOD trailing",150:"$4,500 EOD trailing"}],["Max contracts",{25:"2 mini / 20 micro",50:"4 mini / 40 micro",100:"8 mini / 80 micro",150:"12 mini / 120 micro"}],["Consistency","30%, 40% or 50% in eval (your pick), none funded"],["Profit split","90%"],["Payouts",{25:"After 5 winning days ($100+), cap $1,000",50:"After 5 winning days ($150+), cap $2,000",100:"After 5 winning days ($200+), cap $2,500",150:"After 5 winning days ($250+), cap $3,000"}],["News","Allowed"]],
+        rules: [["Profit target",{25:"$1,500",50:"$3,000",100:"$6,000",150:"$9,000"}],["Daily loss",{25:"$600 (soft breach)",50:"$1,200 (soft breach)",100:"$1,700 (soft breach)",150:"$3,000 (soft breach)"}],["Max drawdown",{25:"$1,000 EOD trailing",50:"$2,000 EOD trailing",100:"$3,000 EOD trailing",150:"$4,500 EOD trailing"}],["Max contracts",{25:"2 mini / 20 micro",50:"4 mini / 40 micro",100:"8 mini / 80 micro",150:"12 mini / 120 micro"}],["Consistency","40% in eval (3-day pass), none funded"],["Profit split","90%"],["Payouts",{25:"After 5 winning days ($100+), cap $1,000",50:"After 5 winning days ($150+), cap $2,000",100:"After 5 winning days ($200+), cap $2,500",150:"After 5 winning days ($250+), cap $3,000"}],["News","Allowed"]],
+        // pick-your-rules options: the price changes with each choice (list prices from Blue Guardian, before code AJFX)
+        options: [
+          { key: "dll", label: "Daily loss limit", def: "dll", choices: [
+            { v: "dll", label: "With daily loss", note: "Lower price", set: [["Daily loss",{25:"$600 (soft breach)",50:"$1,200 (soft breach)",100:"$1,700 (soft breach)",150:"$3,000 (soft breach)"}]] },
+            { v: "none", label: "No daily loss", note: "Most flexible", set: [["Daily loss","None"]] } ] },
+          { key: "cons", label: "Consistency in eval", def: "40", choices: [
+            { v: "30", label: "30%", note: "4-day pass", set: [["Consistency","30% in eval (min 4 days), none funded"]] },
+            { v: "40", label: "40%", note: "3-day pass", set: [["Consistency","40% in eval (min 3 days), none funded"]] },
+            { v: "50", label: "50%", note: "2-day pass", set: [["Consistency","50% in eval (min 2 days), none funded"]] } ] },
+        ],
+        prices: {
+          25: { "dll|30": 81.67, "dll|40": 90, "dll|50": 98.33, "none|30": 98.33, "none|40": 115, "none|50": 131.67 },
+          50: { "dll|30": 131.67, "dll|40": 148.33, "dll|50": 165, "none|30": 165, "none|40": 206.67, "none|50": 248.33 },
+          100: { "dll|30": 231.67, "dll|40": 265, "dll|50": 298.33, "none|30": 298.33, "none|40": 331.67, "none|50": 365 },
+          150: { "dll|30": 331.67, "dll|40": 373.33, "dll|50": 415, "none|30": 398.33, "none|40": 448.33, "none|50": 498.33 },
+        },
         sizes: [[25,90],[50,148.33],[100,265],[150,373.33]] },
       { type: "Zero", note: "One phase · daily payouts, no cap · new",
-        rules: [["Profit target",{25:"$1,500",50:"$3,000",100:"$6,000",150:"$9,000"}],["Daily loss","None (optional, cheaper)"],["Max drawdown",{25:"$1,000 trailing (intraday when funded)",50:"$2,000 trailing (intraday when funded)",100:"$3,000 trailing (intraday when funded)",150:"$4,500 trailing (intraday when funded)"}],["Max contracts",{25:"2 mini / 20 micro",50:"4 mini / 40 micro",100:"6 mini / 60 micro",150:"10 mini / 100 micro"}],["Consistency","40% in eval, none funded"],["Profit split","90%"],["Payouts","Daily, no cap, min $500"],["News","Eval only, not funded"]],
+        rules: [["Profit target",{25:"$1,500",50:"$3,000",100:"$6,000",150:"$9,000"}],["Daily loss","None"],["Max drawdown",{25:"$1,000 EOD trailing",50:"$2,000 EOD trailing",100:"$3,000 EOD trailing",150:"$4,500 EOD trailing"}],["Max contracts",{25:"2 mini / 20 micro",50:"4 mini / 40 micro",100:"6 mini / 60 micro",150:"10 mini / 100 micro"}],["Consistency","40% in eval (min 3 days), none funded"],["Profit split","90%"],["Payouts","Daily, no cap, min $500"],["News","Eval only, not funded"]],
+        options: [
+          { key: "dd", label: "Drawdown", def: "eod", choices: [
+            { v: "eod", label: "EOD trailing", note: "Updates at day's end", set: [["Max drawdown",{25:"$1,000 EOD trailing",50:"$2,000 EOD trailing",100:"$3,000 EOD trailing",150:"$4,500 EOD trailing"}]] },
+            { v: "intra", label: "Intraday trailing", note: "Real time, cheaper", set: [["Max drawdown",{25:"$1,000 intraday trailing",50:"$2,000 intraday trailing",100:"$3,000 intraday trailing",150:"$4,500 intraday trailing"}]] } ] },
+          { key: "dll", label: "Daily loss limit", def: "none", choices: [
+            { v: "none", label: "No daily loss", note: "Most flexible", set: [["Daily loss","None"]] },
+            { v: "dll", label: "With daily loss", note: "Lower price", set: [["Daily loss",{25:"$600 (soft breach)",50:"$1,200 (soft breach)",100:"$1,700 (soft breach)",150:"$3,000 (soft breach)"}]] } ] },
+          { key: "cons", label: "Consistency in eval", def: "40", choices: [
+            { v: "30", label: "30%", note: "Min 4 days", set: [["Consistency","30% in eval (min 4 days), none funded"]] },
+            { v: "40", label: "40%", note: "Min 3 days", set: [["Consistency","40% in eval (min 3 days), none funded"]] },
+            { v: "50", label: "50%", note: "Min 2 days", set: [["Consistency","50% in eval (min 2 days), none funded"]] } ] },
+        ],
+        prices: {
+          25: { "eod|none|30": 123.33, "eod|none|40": 140, "eod|none|50": 156.67, "eod|dll|30": 90, "eod|dll|40": 106.67, "eod|dll|50": 115, "intra|none|30": 98.33, "intra|none|40": 115, "intra|none|50": 131.67, "intra|dll|30": 81.67, "intra|dll|40": 90, "intra|dll|50": 98.33 },
+          50: { "eod|none|30": 173.33, "eod|none|40": 198.33, "eod|none|50": 215, "eod|dll|30": 131.67, "eod|dll|40": 148.33, "eod|dll|50": 165, "intra|none|30": 131.67, "intra|none|40": 156.67, "intra|none|50": 173.33, "intra|dll|30": 98.33, "intra|dll|40": 115, "intra|dll|50": 131.67 },
+          100: { "eod|none|30": 273.33, "eod|none|40": 306.67, "eod|none|50": 340, "eod|dll|30": 206.67, "eod|dll|40": 231.67, "eod|dll|50": 256.67, "intra|none|30": 215, "intra|none|40": 248.33, "intra|none|50": 290, "intra|dll|30": 165, "intra|dll|40": 190, "intra|dll|50": 215 },
+          150: { "eod|none|30": 365, "eod|none|40": 423.33, "eod|none|50": 481.67, "eod|dll|30": 298.33, "eod|dll|40": 340, "eod|dll|50": 373.33, "intra|none|30": 306.67, "intra|none|40": 356.67, "intra|none|50": 398.33, "intra|dll|30": 231.67, "intra|dll|40": 273.33, "intra|dll|50": 306.67 },
+        },
         sizes: [[25,140],[50,198.33],[100,306.67],[150,423.33]] },
       { type: "Direct", note: "Instant funded · no evaluation",
         rules: [["Profit target","None (instant funded)"],["Daily loss",{25:"$1,000",50:"$1,250",100:"$2,500",150:"$3,000"}],["Max drawdown",{25:"$1,500 EOD trailing",50:"$2,000 EOD trailing",100:"$3,500 EOD trailing",150:"$4,500 EOD trailing"}],["Max contracts",{25:"1 mini / 10 micro",50:"4 mini / 40 micro",100:"8 mini / 80 micro",150:"12 mini / 120 micro"}],["Payout goal",{25:"$1,500 first, then $1,000",50:"$3,000 first, then $2,000",100:"$6,000 first, then $4,000",150:"$9,000 first, then $6,000"}],["Consistency","20% → 25% → 30% by payout"],["Profit split","90%"],["News","Allowed"]],
@@ -216,12 +254,84 @@ const FIRMS = [
       ["What markets and platform?", "CME futures like ES, NQ, CL and gold on NinjaTrader (Tradovate). One-time fee: no monthly bill and no activation fee."],
       ["Can I hold trades overnight?", "No. Trades close automatically at 4:10 PM New York time (not a breach). The trading day resets at 5:00 PM New York."],
       ["What is a soft-breach daily loss?", "If you hit the daily loss limit, open trades close and you're locked until the next session, but the account isn't failed."],
-      ["How does the drawdown work?", "Elite, Reserve and Direct use end-of-day trailing drawdown. Zero funded accounts trail intraday on open equity. On every plan the drawdown stops trailing at starting balance + $100."],
+      ["How does the drawdown work?", "Elite, Reserve and Direct use end-of-day trailing drawdown. Zero lets you pick EOD trailing or a cheaper intraday trailing drawdown. On every plan the drawdown stops trailing at starting balance + $100."],
       ["Can I trade the news?", "Yes on Elite, Reserve and Direct. On Zero, only during the evaluation, not when funded."],
       ["Are bots and copy trading allowed?", "Fully automated bots and AI aren't allowed; semi-automated is fine if you manage it. Copy trading is only allowed between your own accounts."],
       ["What strategies are banned?", "Hedging, martingale, copying other traders or signals, coordinated trading, exploiting platform errors, and microscalping (no more than half your profit from trades under 10 seconds)."],
       ["What about inactivity?", "Accounts are closed after 10 days with no trade."],
       ["How do payouts work?", "Minimum $500, 90% split. Crypto up to $1,000 per request, Rise for bigger amounts, 3% fee. KYC before your first payout. Processed within 24 business hours."],
+    ],
+  },
+  /* ========================= FUNDED NEXT FUTURES ========================= */
+  {
+    id: "fundednextfutures",
+    name: "Funded Next Futures",
+    codeOff: 0, // prices below are the current sale prices on their site (code AJFX gets the same offer)
+    deal: "Bundle price on extra accounts in one order",
+    promo: { text: "🎄 Today only: 47% off + Buy 1 Get 1 Free with code AJFX", until: "2026-12-22T08:45:00Z" },
+    short: "FN Futures",
+    logo: "images/fundednext.png",
+    icon: "images/fundednext_icon.png",
+    link: "https://fundednext.com/futures?fpr=AJFX", // your affiliate link, opens on the futures plans
+    home: "https://fundednext.com/futures",
+    site: "https://helpfutures.fundednext.com",
+    blurb: "Futures accounts on Tradovate, NinjaTrader and TradingView: Flex, Rapid Pro, Rapid Daily and instant Direct from $25K to $150K, up to 95% reward share.",
+    challenges: [
+      { type: "Flex", note: "One phase · cheapest · 95% split",
+        rules: [["Profit target",{50:"$2,500",100:"$5,000",150:"$8,000"}],["Daily loss","None"],["Max loss",{50:"$1,500 EOD trailing",100:"$2,500 EOD trailing",150:"$4,000 EOD trailing"}],["Max contracts",{50:"3 mini / 30 micro",100:"5 mini / 50 micro",150:"8 mini / 80 micro"}],["Consistency","40% in challenge, none funded"],["Profit split","95%"],["Payouts",{50:"After 5 benchmark days ($200+), cap $1,500",100:"After 5 benchmark days ($200+), cap $2,500",150:"After 5 benchmark days ($250+), cap $4,000"}],["Reset fee",{50:"$82.99",100:"$157.99",150:"$284.99"}]],
+        sizes: [[50,74.99],[100,144.99],[150,259.99]] },
+      { type: "Rapid Pro", note: "One phase · no daily loss · payouts every 3 days",
+        rules: [["Profit target",{25:"$1,500",50:"$3,000",100:"$5,000"}],["Daily loss","None (optional add-on)"],["Max loss",{25:"$1,000 EOD trailing",50:"$2,000 EOD trailing",100:"$2,500 EOD trailing"}],["Max contracts",{25:"2 mini / 20 micro",50:"4 mini / 40 micro",100:"6 mini / 60 micro"}],["Consistency","None in challenge, 40% funded"],["Profit split","90%"],["Payouts",{25:"Every 3 days, cap $600 → $850",50:"Every 3 days, cap $1,000 → $1,250",100:"Every 3 days, cap $2,000 → $2,500"}],["Reset fee",{25:"$72.99",50:"$172.99",100:"$287.99"}]],
+        sizes: [[25,64.99],[50,149.99],[100,249.99]] },
+      { type: "Rapid Daily", note: "One phase · daily payouts · no consistency",
+        rules: [["Profit target",{25:"$1,500",50:"$3,000",100:"$5,000"}],["Daily loss",{25:"$500 (soft breach)",50:"$1,000 (soft breach)",100:"$1,250 (soft breach)"}],["Max loss",{25:"$1,000 EOD trailing",50:"$2,000 EOD trailing",100:"$2,500 EOD trailing"}],["Max contracts",{25:"2 mini / 20 micro",50:"4 mini / 40 micro",100:"6 mini / 60 micro"}],["Consistency","None"],["Profit split","90%"],["Payouts",{25:"Daily above $26,100 buffer, cap $600 → $850",50:"Daily above $52,100 buffer, cap $1,000 → $1,250",100:"Daily above $102,600 buffer, cap $2,000 → $2,500"}],["Reset fee",{25:"$72.99",50:"$177.99",100:"$287.99"}]],
+        sizes: [[25,64.99],[50,149.99],[100,249.99]] },
+      { type: "Direct", note: "Instant funded · no challenge",
+        rules: [["Profit target","None (instant funded)"],["Daily loss",{50:"$1,000 (soft breach)",100:"$2,000 (soft breach)",150:"$3,000 (soft breach)"}],["Max loss",{50:"$2,000 EOD trailing",100:"$3,500 EOD trailing",150:"$5,000 EOD trailing"}],["Max contracts",{50:"3 mini / 30 micro",100:"6 mini / 60 micro",150:"8 mini / 80 micro"}],["Consistency","20% perpetual (best day ≤ 20% of cycle profit)"],["Profit split","90%"],["Payouts",{50:"Min $800, cap $1,200 · 5 payouts",100:"Min $1,500, cap $2,000 · 5 payouts",150:"Min $2,000, cap $2,500 · 5 payouts"}],["Inactivity","7 days"]],
+        sizes: [[50,129.99],[100,269.99],[150,349.99]] },
+    ],
+    faq: [
+      ["What markets and platforms?", "CME futures (index, energy, currency, metals and agricultural) on Tradovate, NinjaTrader or TradingView. One-time fee, no monthly bill."],
+      ["Can I hold trades overnight?", "No. Every position must be closed by 3:10 PM Chicago time or it is closed for you. The new session opens at 5:00 PM CT. No weekend holding."],
+      ["How does the max loss work?", "It trails your highest end-of-day balance, updated at 5:00 PM CT, and never moves down. It stops trailing at starting balance + $100. If open losses touch it during a trade, the account fails."],
+      ["What is a soft-breach daily loss?", "On Rapid Daily and Direct, hitting the daily loss pauses trading until the next day. The account isn't failed. Flex and Rapid Pro have no daily loss."],
+      ["What is the Direct consistency rule?", "Your best day ever must be no more than 20% of the profit in your current payout cycle. Example: a $500 best day needs $2,500 of cycle profit before you can withdraw."],
+      ["Are bots and copy trading allowed?", "HFT isn't allowed. Copying trades between your own accounts is fine (Tradovate copier, Replikanto). Copying others, signals and group trading are banned."],
+      ["What strategies are banned?", "News straddles, grid, hedging (including ES vs YM or NQ vs MNQ), tick scalping, latency arbitrage, spoofing, account sharing and trading within 2% of CME limit prices. Trades under 10 seconds can't be 40% or more of your profit."],
+      ["What about inactivity?", "Challenge and funded accounts fail after 30 days with no trade. Direct accounts after 7 days."],
+      ["How do I get paid?", "Move profit to your wallet (min $250), then withdraw by USDT/USDC (up to $1,000), Rise, card or bank. Up to 3.5% fee. KYC (ID + selfie, 24–48 hours) before your first reward. Accounts close after 5 rewards; strong traders move toward live."],
+    ],
+  },
+  /* ============================ FTM PERPS ============================ */
+  {
+    id: "ftmperps",
+    name: "FTM Perps",
+    codeOff: 52.5, // site sale 50% off + 5% extra with AJFX, checked at their checkout
+    deal: "Extra 5% off on top of the 50% sale",
+    short: "FTM Perps",
+    logo: "https://www.google.com/s2/favicons?domain=fundedtradermarkets.com&sz=128",
+    link: "https://www.ftmperps.com/#challenges", // no separate affiliate link: type code AJFX at checkout
+    home: "https://www.ftmperps.com",
+    site: "https://www.ftmperps.com/#faq",
+    blurb: "Funded Trader Markets' 24/7 perpetuals program: crypto, stocks, gold and indices, weekends too. One phase, daily payouts, no consistency rule.",
+    challenges: [
+      { type: "1-Step Infinity", note: "One phase · cheapest",
+        rules: [["Profit target","9%"],["Daily loss","3% (from higher of EOD balance or equity)"],["Max loss","3% static"],["Min days","None"],["Time limit","None"],["Profit split","80% → 85% (5th) → 90% (6th+)"],["Payouts","Any day once 1% above start, min $50, no cap"],["Consistency","None"]],
+        sizes: [[5,68],[10,138],[20,258]] },
+      { type: "1-Step Infinity Plus", note: "One phase · more room (5% max loss)",
+        rules: [["Profit target","10%"],["Daily loss","3% (from higher of EOD balance or equity)"],["Max loss","5% static"],["Min days","None"],["Time limit","None"],["Profit split","80% → 85% (5th) → 90% (6th+)"],["Payouts","Any day once 1% above start, min $50, no cap"],["Consistency","None"]],
+        sizes: [[5,78],[10,158],[20,298]] },
+    ],
+    faq: [
+      ["What can I trade?", "About 290 perpetual markets on FTM's own platform, FTM Terminal: 178 crypto, 97 stocks, gold, silver, oil, indices and a few FX pairs, 24/7 including weekends."],
+      ["What leverage do I get?", "Up to 50x on EUR and JPY, 20x on S&P 500, 10x gold, 8x BTC and ETH, 5x SOL, 2–3x other crypto and 2–5x stocks."],
+      ["What are the fees?", "One-time fee, no activation or subscription. Commission on open and close: 0.03% crypto, 0.0025% FX, 0.005% stocks, commodities and indices. No swap."],
+      ["How does the drawdown work?", "Max loss is static: it never moves up, even after payouts. Daily loss resets at 5 PM ET from the higher of your balance or equity."],
+      ["Can I trade the news and hold on weekends?", "Yes. News trading (CPI, NFP, FOMC) is allowed and you can hold overnight and through weekends. Fast news scalping within seconds is banned."],
+      ["Are bots and hedging allowed?", "Hedging is fine inside one account but not across accounts. Bots are allowed except HFT, arbitrage, tick-scalping and news-scalping bots. API trading is coming soon."],
+      ["What strategies are banned?", "Gap trading around rollover, sequential trading across accounts, account sharing and copying others. Profit from trades held under 1 minute doesn't count."],
+      ["How big can I go?", "Max $20K per account and $40K total across Infinity and Infinity Plus."],
+      ["How do I get paid?", "Any day, from $50, once your balance is 1% above the start. USDT (TRC20) or Rise; 5% fee on crypto. If a reward isn't processed in 24 business hours, FTM doubles it (up to $1,000)."],
     ],
   },
   /* ========================= NEXT LEVEL FUNDED ========================= */
@@ -302,7 +412,7 @@ const FIRMS = [
 /* ---------- general FAQ (about AJFX code + rewards) ---------- */
 const GENERAL_FAQ = [
   ["How do I use code AJFX?", "Click Buy Now on any firm, pick your challenge, and type AJFX in the discount or coupon box at checkout."],
-  ["How much do I save with AJFX?", "Funding Pips 23% off · Blue Guardian and Blue Guardian Futures 40% off · Funded Trader Markets 75% off challenges and 50% off Instant · Next Level Funded 55% off plus Buy 1 Get 1 Free · Earn2Trade 50% off (40% off Access) · Funded Next: same as their current site offer (2nd account 10% off, 3rd 15% off)."],
+  ["How much do I save with AJFX?", "Funding Pips 23% off · Blue Guardian and Blue Guardian Futures 40% off · Funded Trader Markets 75% off challenges and 50% off Instant · FTM Perps 50% + 5% extra · Next Level Funded 55% off plus Buy 1 Get 1 Free · Earn2Trade 50% off (40% off Access) · Funded Next and Funded Next Futures: same as their current site offer."],
   ["How do reward points work?", `You get 100 points for every $${DOLLARS_PER_POINT} you pay for a challenge bought with code AJFX (Funding Pips and Earn2Trade: 100 points for every $30). A $300 challenge earns 2,000 points, or 1,000 points at Funding Pips and Earn2Trade.`],
   ["How do I claim my points?", "After you buy, go to the Rewards page and submit your receipt or order confirmation with the amount you paid. Points are added once it's checked."],
   ["What can I spend points on?", "Cash them out from your dashboard: 1 point = ₹1 by UPI or bank transfer, or 100 points = $1 in USDT (BEP20). The minimum is 1,000 points, and payouts are usually sent within 3 working days."],
@@ -327,12 +437,58 @@ function rateText(f) { return "100 pts per $" + perPoint(f); }
 function fmtSize(k) { return k == null ? "All sizes" : "$" + k + "K"; }
 function fmtPrice(p) { return p == null ? "See price" : "$" + (Number.isInteger(p) ? p.toLocaleString() : p.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })); }
 function pctOff(list, sale) { return list && sale ? Math.round((1 - sale / list) * 100) : 0; }
+/* ---------- plan options (pick-your-rules, e.g. Blue Guardian Reserve/Zero) ---------- */
+function optDefaults(c) { const o = {}; (c.options || []).forEach(x => o[x.key] = x.def); return o; }
+function optKey(c, sel) { return (c.options || []).map(x => sel[x.key] ?? x.def).join("|"); }
+function optList(c, k, sel) {
+  const row = c.sizes.find(z => z[0] === k), base = row ? row[1] : null;
+  if (!c.options || !c.prices || !c.prices[k]) return base;
+  const v = c.prices[k][optKey(c, sel || {})]; return v != null ? v : base;
+}
+function optRules(c, sel) {
+  let rules = (c.rules || []).map(r => r.slice());
+  (c.options || []).forEach(o => { const ch = o.choices.find(x => x.v === ((sel || {})[o.key] ?? o.def)); (ch && ch.set || []).forEach(([l, v]) => { const i = rules.findIndex(r => r[0] === l); if (i >= 0) rules[i][1] = v; else rules.push([l, v]); }); });
+  return rules;
+}
+/* ---------- AJFX rating (out of 5) ----------
+   Each firm gets 1–5 in five areas, judged from the rules and prices listed above.
+   Overall = weighted average (weights in RATING_AREAS). Update a score when a firm changes its rules. */
+const RATING_AREAS = [
+  ["pricing", "Pricing", 20, "Cost with code AJFX, monthly vs one-time fees, extra deals"],
+  ["rules", "Rules", 25, "Drawdown room, daily loss, consistency and other traps"],
+  ["split", "Profit split", 15, "How much of the profit you keep"],
+  ["payouts", "Payouts", 25, "How fast and how often you can get paid, minimums and fees"],
+  ["flex", "Flexibility", 15, "News, overnight, weekends, EAs and bots, inactivity"],
+];
+const RATINGS = {
+  fundednext: { pricing: [3.5, "No extra code discount beyond their site offer; mid-range prices, with BOGO and bundle deals at times."], rules: [4, "Static drawdowns and no time limits; 2-Step gives a 10% max loss."], split: [4.5, "80% to start, up to 95%."], payouts: [4, "Every 5 business days on 1-Step, settled within 24 hours. 2-Step waits 21 days for the first."], flex: [3, "News profit counts only 40%; EAs only under $50K."] },
+  fundingpips: { pricing: [4, "23% off with AJFX; 2-Step Pro from $29 and 2-Step Flex from $35."], rules: [4.5, "Up to 12% static max loss, no time limits and lots of models to pick from."], split: [5, "80% bi-weekly, up to 100% on-demand."], payouts: [4, "Bi-weekly by default, weekly and on-demand options, daily on Labs."], flex: [3.5, "Lots of choice, but Zero has a 1% open-risk cap and 15% consistency."] },
+  ftm: { pricing: [5, "75% off challenges with AJFX, one of the cheapest anywhere."], rules: [4, "No time limits, 10% max on 2-Step; Nitro has a 50%/45% consistency rule."], split: [4, "Up to 90%; Nitro drops to 80% after your first $10K."], payouts: [4.5, "On-demand, about 18 minutes on average, doubled if late."], flex: [4.5, "News, overnight, weekends and most bots allowed; trades under 1 minute don't count."] },
+  blueguardian: { pricing: [4.5, "40% off with AJFX; Nano plans from about $19 (5K) and a 100K 2-Step Nano for about $167."], rules: [3.5, "2-Step Nano gives a 10% static max loss, but Instant and 1-Step trail at 6% and Guardian Shield closes funded 1-Step trades at 2% floating loss."], split: [4.5, "85% on Standard (90% with add-on), up to 100% on Nano."], payouts: [3.5, "Every 14 days on Standard (7 with add-on), weekly or bi-weekly on Nano with caps; $100 minimum, 3% fee."], flex: [3.5, "Overnight, weekends and your own EAs OK; no news trading when funded; 10-day inactivity."] },
+  blueguardianfutures: { pricing: [4, "40% off with AJFX plus a free 5th account; Reserve 50K is $89, one-time."], rules: [4, "Pick your own rules on Reserve and Zero (daily loss, consistency, drawdown type); soft-breach daily loss never fails the account."], split: [4.5, "90% on every plan."], payouts: [4, "Every 3 days on Elite, daily on Zero; $500 minimum and a 3% fee."], flex: [3, "No overnight holding, no fully automated bots, 10-day inactivity."] },
+  fundednextfutures: { pricing: [4.5, "Flex 50K from $74.99 on the current sale, one-time fee, cheap resets."], rules: [3.5, "EOD trailing max loss that fails you on an open loss; flat by 3:10 PM CT."], split: [5, "95% on Flex, 90% on the rest."], payouts: [4, "Every 3 days on Rapid Pro, daily on Rapid Daily; up to 3.5% fee; accounts close after 5 rewards."], flex: [3, "No overnight, no HFT; copying your own accounts is fine."] },
+  ftmperps: { pricing: [4.5, "50% sale + 5% extra with AJFX: $20K for about $123. Small sizes only (max $20K)."], rules: [3, "No consistency or minimum days, but a tight 3% static max loss on Infinity (5% on Plus)."], split: [4, "80%, rising to 85% on the 5th payout and 90% from the 6th."], payouts: [5, "Any day including weekends, from $50, no cap, doubled if late."], flex: [4.5, "24/7 markets, news, weekends, bots and hedging inside one account allowed. New program."] },
+  nextlevelfunded: { pricing: [4.5, "55% off with AJFX plus Buy 1 Get 1 Free; 1-Step 100K for about $90."], rules: [3, "1.5% max risk per trade, 2-minute rule, 30% consistency and news profit capped at 0.5%."], split: [5, "Up to 100%."], payouts: [4.5, "On-demand, paid within 12 hours or a $1,000 bonus; $15 fee."], flex: [3, "No copy trading or VPNs; 21-day inactivity closes the account."] },
+  earn2trade: { pricing: [3, "Career Path and Gauntlet Mini are monthly subscriptions; Access is one-time with 40% off."], rules: [3.5, "EOD trailing drawdown, daily loss and close by 3:50 PM CT, but consistency won't fail you."], split: [2.5, "Only 50% until $3K profit, then 80%; Access pays 90%."], payouts: [3.5, "Weekly, $100 minimum."], flex: [3.5, "News allowed, many platforms and free data; no overnight holding."] },
+};
+function ratingOf(f) {
+  const r = RATINGS[f.id]; if (!r) return null;
+  const tw = RATING_AREAS.reduce((a, [, , w]) => a + w, 0);
+  const score = RATING_AREAS.reduce((a, [k, , w]) => a + r[k][0] * w, 0) / tw;
+  return { score: Math.round(score * 10) / 10, areas: RATING_AREAS.map(([k, label, w, about]) => ({ key: k, label, weight: w, about, score: r[k][0], why: r[k][1] })) };
+}
+function starsTag(score) {
+  const pct = Math.max(0, Math.min(100, score / 5 * 100));
+  return `<span class="stars" aria-label="${score} out of 5"><span class="stars-on" style="width:${pct}%">★★★★★</span>★★★★★</span>`;
+}
 const TILES = {
   fundednext: "images/logos/fundednext.png",
   fundingpips: "images/logos/fundingpips.svg",
   ftm: "images/logos/ftm.svg",
   blueguardian: "images/logos/blueguardian.png",
   blueguardianfutures: "images/logos/blueguardian.png",
+  fundednextfutures: "images/logos/fundednext.png",
+  ftmperps: "images/logos/ftm.svg",
   nextlevelfunded: "images/logos/nlf.png",
 };
 // every firm logo is a sharp square app-icon tile; CSS rounds its corners
@@ -399,7 +555,7 @@ function buildFooter() {
           <div class="tf-btns"><a class="btn sm" href="${DISCORD.url}" target="_blank" rel="noopener">${DISCORD.icon}Join Discord</a><button class="pill" onclick="copyCode()">Copy code ${CODE}</button></div>
         </div>
         <div><h5>Prop firms</h5>${FIRMS.map(f => `<a href="firm.html?f=${f.id}">${f.name}</a>`).join("")}</div>
-        <div><h5>Site</h5><a href="index.html#how">How it works</a><a href="tools.html">Tools</a><a href="rewards.html">Rewards</a><a href="faq.html">FAQ</a><a href="guides.html">Guides</a></div>
+        <div><h5>Site</h5><a href="index.html#how">How it works</a><a href="tools.html">Tools</a><a href="compare.html">Compare plans</a><a href="rewards.html">Rewards</a><a href="faq.html">FAQ</a><a href="guides.html">Guides</a></div>
         <div><h5>Follow</h5>${SOCIALS.map(s => `<a href="${s.url}" target="_blank" rel="noopener">${s.name}</a>`).join("")}<a href="${DISCORD.url}" target="_blank" rel="noopener">Discord (support)</a></div>
       </div>
       <div class="tf-bottom">
@@ -560,7 +716,7 @@ function buildNav() {
     <a href="firm.html?f=${f.id}">
       <span class="mi">${logoTag(f, "", true)}</span>
       <span><b>${f.name}</b><small>Up to ${firmMaxPoints(f).toLocaleString("en-IN")} pts</small></span>
-    </a>`).join("") + `<a href="tools.html" class="dd-tools"><span class="mi">🧰</span><span><b>Trading tools</b><small>Free calculators</small></span></a><a href="guides.html" class="dd-tools"><span class="mi">📘</span><span><b>Payout guides</b><small>Free PDF for every firm</small></span></a><a href="spin.html" class="dd-tools"><span class="mi">🎡</span><span><b>Spin & Win</b><small>Win a free account up to $100K</small></span></a>`;
+    </a>`).join("") + `<a href="tools.html" class="dd-tools"><span class="mi">🧰</span><span><b>Trading tools</b><small>Free calculators</small></span></a><a href="compare.html" class="dd-tools"><span class="mi">⚖️</span><span><b>Compare plans</b><small>Any firms, side by side</small></span></a><a href="guides.html" class="dd-tools"><span class="mi">📘</span><span><b>Payout guides</b><small>Free PDF for every firm</small></span></a><a href="spin.html" class="dd-tools"><span class="mi">🎡</span><span><b>Spin & Win</b><small>Win a free account up to $100K</small></span></a>`;
   const nv = document.querySelector(".topnav .nav");
   if (nv && !nv.querySelector(".nav-spin")) { const t = nv.querySelector('a[href="tools.html"]'); const a2 = document.createElement("a"); a2.href = "spin.html"; a2.className = "nav-spin" + (/spin\.html$/.test(location.pathname) ? " on" : ""); a2.textContent = "🎡 Spin & Win"; t ? t.after(a2) : nv.appendChild(a2); }
   const dd = document.querySelector(".dd");
