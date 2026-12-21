@@ -215,6 +215,12 @@ const AJ = (() => {
       watchPropPayouts(cb) { return subs(() => cb(S().pp.filter(p => p.uid === user?.uid))); },
       async addPropPayout(d) { const s = S(); s.pp.push({ ...d, id: id(), uid: user.uid, name: user.name, email: user.email, status: "pending", created: Date.now() }); save(s); },
       async deletePropPayout(pid) { const s = S(); s.pp = s.pp.filter(p => p.id !== pid); s.ver ||= {}; delete s.ver[pid]; save(s); },
+      async editPropPayout(p, d) { const s = S(); Object.assign(s.pp.find(x => x.id === p.id), d); if (s.ver?.[p.id]) Object.assign(s.ver[p.id], d); save(s); },
+      async firmLogos() { return S().logos || {}; },
+      async saveFirmLogo(slug, d) { const s = S(); s.logos ||= {}; if (d) s.logos[slug] = { ...d, updated: Date.now() }; else delete s.logos[slug]; save(s); },
+      async findFirmLogo(name, domain) { // local test only: the live site searches the web from the server
+        const w = String(name).toLowerCase().replace(/[^a-z0-9]/g, ""), d = String(domain || w + ".com").replace(/^https?:\/\//, "").replace(/\/.*$/, "");
+        return { found: true, domain: d, title: name + " (local test: not checked)", logo: `https://www.google.com/s2/favicons?domain=${d}&sz=128` }; },
       async reviewPropPayout(p, status) { const s = S(); const q = s.pp.find(x => x.id === p.id); Object.assign(q, { status, reviewed: Date.now() }); s.ver ||= {};
         if (status === "approved") s.ver[p.id] = { id: p.id, uid: q.uid, name: q.name, firm: q.firm, firmName: q.firmName, amount: q.amount, paidOn: q.paidOn, img: q.img, approved: Date.now() }; else delete s.ver[p.id]; save(s); },
       async verifiedPayouts(uid) { return Object.values(S().ver || {}).filter(v => v.uid === uid); },
@@ -320,7 +326,11 @@ const AJ = (() => {
       }),
       watchPropPayouts(cb) { return db.collection("propPayouts").where("uid", "==", user.uid).onSnapshot(s => cb(rows(s)), e => { console.warn(e); cb([]); }); },
       addPropPayout: wrap(async d => { await db.collection("propPayouts").add({ ...d, uid: user.uid, name: user.name, email: user.email, status: "pending", created: FV.serverTimestamp() }); }),
-      deletePropPayout: wrap(async pid => { const b = db.batch(); b.delete(db.collection("propPayouts").doc(pid)); b.delete(db.collection("verified").doc(pid)); await b.commit(); }),
+      deletePropPayout: wrap(async (pid, admin) => { const b = db.batch(); b.delete(db.collection("propPayouts").doc(pid)); if (admin) b.delete(db.collection("verified").doc(pid)); await b.commit(); }),
+      editPropPayout: wrap(async (p, d) => { const b = db.batch(); b.update(db.collection("propPayouts").doc(p.id), d); if (p.status === "approved") b.update(db.collection("verified").doc(p.id), d); await b.commit(); }),
+      firmLogos: wrap(async () => { const o = {}; (await db.collection("firmLogos").limit(500).get()).docs.forEach(d => { o[d.id] = d.data(); }); return o; }),
+      saveFirmLogo: wrap(async (slug, d) => { const r = db.collection("firmLogos").doc(slug); if (d) await r.set({ ...d, updated: FV.serverTimestamp() }); else await r.delete(); }),
+      findFirmLogo: wrap(async (name, domain) => live.spinCall("/firmlogo", { name, domain })),
       reviewPropPayout: wrap(async (p, status) => {
         const b = db.batch();
         b.update(db.collection("propPayouts").doc(p.id), { status, reviewed: FV.serverTimestamp() });
@@ -374,7 +384,9 @@ const AJ = (() => {
     saveGiveaway: (d, gid) => { try { return impl.saveGiveaway(checkGiveaway(d), gid); } catch (e) { return Promise.reject(e); } },
     setGiveaway: (gid, p) => impl.setGiveaway(gid, p), deleteGiveaway: gid => impl.deleteGiveaway(gid), setRedeem: (i, p, cert) => impl.setRedeem(i, p, cert),
     allLeads: () => impl.allLeads(), spin: () => impl.spinCall("/spin"), mySpin: () => impl.spinCall("/spin/me"), allSpins: () => impl.spinCall("/spin/list"), creditSpin: key => impl.spinCall("/spin/credit", { key }),
-    watchPropPayouts: cb => impl.watchPropPayouts(cb), deletePropPayout: i => impl.deletePropPayout(i), allPropPayouts: () => impl.allPropPayouts(), reviewPropPayout: (p, st) => impl.reviewPropPayout(p, st), verifiedPayouts: u => impl.verifiedPayouts(u),
+    watchPropPayouts: cb => impl.watchPropPayouts(cb), deletePropPayout: (i, admin) => impl.deletePropPayout(i, admin),
+    editPropPayout: (p, d) => { try { const c = checkPropPayout({ ...d, img: "x" }); delete c.img; return impl.editPropPayout(p, c); } catch (e) { return Promise.reject(e); } },
+    firmLogos: () => impl.firmLogos(), saveFirmLogo: (slug, d) => impl.saveFirmLogo(slug, d), findFirmLogo: (n, d) => impl.findFirmLogo(n, d), allPropPayouts: () => impl.allPropPayouts(), reviewPropPayout: (p, st) => impl.reviewPropPayout(p, st), verifiedPayouts: u => impl.verifiedPayouts(u),
     addPropPayout: d => { try { return impl.addPropPayout(checkPropPayout(d)); } catch (e) { return Promise.reject(e); } },
   };
 })();

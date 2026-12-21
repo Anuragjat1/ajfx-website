@@ -7,7 +7,7 @@
 <meta name="description" content="AJFX rewards admin.">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#050507">
-<link rel="stylesheet" href="styles.css?v=65">
+<link rel="stylesheet" href="styles.css?v=66">
 <script id="themeBoot">(function(){var q=new URLSearchParams(location.search).get("theme"),t=q==="off"?"":(["emerald","violet","sunset"].indexOf(q)>-1?q:(localStorage.getItem("ajfx_theme_preview")||"violet"));if(t)document.documentElement.dataset.theme=t;})();</script>
 </head>
 <body class="tf acct-page admin-page">
@@ -78,11 +78,11 @@
 <footer class="tfoot" id="siteFooter"></footer>
 
 <div class="toast" id="toast">Code <b>AJFX</b> copied ✓</div>
-<script src="firebase-config.js?v=65"></script>
-<script src="auth.js?v=65"></script>
-<script src="firms.js?v=65"></script>
-<script src="bio-stats.js?v=65"></script>
-<script src="cert.js?v=65"></script>
+<script src="firebase-config.js?v=66"></script>
+<script src="auth.js?v=66"></script>
+<script src="firms.js?v=66"></script>
+<script src="bio-stats.js?v=66"></script>
+<script src="cert.js?v=67"></script>
 <script>
   buildNav(); buildFooter(); initFx();
   document.getElementById("demoNote").innerHTML = AJ.LIVE ? "" : `<div class="demo-note"><b>Demo mode</b> Anyone can open this page in demo mode. Once Firebase is connected, only admin accounts can.</div>`;
@@ -227,8 +227,9 @@
           return `<div class="lead-bar"><div class="pp-tot"><span>Verified prop firm payouts</span><strong>${fmtUSD(ok.reduce((a, p) => a + (+p.amount || 0), 0))}</strong><small>${ok.length} approved</small></div>
             <div class="seg pp-filt">${[["pending", "To review"], ["approved", "Approved"], ["rejected", "Rejected"], ["all", "All"]].map(([k, l]) => `<button type="button" data-ppf="${k}" class="${ppFilter === k ? "on" : ""}">${l} <em>${k === "all" ? ppList.length : n(k)}</em></button>`).join("")}</div></div>
           ${shown.length ? `<div class="pp-grid">${shown.map(p => `<div class="pp-card pp-${st(p)}"><a href="#" class="pp-img" data-ppv="${esc(p.id)}"><img src="${esc(p.img)}" alt="" loading="lazy"></a>
-            <div class="pp-meta"><b>${esc(p.name || "Member")}</b><small>${esc(p.email || "")}</small><span class="pp-firm"><b>${esc(p.firmName)}</b></span><strong>${fmtUSD(p.amount)}</strong>
-            <small>Paid ${fmtDate(Date.parse(p.paidOn))} · added ${fmtDate(p.created)}</small>
+            <div class="pp-meta"><b>${esc(p.name || "Member")}</b><small>${esc(p.email || "")}</small>
+            ${ppEdit === p.id ? ppEditForm(p) : `<span class="pp-firm">${firmMark(p)}<b>${esc(p.firmName)}</b><button class="linkbtn" type="button" data-ppe="${esc(p.id)}">Edit</button></span>${ppLogoLine(p)}<strong>${fmtUSD(p.amount)}</strong>
+            <small>Paid ${fmtDate(Date.parse(p.paidOn))} · added ${fmtDate(p.created)}</small>`}
             <div class="pp-rev">${st(p) === "pending" ? `<button class="btn sm" type="button" data-ppa="${esc(p.id)}">Approve</button><button class="btn ghost sm" type="button" data-ppr="${esc(p.id)}">Reject</button>`
               : `${statusChip(st(p))}<button class="linkbtn" type="button" data-${st(p) === "approved" ? "ppr" : "ppa"}="${esc(p.id)}">${st(p) === "approved" ? "Undo approval" : "Approve instead"}</button>`}</div>
             <button class="linkbtn" type="button" data-ppd="${esc(p.id)}">Delete</button></div></div>`).join("")}</div>`
@@ -288,14 +289,52 @@
   }
   let mbNote = { cls: "", t: "" };
   /* ---------- bio stats (bio.anuragjat.com) ---------- */
-  let ppList = null, ppErr = "", ppFilter = "pending";
+  let ppList = null, ppErr = "", ppFilter = "pending", ppEdit = null;
+  /* --- correct a payout's firm, amount or date --- */
+  const ppEditForm = p => { const lf = firmOfPayout(p), sel = lf ? lf.id : "other";
+    return `<div class="pp-edit" data-ppform="${esc(p.id)}">
+      <select data-k="firm">${FIRMS.map(f => `<option value="${f.id}"${f.id === sel ? " selected" : ""}>${esc(f.name)}</option>`).join("")}<option value="other"${sel === "other" ? " selected" : ""}>Other firm</option></select>
+      <input data-k="other" maxlength="40" placeholder="Firm name, e.g. QT Funded" value="${lf ? "" : esc(p.firmName)}"${lf ? " hidden" : ""}>
+      <div class="row2"><input data-k="amount" type="number" step="0.01" min="0" value="${esc(p.amount)}" aria-label="Amount in $"><input data-k="paidOn" type="date" value="${esc(p.paidOn)}" aria-label="Paid on"></div>
+      <div class="acts"><button class="btn sm" type="button" data-ppsave="${esc(p.id)}">Save</button><button class="linkbtn" type="button" data-ppcancel>Cancel</button></div>
+      <small class="formmsg err" data-k="msg"></small></div>`; };
+  /* --- logos for firms that aren't listed on the site --- */
+  const ppLogoBusy = {}, ppLogoMsg = {};
+  const ppLogoLine = p => { if (firmOfPayout(p)) return ""; const k = firmSlug(p.firmName), l = FIRM_LOGOS[k];
+    if (ppLogoBusy[k]) return `<span class="pp-logo">Searching the web for the ${esc(p.firmName)} logo…</span>`;
+    if (l) return `<span class="pp-logo">Logo from <a class="site" href="https://${esc(l.domain)}" target="_blank" rel="noopener" title="${esc(l.title || "")}">${esc(l.domain)}</a><button class="linkbtn" type="button" data-pplogo="${esc(p.id)}">Change</button></span>`;
+    return `<span class="pp-logo"><span class="warn">${esc(ppLogoMsg[k] || "New firm, no logo yet")}</span><button class="linkbtn" type="button" data-ppfind="${esc(p.id)}">Find logo</button><button class="linkbtn" type="button" data-pplogo="${esc(p.id)}">Type website</button></span>`; };
+  const toPng = src => new Promise(res => { const im = new Image(); im.crossOrigin = "anonymous"; im.onload = () => { try { const c = document.createElement("canvas"); c.width = c.height = 128;
+      const g = c.getContext("2d"), r = Math.min(128 / im.naturalWidth, 128 / im.naturalHeight); g.imageSmoothingQuality = "high";
+      g.drawImage(im, (128 - im.naturalWidth * r) / 2, (128 - im.naturalHeight * r) / 2, im.naturalWidth * r, im.naturalHeight * r); res(c.toDataURL("image/png")); } catch (e) { res(src); } }; im.onerror = () => res(src); im.src = src; });
+  async function ppFindLogo(p, domain) {
+    const k = firmSlug(p.firmName); ppLogoBusy[k] = true; delete ppLogoMsg[k]; paintBody();
+    try {
+      const r = await AJ.findFirmLogo(p.firmName, domain || "");
+      if (!r.found) ppLogoMsg[k] = domain ? `Couldn't open ${domain}` : "Couldn't find this firm's website";
+      else if (!r.logo) ppLogoMsg[k] = `Found ${r.domain} but no logo on it`;
+      else { const d = { name: p.firmName.trim(), domain: r.domain, title: r.title || "", logo: await toPng(r.logo) }; await AJ.saveFirmLogo(k, d); FIRM_LOGOS[k] = d; }
+    } catch (e) { ppLogoMsg[k] = e.message; }
+    delete ppLogoBusy[k]; paintBody();
+  }
   $("adBody").addEventListener("click", async e => {
     const f = e.target.closest("[data-ppf]"); if (f) { ppFilter = f.dataset.ppf; paintBody(); return; }
+    const pid = el => ppList.find(x => x.id === el);
+    const ed = e.target.closest("[data-ppe]"); if (ed) { ppEdit = ed.dataset.ppe; paintBody(); return; }
+    if (e.target.closest("[data-ppcancel]")) { ppEdit = null; paintBody(); return; }
+    const fl = e.target.closest("[data-ppfind]"); if (fl) { ppFindLogo(pid(fl.dataset.ppfind)); return; }
+    const lg = e.target.closest("[data-pplogo]"); if (lg) { const p = pid(lg.dataset.pplogo), cur = FIRM_LOGOS[firmSlug(p.firmName)];
+      const d = prompt(`Website of ${p.firmName} (for example qtfunded.com). Leave empty to remove the logo.`, cur ? cur.domain : ""); if (d === null) return;
+      if (d.trim()) ppFindLogo(p, d.trim()); else if (cur) { try { await AJ.saveFirmLogo(firmSlug(p.firmName), null); delete FIRM_LOGOS[firmSlug(p.firmName)]; paintBody(); } catch (err) { alert(err.message); } } return; }
+    const sv = e.target.closest("[data-ppsave]"); if (sv) { const p = pid(sv.dataset.ppsave), box = sv.closest(".pp-edit"), v = k => box.querySelector(`[data-k="${k}"]`).value;
+      const firm = v("firm"), lf = FIRMS.find(x => x.id === firm), d = { firm, firmName: lf ? lf.name : v("other").trim(), amount: v("amount"), paidOn: v("paidOn") };
+      sv.disabled = true; try { await AJ.editPropPayout(p, d); Object.assign(p, { ...d, amount: Math.round(+d.amount * 100) / 100 }); ppEdit = null; paintBody(); } catch (err) { box.querySelector('[data-k="msg"]').textContent = err.message; sv.disabled = false; } return; }
     const t = e.target.closest("[data-ppa],[data-ppr]"); if (!t) return;
     const ok = !!t.dataset.ppa, p = ppList.find(x => x.id === (t.dataset.ppa || t.dataset.ppr)); if (!p) return;
     if (!ok && !confirm(`Reject this ${p.firmName} payout from ${p.name || p.email}? It won't show on their wall.`)) return;
     t.disabled = true;
-    try { await AJ.reviewPropPayout(p, ok ? "approved" : "rejected"); p.status = ok ? "approved" : "rejected"; ppTab(); paintBody(); } catch (err) { alert(err.message); t.disabled = false; }
+    try { await AJ.reviewPropPayout(p, ok ? "approved" : "rejected"); p.status = ok ? "approved" : "rejected"; ppTab(); paintBody(); } catch (err) { alert(err.message); t.disabled = false; return; }
+    if (ok && !firmOfPayout(p) && !FIRM_LOGOS[firmSlug(p.firmName)]) ppFindLogo(p); // new firm: look up its logo on approval
   });
   const ppTab = () => { const n = (ppList || []).filter(p => (p.status || "pending") === "pending").length; $("tPP").textContent = n; $("tPP").hidden = !n; };
   /* ---------- giveaway pop-up emails + Spin & Win ---------- */
@@ -307,7 +346,7 @@
     if (x.points) await AJ.adjust(x.uid, x.points, "Spin & Win prize");
     await AJ.creditSpin(x.key); x.credited = true;
   }
-  $("adBody").addEventListener("change", e => { if (e.target.id === "leadMonth") { leadMonth = e.target.value; leadWin = null; paintBody(); } });
+  $("adBody").addEventListener("change", e => { const fs = e.target.closest('.pp-edit [data-k="firm"]'); if (fs) { const o = fs.parentNode.querySelector('[data-k="other"]'); o.hidden = fs.value !== "other"; if (!o.hidden) o.focus(); return; } if (e.target.id === "leadMonth") { leadMonth = e.target.value; leadWin = null; paintBody(); } });
   $("adBody").addEventListener("click", async e => {
     const t = e.target.closest("button"); if (!t) return;
     const rowsL = () => (leadMonth === "all" ? leadList : leadList.filter(l => l.month === leadMonth));
@@ -328,11 +367,11 @@
       t.disabled = true; for (const x of owe) { try { await creditSpin(x); } catch (err) { alert(err.message); break; } } paintBody();
     }
   });
-  async function loadPP() { ppList = null; ppErr = ""; if (tab === "pp") paintBody(); try { ppList = await AJ.allPropPayouts(); } catch (e) { ppList = []; ppErr = e.message; } ppTab(); if (tab === "pp") paintBody(); }
+  async function loadPP() { ppList = null; ppErr = ""; if (tab === "pp") paintBody(); try { [ppList] = await Promise.all([AJ.allPropPayouts(), loadFirmLogos()]); } catch (e) { ppList = []; ppErr = e.message; } ppTab(); if (tab === "pp") paintBody(); }
   $("adBody").addEventListener("click", async e => {
     const v = e.target.closest("[data-ppv]"); if (v) { e.preventDefault(); const p = ppList.find(x => x.id === v.dataset.ppv); const w = window.open(""); if (w) w.document.write(`<body style="margin:0;background:#000;display:grid;place-items:center;min-height:100vh"><img src="${p.img}" style="max-width:100%;max-height:100vh">`); return; }
     const d = e.target.closest("[data-ppd]"); if (!d || !confirm("Delete this payout from the member's wall?")) return;
-    try { await AJ.deletePropPayout(d.dataset.ppd); ppList = ppList.filter(x => x.id !== d.dataset.ppd); paintBody(); } catch (err) { alert(err.message); }
+    try { await AJ.deletePropPayout(d.dataset.ppd, true); ppList = ppList.filter(x => x.id !== d.dataset.ppd); paintBody(); } catch (err) { alert(err.message); }
   });
   let bioEv = null, bioErr = "", bioDays = 7;
   async function loadBio() {

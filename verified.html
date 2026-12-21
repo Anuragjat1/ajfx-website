@@ -6,7 +6,7 @@
 <title>Verified Prop Firm Payouts · AJFX</title>
 <meta name="description" content="Prop firm payouts checked and verified by AJFX.">
 <meta name="theme-color" content="#050507">
-<link rel="stylesheet" href="styles.css?v=65">
+<link rel="stylesheet" href="styles.css?v=66">
 <script id="themeBoot">(function(){var q=new URLSearchParams(location.search).get("theme"),t=q==="off"?"":(["emerald","violet","sunset"].indexOf(q)>-1?q:(localStorage.getItem("ajfx_theme_preview")||"violet"));if(t)document.documentElement.dataset.theme=t;})();</script>
 </head>
 <body class="tf acct-page">
@@ -43,10 +43,10 @@
   <figure><img id="vpLbImg" alt=""><figcaption id="vpLbCap"></figcaption></figure>
 </div>
 <div class="toast" id="toast">Code <b>AJFX</b> copied ✓</div>
-<script src="firebase-config.js?v=65"></script>
-<script src="auth.js?v=65"></script>
-<script src="firms.js?v=65"></script>
-<script src="cert.js?v=65"></script>
+<script src="firebase-config.js?v=66"></script>
+<script src="auth.js?v=66"></script>
+<script src="firms.js?v=66"></script>
+<script src="cert.js?v=67"></script>
 <script>
   buildNav(); buildFooter(); initFx();
   const $ = id => document.getElementById(id), uid = (new URLSearchParams(location.search).get("u") || "").replace(/[^\w-]/g, "").slice(0, 64);
@@ -54,7 +54,7 @@
     const box = $("vp");
     if (!uid) { box.innerHTML = `<div class="empty"><b>No trader picked</b><span>Open a member's verified payouts link to see their payouts.</span></div>`; return; }
     let list = [];
-    try { await AJ.ready; list = await AJ.verifiedPayouts(uid); } catch (e) { box.innerHTML = `<div class="empty"><b>Couldn't load payouts</b><span>${esc(e.message)}</span></div>`; return; }
+    try { await AJ.ready; [list] = await Promise.all([AJ.verifiedPayouts(uid), loadFirmLogos()]); } catch (e) { box.innerHTML = `<div class="empty"><b>Couldn't load payouts</b><span>${esc(e.message)}</span></div>`; return; }
     if (!list.length) { box.innerHTML = `<div class="empty"><b>No verified payouts yet</b><span>This trader has no payouts verified by AJFX yet.</span></div>`; return; }
     list.sort((a, b) => (b.paidOn || "").localeCompare(a.paidOn || ""));
     const name = list[0].name || "AJFX trader", d = allTimeFor(name, uid, list);
@@ -70,9 +70,9 @@
         <div class="vp-cert"><a href="#" data-view="cert"><img id="vpCert" alt="All-time verified payouts certificate for ${esc(name)}"></a><small>All-time verified payouts certificate · tap to view full size</small></div>
       </div>
       <h2 class="vp-h">Every verified payout <small>${d.count} payout${d.count > 1 ? "s" : ""} · tap any one to see the full proof</small></h2>
-      <div class="pp-grid">${list.map(p => { const f = FIRMS.find(x => x.id === p.firm);
+      <div class="pp-grid">${list.map(p => {
         return `<div class="pp-card"><a href="#" class="pp-img" data-view="${esc(p.id)}"><img src="${esc(p.img)}" alt="${esc(p.firmName)} payout of ${fmtUSD(p.amount)}" loading="lazy"></a>
-          <div class="pp-meta"><span class="pp-firm">${f ? `<span class="mi">${logoTag(f, "", true)}</span>` : ""}<b>${esc(p.firmName)}</b></span><strong>${fmtUSD(p.amount)}</strong>
+          <div class="pp-meta"><span class="pp-firm">${firmMark(p)}<b>${esc(p.firmName)}</b></span><strong>${fmtUSD(p.amount)}</strong>
           <small>${fmtDate(Date.parse(p.paidOn))} · <span class="vf-ok">✓ Verified</span></small></div></div>`; }).join("")}</div>
       <div class="glass vp-cta"><div><h3>Get funded like ${esc(name.split(" ")[0])}</h3><p>Use code <b>AJFX</b> for up to 75% off prop firm challenges and earn reward points on every account.</p></div><a class="btn" href="index.html#firms">See prop firm codes</a></div>`;
     let certSrc = "";

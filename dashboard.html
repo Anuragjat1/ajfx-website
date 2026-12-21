@@ -7,7 +7,7 @@
 <meta name="description" content="Your AJFX reward points, receipts and payouts.">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#050507">
-<link rel="stylesheet" href="styles.css?v=65">
+<link rel="stylesheet" href="styles.css?v=66">
 <script id="themeBoot">(function(){var q=new URLSearchParams(location.search).get("theme"),t=q==="off"?"":(["emerald","violet","sunset"].indexOf(q)>-1?q:(localStorage.getItem("ajfx_theme_preview")||"violet"));if(t)document.documentElement.dataset.theme=t;})();</script>
 </head>
 <body class="tf acct-page dashboard-page">
@@ -195,10 +195,10 @@
 <footer class="tfoot" id="siteFooter"></footer>
 
 <div class="toast" id="toast">Code <b>AJFX</b> copied ✓</div>
-<script src="firebase-config.js?v=65"></script>
-<script src="auth.js?v=65"></script>
-<script src="firms.js?v=65"></script>
-<script src="cert.js?v=65"></script>
+<script src="firebase-config.js?v=66"></script>
+<script src="auth.js?v=66"></script>
+<script src="firms.js?v=66"></script>
+<script src="cert.js?v=67"></script>
 <script>
   buildNav(); buildFooter(); initFx();
   document.getElementById("demoNote").innerHTML = demoBanner();
@@ -438,10 +438,10 @@
     $("ppPend").innerHTML = waiting.length ? `<div class="pp-pend-h">Your uploads</div>${waiting.map(p => `<div class="pp-pend-row"><a href="#" class="pp-pend-img" data-view="${esc(p.id)}"><img src="${esc(p.img)}" alt="Your ${esc(p.firmName)} payout image" loading="lazy"></a><span><b>${esc(p.firmName)}</b> · ${fmtUSD(p.amount)}<small>${fmtDate(Date.parse(p.paidOn))}</small></span>
         <span>${p.status === "rejected" ? `<span class="chip st-rejected">Not approved</span>` : `<span class="chip st-pending">Under review</span>`}</span>
         <button class="linkbtn" type="button" data-del="${esc(p.id)}">Remove</button></div>`).join("")}<p class="fine">${waiting.some(p => p.status !== "rejected") ? "We usually check payouts within 2 working days." : "Not approved means we couldn't confirm the payout from the screenshot. Upload a clearer one showing the firm, amount and date."}</p>` : "";
-    $("ppGrid").innerHTML = list.length ? list.map(p => { const f = FIRMS.find(x => x.id === p.firm);
+    $("ppGrid").innerHTML = list.length ? list.map(p => {
       return `<div class="pp-card"><a href="${esc(p.img)}" target="_blank" rel="noopener" class="pp-img" data-view="${esc(p.id)}"><img src="${esc(p.img)}" alt="Payout from ${esc(p.firmName)}" loading="lazy"></a>
-        <div class="pp-meta"><span class="pp-firm">${f ? `<span class="mi">${logoTag(f, "", true)}</span>` : ""}<b>${esc(p.firmName)}</b></span><strong>${fmtUSD(p.amount)}</strong>
-        <small>${fmtDate(Date.parse(p.paidOn))} · <span class="vf-ok">✓ Verified</span></small><button class="linkbtn" type="button" data-del="${esc(p.id)}">Remove</button></div></div>`; }).join("")
+        <div class="pp-meta"><span class="pp-firm">${firmMark(p)}<b>${esc(p.firmName)}</b></span><strong>${fmtUSD(p.amount)}</strong>
+        <small>${fmtDate(Date.parse(p.paidOn))} · <span class="vf-ok">✓ Verified</span></small></div></div>`; }).join("")
       : waiting.length ? "" : `<div class="empty"><b>No payouts added yet</b><span>Add your prop firm payouts. Once we verify them, you get a public link and an all-time payouts certificate.</span></div>`;
     $("vfBox").hidden = !list.length;
     if (list.length && AJ.user) {
@@ -457,8 +457,6 @@
     const d = e.target.closest("[data-del]"); if (!d || !confirm("Remove this upload?")) return; try { await AJ.deletePropPayout(d.dataset.del); } catch (err) { alert(err.message); } };
   $("ppGrid").onclick = async e => {
     const v = e.target.closest("[data-view]"); if (v) { e.preventDefault(); const p = pps.find(x => x.id === v.dataset.view); const w = window.open(""); if (w) w.document.write(`<title>${esc(p.firmName)} payout</title><body style="margin:0;background:#000;display:grid;place-items:center;min-height:100vh"><img src="${p.img}" style="max-width:100%;max-height:100vh">`); return; }
-    const d = e.target.closest("[data-del]"); if (!d || !confirm("Remove this payout from your wall?")) return;
-    try { await AJ.deletePropPayout(d.dataset.del); } catch (err) { alert(err.message); }
   };
 
   /* ---------- pages: side menu ---------- */
@@ -479,6 +477,7 @@
     me = u;
     stop = AJ.watchMine((c, r, f, j) => { claims = c; reds = r; refs = f || []; adjs = j || []; paint(); paintGives(); paintCerts(); });
     AJ.watchPropPayouts(p => { pps = p; paintPP(); });
+    loadFirmLogos().then(() => { vfKey = ""; paintPP(); });
     AJ.watchGiveaways(g => { gives = g; paintGives(); });
     setInterval(paintGives, 30000);
     AJ.isAdmin().then(a => { $("adminBtn").hidden = !a; });

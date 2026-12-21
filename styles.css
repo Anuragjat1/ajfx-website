@@ -1772,3 +1772,18 @@ html[data-theme] .chip, html[data-theme] .link-rules, html[data-theme] .pop-tag,
 @media (max-width: 640px) { .pp-row { grid-template-columns: 1fr; padding-right: 14px; } .pp-thumb { max-height: 220px; } .pp-x { top: 18px; right: 18px; background: rgba(0,0,0,.65); z-index: 1; }
   .pp-pend-row { grid-template-columns: 56px 1fr auto; } .pp-pend-row .linkbtn { grid-column: 2 / -1; } }
 .pp-multi[hidden] { display: none !important; }
+
+/* ---------- payout firm marks: found logos + initials for firms with no logo yet ---------- */
+.mi img.tile { object-fit: contain; }
+.mi .firm-ini { width: 26px; height: 26px; border-radius: 26%; display: grid; place-items: center; font: 800 10px/1 Inter, system-ui, sans-serif; letter-spacing: .02em; color: #fff;
+  background: linear-gradient(135deg, #6d5cff, #3a2f8f); box-shadow: 0 0 0 1px rgba(255,255,255,.35); }
+/* admin: payout edit + firm logo */
+.pp-edit { display: grid; gap: 8px; margin: 6px 0; }
+.pp-edit .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.pp-edit input, .pp-edit select { width: 100%; min-width: 0; }
+.pp-edit .acts { display: flex; gap: 8px; align-items: center; }
+.pp-logo { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12.5px; color: rgba(255,255,255,.65); margin: 2px 0; }
+.pp-logo .site { color: #b9aaff; word-break: break-all; }
+.pp-logo .warn { color: #ffb86b; }
+.pp-edit select, .pp-edit input { background: rgba(255,255,255,.06); color: #fff; border: 1px solid rgba(255,255,255,.16); border-radius: 10px; padding: 8px 10px; font: inherit; font-size: 13px; color-scheme: dark; }
+.pp-edit select option { background: #15131c; color: #fff; }

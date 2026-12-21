@@ -31,8 +31,17 @@ export default {
     if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
     const url = new URL(req.url);
     if (req.method === "GET" && url.pathname === "/") return reply(200, { ok: true, service: "ajfx-mailer" });
-    if (req.method !== "POST" || !["/notify", "/spin", "/spin/me", "/spin/list", "/spin/credit"].includes(url.pathname)) return reply(404, { error: "not found" });
+    if (req.method !== "POST" || !["/notify", "/spin", "/spin/me", "/spin/list", "/spin/credit", "/firmlogo"].includes(url.pathname)) return reply(404, { error: "not found" });
     if (!ORIGINS.includes(origin)) return reply(403, { error: "origin not allowed" });
+    if (url.pathname === "/firmlogo") {
+      try {
+        const token = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
+        const me = await verifyFirebaseToken(token);
+        if (!(await fsGet(`admins/${me.uid}`, token))) return reply(403, { error: "admins only" });
+        const b = await req.json().catch(() => ({}));
+        return reply(200, await findFirm(String(b.name || "").slice(0, 40), String(b.domain || "").slice(0, 80)));
+      } catch (e) { return reply(e.status || 500, { error: e.message || "failed" }); }
+    }
     if (url.pathname.startsWith("/spin")) {
       try { return reply(200, await spinRoute(url.pathname, req, env)); }
       catch (e) { return reply(e.status || 500, { error: e.message || "failed" }); }
@@ -264,3 +273,51 @@ const spinWon = s => layout({ tag: "Spin & Win", color: "#ffd84d", title: `🎉 
 const giveawayWon = (g, u) => layout({ tag: "Giveaway winner", color: "#ff9ee0", title: `🎉 You won the ${esc(g.title)}!`,
   intro: `Congratulations ${esc(first(u.name))}! You were drawn as a winner.`,
   rows: [["Prize", esc(g.prize)]], note: "We'll contact you about your prize. You can also message us on Discord.", cta: { text: "See the giveaway", href: SITE + "/dashboard.html" } });
+
+/* ---------- find a prop firm's website and logo from its name (admin only) ----------
+   Tries the domains the firm name points to (qtfunded.com, tradeify.co …), keeps the ones
+   whose page is about the firm, then takes the site's own app icon (or Google's copy of it). */
+const UA = { "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130 Safari/537.36" };
+const GENERIC = ["funded", "fund", "funding", "capital", "trader", "traders", "trading", "prop", "firm", "futures", "markets", "fx", "the"];
+async function findFirm(name, domain) {
+  const w = name.toLowerCase().replace(/[^a-z0-9 ]/g, " ").split(/\s+/).filter(Boolean), full = w.join(""), core = w.filter(x => !GENERIC.includes(x)).join("");
+  if (full.length < 2 && !domain) throw Object.assign(new Error("Enter the firm name"), { status: 400 });
+  let cands;
+  if (domain) cands = [{ d: domain.replace(/^https?:\/\//i, "").replace(/[/?#].*$/, "").toLowerCase(), rank: 0 }];
+  else {
+    const tlds = ["com", "co", "io", "net", "app"];
+    cands = [...new Set([full, w.join("-")])].flatMap(b => tlds.map((t, i) => ({ d: `${b}.${t}`, rank: i })));
+    if (core && core !== full && core.length >= 3) cands.push(...tlds.map((t, i) => ({ d: `${core}.${t}`, rank: 10 + i, strict: true })));
+  }
+  const look = await Promise.all(cands.map(async c => {
+    try {
+      const r = await fetch("https://" + c.d, { headers: UA, redirect: "follow", signal: AbortSignal.timeout(7000) });
+      if (!r.ok) return null;
+      const h = (await r.text()).slice(0, 300000), low = h.toLowerCase();
+      if (/domain (is )?for sale|buy this domain|parked/i.test(h.slice(0, 20000))) return null;
+      const title = ((h.match(/<title[^>]*>([^<]*)/i) || [])[1] || "").replace(/&#(\d+);/g, (m, n) => String.fromCharCode(+n)).replace(/&amp;/g, "&").trim();
+      const about = /prop(rietary)? (trading )?firm|funded (trader|account)|challenge|payout|evaluation/.test(low);
+      const named = (title + " " + ((h.match(/og:site_name"\s+content="([^"]*)/i) || [])[1] || "")).toLowerCase().replace(/[^a-z0-9]/g, "");
+      if (c.strict && !(about && named.includes(core))) return null;
+      const icons = [...h.matchAll(/<link[^>]+>/gi)].map(m => m[0]).filter(t => /rel=["'][^"']*(apple-touch-icon|icon)[^"']*["']/i.test(t))
+        .map(t => ({ href: (t.match(/href=["']([^"']+)/i) || [])[1], apple: /apple-touch/i.test(t), size: +((t.match(/sizes=["'](\d+)/i) || [])[1] || 0) })).filter(i => i.href);
+      icons.sort((a, b) => (b.apple - a.apple) || (b.size - a.size));
+      return { ...c, host: new URL(r.url).hostname.replace(/^www\./, ""), base: r.url, title: title.slice(0, 90), about, score: c.rank - (about ? 5 : 0) - (named.includes(full) ? 5 : 0), icons };
+    } catch (e) { return null; }
+  }));
+  const sites = look.filter(Boolean).sort((a, b) => a.score - b.score);
+  if (!sites.length) return { found: false, tried: cands.map(c => c.d) };
+  const s = sites[0];
+  const urls = s.icons.slice(0, 3).map(i => new URL(i.href, s.base).href).concat([`https://www.google.com/s2/favicons?domain=${s.host}&sz=256`, `https://www.google.com/s2/favicons?domain=${s.d}&sz=256`]);
+  let logo = "";
+  for (const u of urls) {
+    try {
+      const r = await fetch(u, { headers: UA, signal: AbortSignal.timeout(7000) }), type = (r.headers.get("content-type") || "").split(";")[0];
+      if (!r.ok || !/^image\/(png|jpeg|webp|gif|svg\+xml|x-icon|vnd\.microsoft\.icon)$/.test(type)) continue;
+      const buf = new Uint8Array(await r.arrayBuffer()); if (buf.length < 300 || buf.length > 400000) continue;
+      let bin = ""; for (let i = 0; i < buf.length; i += 8192) bin += String.fromCharCode(...buf.subarray(i, i + 8192));
+      logo = `data:${type};base64,${btoa(bin)}`; break;
+    } catch (e) {}
+  }
+  return { found: true, domain: s.host, title: s.title, about: s.about, logo, others: sites.slice(1, 4).map(x => x.host) };
+}

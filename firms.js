@@ -306,6 +306,20 @@ function logoTag(f, cls = "", small = false) {
   return `<img class="tile ${cls}" src="${src}" alt="${f.name}" loading="lazy">`;
 }
 
+/* ---------- payout firms: listed firms use their tile, other firms the logo the admin found ---------- */
+const firmSlug = n => String(n || "").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 40) || "firm";
+let FIRM_LOGOS = {};
+// a payout's firm: a listed firm (by id, or a typed name that matches one) or null
+const firmOfPayout = p => FIRMS.find(f => f.id === p.firm) || FIRMS.find(f => [f.id, f.name, f.short].some(n => firmSlug(n) === firmSlug(p.firmName))) || null;
+function firmMark(p) {
+  const f = firmOfPayout(p); if (f) return `<span class="mi">${logoTag(f, "", true)}</span>`;
+  const l = FIRM_LOGOS[firmSlug(p.firmName)];
+  if (l && l.logo) return `<span class="mi"><img class="tile" src="${l.logo}" alt="" loading="lazy"></span>`;
+  const ini = String(p.firmName || "?").trim().split(/\s+/).slice(0, 2).map(w => w[0] || "").join("").toUpperCase();
+  return `<span class="mi"><span class="tile firm-ini">${ini.replace(/[<>&"]/g, "")}</span></span>`;
+}
+const loadFirmLogos = () => (typeof AJ !== "undefined" && AJ.firmLogos ? AJ.firmLogos().then(o => { FIRM_LOGOS = o || {}; return FIRM_LOGOS; }).catch(() => FIRM_LOGOS) : Promise.resolve(FIRM_LOGOS));
+
 /* ---------- socials (TODO: put your real links in url, and your @handle) ---------- */
 const SOCIALS = [
   { name: "Instagram", handle: "@anuragxlive_", url: "https://www.instagram.com/anuragxlive_/", icon: `<svg viewBox="0 0 24 24"><path d="M12 2.2c3.2 0 3.6 0 4.8.1 1.2.1 1.8.2 2.2.4.6.2 1 .5 1.4.9.4.4.7.8.9 1.4.2.4.4 1 .4 2.2.1 1.3.1 1.6.1 4.8s0 3.6-.1 4.8c-.1 1.2-.2 1.8-.4 2.2-.2.6-.5 1-.9 1.4-.4.4-.8.7-1.4.9-.4.2-1 .4-2.2.4-1.3.1-1.6.1-4.8.1s-3.6 0-4.8-.1c-1.2-.1-1.8-.2-2.2-.4-.6-.2-1-.5-1.4-.9-.4-.4-.7-.8-.9-1.4-.2-.4-.4-1-.4-2.2C2.2 15.6 2.2 15.2 2.2 12s0-3.6.1-4.8c.1-1.2.2-1.8.4-2.2.2-.6.5-1 .9-1.4.4-.4.8-.7 1.4-.9.4-.2 1-.4 2.2-.4C8.4 2.2 8.8 2.2 12 2.2zm0 4.6a5.2 5.2 0 100 10.4 5.2 5.2 0 000-10.4zm0 8.6a3.4 3.4 0 110-6.8 3.4 3.4 0 010 6.8zm5.4-9.9a1.2 1.2 0 100 2.4 1.2 1.2 0 000-2.4z"/></svg>` },

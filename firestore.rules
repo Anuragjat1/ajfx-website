@@ -110,18 +110,27 @@ service cloud.firestore {
         && str(request.resource.data.paidOn, 10, 10)
         && str(request.resource.data.img, 20, 950000) && request.resource.data.img.matches('^data:image/.*')
         && request.resource.data.created == request.time;
-      // only the admin reviews: approve or reject
-      allow update: if isAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'reviewed'])
-        && request.resource.data.status in ['approved', 'rejected'];
-      allow delete: if isAdmin() || (signedIn() && resource.data.uid == me());
+      // only the admin reviews (approve or reject) and can correct the firm, amount and date
+      allow update: if isAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'reviewed', 'firm', 'firmName', 'amount', 'paidOn'])
+        && request.resource.data.status in ['approved', 'rejected', 'pending']
+        && str(request.resource.data.firmName, 2, 40)
+        && request.resource.data.amount is number && request.resource.data.amount > 0;
+      // members can remove their own uploads only until the admin approves them
+      allow delete: if isAdmin() || (signedIn() && resource.data.uid == me() && resource.data.status != 'approved');
     }
 
     // Public copies of approved prop firm payouts, for each member's "verified payouts" link.
     // Written only by the admin on approval (no email in them). Anyone can view.
     match /verified/{id} {
       allow read: if true;
-      allow create, update: if isAdmin();
-      allow delete: if isAdmin() || (signedIn() && resource.data.uid == me());
+      allow create, update, delete: if isAdmin();
+    }
+
+    // Logos for prop firms that aren't listed on the site (ID = firm name in lowercase letters/digits).
+    // Found by the admin's logo search on approval; anyone can view.
+    match /firmLogos/{id} {
+      allow read: if true;
+      allow write: if isAdmin();
     }
 
     // Monthly giveaway pop-up: one entry per email per month (ID = "YYYY-MM_email"). Only admins can read the list.

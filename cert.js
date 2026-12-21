@@ -378,6 +378,61 @@ async function downloadCert(r) {
    All-time verified payouts certificate (sum of a member's approved
    prop firm payouts). d = { name, total, count, firms:[{name, amount}], since, until, no, link }
    ===================================================================== */
+/* ---------- tiny QR code maker (byte mode, error level M, versions 1–10) ----------
+   Returns a square array of rows (true = dark module), without the quiet zone. */
+function qrMatrix(text) {
+  const data = [...new TextEncoder().encode(text)];
+  const ECC = [0, 10, 16, 26, 18, 24, 16, 18, 22, 22, 26], BLK = [0, 1, 1, 1, 2, 2, 4, 4, 4, 5, 5];
+  const rawMods = v => { let r = (16 * v + 128) * v + 64; if (v >= 2) { const n = Math.floor(v / 7) + 2; r -= (25 * n - 10) * n - 55; if (v >= 7) r -= 36; } return r; };
+  const cap = v => Math.floor(rawMods(v) / 8) - ECC[v] * BLK[v];
+  let ver = 1; while (ver <= 10 && 4 + (ver < 10 ? 8 : 16) + 8 * data.length > cap(ver) * 8) ver++;
+  if (ver > 10) throw new Error("QR text too long");
+  // bit stream
+  const bits = [], put = (v, n) => { for (let i = n - 1; i >= 0; i--) bits.push((v >>> i) & 1); };
+  put(4, 4); put(data.length, ver < 10 ? 8 : 16); data.forEach(b => put(b, 8));
+  const capBits = cap(ver) * 8; put(0, Math.min(4, capBits - bits.length)); while (bits.length % 8) bits.push(0);
+  const cw = []; for (let i = 0; i < bits.length; i += 8) cw.push(parseInt(bits.slice(i, i + 8).join(""), 2));
+  for (let p = 0xEC; cw.length < cap(ver); p ^= 0xEC ^ 0x11) cw.push(p);
+  // Reed–Solomon error correction, blocks interleaved
+  const mul = (x, y) => { let z = 0; for (let i = 7; i >= 0; i--) { z = (z << 1) ^ ((z >>> 7) * 0x11d); z ^= ((y >>> i) & 1) * x; } return z & 255; };
+  const ecLen = ECC[ver], nb = BLK[ver], raw = Math.floor(rawMods(ver) / 8);
+  const div = new Array(ecLen).fill(0); div[ecLen - 1] = 1; for (let i = 0, root = 1; i < ecLen; i++) { for (let j = 0; j < ecLen; j++) { div[j] = mul(div[j], root); if (j + 1 < ecLen) div[j] ^= div[j + 1]; } root = mul(root, 2); }
+  const rem = d => { const r = new Array(ecLen).fill(0); d.forEach(b => { const f = b ^ r.shift(); r.push(0); div.forEach((c, i) => { r[i] ^= mul(c, f); }); }); return r; };
+  const nShort = nb - raw % nb, shortLen = Math.floor(raw / nb), blocks = [];
+  for (let i = 0, k = 0; i < nb; i++) { const d = cw.slice(k, k += shortLen - ecLen + (i < nShort ? 0 : 1)), e = rem(d); if (i < nShort) d.push(0); blocks.push(d.concat(e)); }
+  const out = []; for (let i = 0; i < blocks[0].length; i++) blocks.forEach((b, j) => { if (i !== shortLen - ecLen || j >= nShort) out.push(b[i]); });
+  // modules
+  const n = ver * 4 + 17, M = Array.from({ length: n }, () => new Array(n).fill(false)), F = Array.from({ length: n }, () => new Array(n).fill(false));
+  const set = (x, y, v) => { M[y][x] = !!v; F[y][x] = true; };
+  for (let i = 0; i < n; i++) { set(6, i, i % 2 === 0); set(i, 6, i % 2 === 0); }
+  const finder = (cx, cy) => { for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) { const x = cx + dx, y = cy + dy, d = Math.max(Math.abs(dx), Math.abs(dy)); if (x >= 0 && x < n && y >= 0 && y < n) set(x, y, d !== 2 && d !== 4); } };
+  finder(3, 3); finder(n - 4, 3); finder(3, n - 4);
+  if (ver > 1) { const na = Math.floor(ver / 7) + 2, step = Math.ceil((ver * 4 + 4) / (na * 2 - 2)) * 2, pos = [6]; for (let p = n - 7; pos.length < na; p -= step) pos.splice(1, 0, p);
+    pos.forEach((a, i) => pos.forEach((b, j) => { if ((i === 0 && j === 0) || (i === 0 && j === na - 1) || (i === na - 1 && j === 0)) return;
+      for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) set(a + dx, b + dy, Math.max(Math.abs(dx), Math.abs(dy)) !== 1); })); }
+  const fmt = mask => { const d = mask; let r = d; for (let i = 0; i < 10; i++) r = (r << 1) ^ ((r >>> 9) * 0x537); const b = ((d << 10) | r) ^ 0x5412, g = i => (b >>> i) & 1;
+    for (let i = 0; i <= 5; i++) set(8, i, g(i)); set(8, 7, g(6)); set(8, 8, g(7)); set(7, 8, g(8)); for (let i = 9; i < 15; i++) set(14 - i, 8, g(i));
+    for (let i = 0; i < 8; i++) set(n - 1 - i, 8, g(i)); for (let i = 8; i < 15; i++) set(8, n - 15 + i, g(i)); set(8, n - 8, 1); };
+  fmt(0);
+  if (ver >= 7) { let r = ver; for (let i = 0; i < 12; i++) r = (r << 1) ^ ((r >>> 11) * 0x1F25); const b = (ver << 12) | r;
+    for (let i = 0; i < 18; i++) { const v = (b >>> i) & 1, a = n - 11 + i % 3, c = Math.floor(i / 3); set(a, c, v); set(c, a, v); } }
+  for (let right = n - 1, i = 0; right >= 1; right -= 2) { if (right === 6) right = 5;
+    for (let v = 0; v < n; v++) for (let j = 0; j < 2; j++) { const x = right - j, y = ((right + 1) & 2) === 0 ? n - 1 - v : v;
+      if (!F[y][x] && i < out.length * 8) { M[y][x] = ((out[i >>> 3] >>> (7 - (i & 7))) & 1) === 1; i++; } } }
+  // pick the mask with the lowest penalty
+  const MASKS = [(x, y) => (x + y) % 2 === 0, (x, y) => y % 2 === 0, x => x % 3 === 0, (x, y) => (x + y) % 3 === 0, (x, y) => (Math.floor(x / 3) + Math.floor(y / 2)) % 2 === 0,
+    (x, y) => x * y % 2 + x * y % 3 === 0, (x, y) => (x * y % 2 + x * y % 3) % 2 === 0, (x, y) => ((x + y) % 2 + x * y % 3) % 2 === 0];
+  const apply = k => { for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (!F[y][x] && MASKS[k](x, y)) M[y][x] = !M[y][x]; };
+  const score = () => { let s = 0, dark = 0;
+    for (let a = 0; a < n; a++) for (const row of [M[a], M.map(r => r[a])]) { let run = 1; for (let i = 1; i <= n; i++) { if (i < n && row[i] === row[i - 1]) run++; else { if (run >= 5) s += run - 2; run = 1; } }
+      const str = row.map(v => (v ? 1 : 0)).join(""); s += 40 * ((str.match(/(?=10111010000|00001011101)/g) || []).length); }
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { if (M[y][x]) dark++; if (x < n - 1 && y < n - 1 && M[y][x] === M[y][x + 1] && M[y][x] === M[y + 1][x] && M[y][x] === M[y + 1][x + 1]) s += 3; }
+    return s + 10 * Math.floor(Math.abs(dark * 20 - n * n * 10) / (n * n)); };
+  let best = 0, bestS = Infinity; for (let k = 0; k < 8; k++) { apply(k); fmt(k); const s = score(); if (s < bestS) { bestS = s; best = k; } apply(k); }
+  apply(best); fmt(best);
+  return M;
+}
+
 function allTimeDraw(c, style, d) {
   c.width = CERT_W; c.height = CERT_H;
   const x = c.getContext("2d"); x.textBaseline = "alphabetic";
@@ -418,10 +473,21 @@ function allTimeDraw(c, style, d) {
     emb(d.total, P, 560, F(900, fit(d.total, 1000, 900, 180)), "left", 1);
     emb(d.name.toUpperCase(), P, 650, F(700, fit(d.name.toUpperCase(), 900, 700, 48)), "left", 5);
     text(`${d.count} VERIFIED PAYOUT${d.count === 1 ? "" : "S"} · ${firms.length} PROP FIRM${firms.length === 1 ? "" : "S"}${d.since ? ` · ${d.since.toUpperCase()}${d.until !== d.since ? " – " + d.until.toUpperCase() : ""}` : ""}`, P, 702, F(400, 21, "CMono"), "rgba(255,255,255,.55)", "left", 2);
-    seal(W - P - 125, 455, 125, "#3d2a00", gold(W - P - 250, 330, W - P, 580));
+    seal(W - P - 100, 318, 100, "#3d2a00", gold(W - P - 200, 218, W - P, 418));
+    // QR code: scan it to open this member's public verified payouts page
+    if (d.link) { const q = qrMatrix("https://" + d.link), QS = 172, PAD = 16, X0 = W - P - QS - 2 * PAD, Y0 = 452, m = QS / q.length;
+      rr(X0, Y0, QS + 2 * PAD, QS + 2 * PAD, 16); x.fillStyle = gold(X0, Y0, X0 + QS, Y0 + QS); x.fill();
+      rr(X0 + 4, Y0 + 4, QS + 2 * PAD - 8, QS + 2 * PAD - 8, 12); x.fillStyle = "#f6ecd2"; x.fill();
+      x.fillStyle = "#14121a"; q.forEach((row, yy) => row.forEach((on, xx) => { if (on) x.fillRect(X0 + PAD + xx * m, Y0 + PAD + yy * m, m + .4, m + .4); }));
+      text("SCAN TO VERIFY", X0 + QS / 2 + PAD, Y0 + QS + 2 * PAD + 32, F(400, 17, "CMono"), "#e6cf8e", "center", 4); }
     x.fillStyle = "rgba(255,255,255,.12)"; x.fillRect(P, 752, W - 2 * P, 2);
     const cols = top.concat(more ? [{ name: `+${more} more`, amount: firms.slice(4).reduce((a2, f) => a2 + f.amount, 0) }] : []), colW = 1040 / Math.max(cols.length, 1);
-    cols.forEach((f, i) => { const X = P + i * colW; text(f.name.toUpperCase(), X, 810, F(400, 17, "CMono"), "rgba(255,255,255,.5)", "left", 2); text(usd(f.amount), X, 856, F(800, fit(usd(f.amount), colW - 24, 800, 36)), "#f1edf9"); });
+    const label = (t, max) => { // shrink, then shorten with "…", so a long firm name never runs into the next column
+      let sz = 17, ls = 2; const m = (u, z, l) => { x.font = F(400, z, "CMono"); if ("letterSpacing" in x) x.letterSpacing = l + "px"; const w = x.measureText(u).width; if ("letterSpacing" in x) x.letterSpacing = "0px"; return w; };
+      while (m(t, sz, ls) > max && sz > 15) { sz--; ls = sz < 16 ? 1 : 2; }
+      if (m(t, sz, ls) > max) { while (t.length > 1 && m(t + "…", sz, ls) > max) t = t.slice(0, -1).trimEnd(); t += "…"; }
+      return { t, sz, ls }; };
+    cols.forEach((f, i) => { const X = P + i * colW, L = label(f.name.toUpperCase(), colW - 28); text(L.t, X, 810, F(400, L.sz, "CMono"), "rgba(255,255,255,.5)", "left", L.ls); text(usd(f.amount), X, 856, F(800, fit(usd(f.amount), colW - 24, 800, 36)), "#f1edf9"); });
     text("Anurag Jat", W - P, 862, F(400, 66, "CSerif"), "#ffffff", "right");
     x.fillStyle = "rgba(230,207,142,.55)"; x.fillRect(W - P - 330, 884, 330, 1.5);
     text("FOUNDER & CEO, AJFX", W - P, 920, F(400, 18, "CMono"), "#e6cf8e", "right", 4);
@@ -482,12 +548,16 @@ async function drawAllTime(c, style, d) { await certFonts(); allTimeDraw(c, styl
 const ALLTIME_STYLE = "metal"; // chosen: full-frame black metal card
 const verifiedLink = uid => location.origin.replace(/^https?:\/\//, "") + "/verified.html?u=" + uid;
 function allTimeFor(name, uid, list) {
-  const by = {}; list.forEach(p => { by[p.firmName] = (by[p.firmName] || 0) + (+p.amount || 0); });
+  // one entry per firm, even when members typed its name differently ("QT FUNDED" / "Qt funded")
+  const by = {}; list.forEach(p => {
+    const lf = typeof firmOfPayout === "function" ? firmOfPayout(p) : null, key = lf ? "id:" + lf.id : String(p.firmName || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+    const nm = lf ? (lf.short || lf.name) : (typeof FIRM_LOGOS === "object" && FIRM_LOGOS[key] && FIRM_LOGOS[key].name) || String(p.firmName || "").trim();
+    (by[key] ||= { name: nm, amount: 0 }).amount += +p.amount || 0; });
   const days = list.map(p => p.paidOn).filter(Boolean).sort();
   const mon = s => new Date(s + "T12:00:00").toLocaleString("en-US", { month: "short", year: "numeric" });
   const total = list.reduce((a, p) => a + (+p.amount || 0), 0);
   return { name: String(name || "AJFX member").trim(), total: "$" + Math.round(total).toLocaleString("en-US"), count: list.length,
-    firms: Object.entries(by).map(([name, amount]) => ({ name, amount })), since: days.length ? mon(days[0]) : "", until: days.length ? mon(days[days.length - 1]) : "",
+    firms: Object.values(by), since: days.length ? mon(days[0]) : "", until: days.length ? mon(days[days.length - 1]) : "",
     no: "AJFX-ALL-" + String(uid).slice(0, 6).toUpperCase(), link: verifiedLink(uid) };
 }
 async function allTimeImage(d, q = 0.92) { const c = document.createElement("canvas"); await drawAllTime(c, ALLTIME_STYLE, d); return c.toDataURL("image/jpeg", q); }
