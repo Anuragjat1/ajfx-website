@@ -18,7 +18,7 @@
   const when = t => { const d = new Date(t), now = new Date(); return d.toDateString() === now.toDateString() ? d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : d.toLocaleDateString([], { day: "numeric", month: "short" }) + ", " + d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }); };
   const devAdmin = () => localStorage.getItem("ajfx_support_dev_admin") || "";
 
-  async function token() { try { return window.AJ && AJ.idToken ? await AJ.idToken() : null; } catch (e) { return null; } }
+  async function token() { try { return typeof AJ !== "undefined" && AJ.idToken ? await AJ.idToken() : null; } catch (e) { return null; } }
   async function call(path, body, admin) {
     const t = await token(), h = { "content-type": "application/json" };
     if (t) h.authorization = "Bearer " + t;
@@ -157,7 +157,7 @@
     const setDot = () => { const n = list.reduce((a, t) => a + (t.unread_user || 0), 0); const d = document.getElementById("spDot"); d.hidden = !n; d.textContent = n > 9 ? "9+" : n; };
     async function refresh() {
       if (!API()) return;
-      const u = window.AJ && AJ.user;
+      const u = typeof AJ !== "undefined" && AJ.user;
       if (!store.get().length && !u) { list = []; setDot(); return; }
       try { list = (await call("mine", { tickets: store.get() })).tickets; list.forEach(t => store.add(t)); setDot(); } catch (e) {}
     }
@@ -172,7 +172,7 @@
     }
     function newForm() {
       back.hidden = false; title("New chat", "Tell us what you need help with.");
-      const u = window.AJ && AJ.user;
+      const u = typeof AJ !== "undefined" && AJ.user;
       body.innerHTML = `<form class="sp-form">
         <label>Your name<input name="name" maxlength="60" required value="${esc(u && (u.name || u.displayName) || "")}"></label>
         <label>Email (for replies)<input name="email" type="email" maxlength="120" required value="${esc(u && u.email || "")}" ${u && u.email ? "readonly" : ""}></label>
