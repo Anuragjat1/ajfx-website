@@ -164,7 +164,7 @@ const FIRMS = [
     link: "https://blueguardian.com/?afmc=ajfx", // your affiliate link
     home: "https://blueguardian.com",
     site: "https://blueguardian.com/faq",
-    blurb: "CFD and futures firm: Instant, 1-Step, 2-Step and Nano accounts, plus futures plans like Zero and The Gauntlet.",
+    blurb: "CFD prop firm: Instant, 1-Step and 2-Step accounts with up to 90% profit split. Futures plans are listed separately as Blue Guardian Futures.",
     challenges: [
       { type: "Instant (CFD)", note: "No evaluation",
         rules: [["Profit target","None"],["Profit split","80% (90% with add-on)"],["Payouts","On-demand after 5 profitable days"],["Consistency","20% (15% on 300K+)"],["Payout cap","First 2 payouts $10K on 200K+"]],
@@ -175,24 +175,55 @@ const FIRMS = [
       { type: "2-Step Standard (CFD)", note: "Two phases",
         rules: [["Profit split","85% (90% with add-on)"],["Payouts","Every 14 days (7 with add-on)"]],
         sizes: [[null,null]] },
-      { type: "Zero (Futures)", note: "One phase · NinjaTrader",
-        rules: [["Profit target","6%"],["Daily loss","Optional"],["Max drawdown","EOD or intraday trailing"],["Min days","None"],["Time limit","None"],["Profit split","90%"],["Payouts","Daily, min $500"],["Overnight","Not allowed"]],
-        sizes: [[25,null],[50,null],[100,null],[150,null]] },
-      { type: "The Gauntlet (Futures)", note: "3 phases, one shot",
-        rules: [["Profit target","$1,500"],["Max drawdown","$500 static"],["Daily loss","None"],["Consistency","None"],["Max payout","Up to $3,000"]],
-        sizes: [[50,69]] },
     ],
     faq: [
-      ["Can I trade the news?", "Yes during CFD evaluations. On funded 1-Step accounts you can't open or close trades 5 minutes before or after high-impact news. Futures Zero: evaluation only."],
-      ["Can I hold trades overnight or on weekends?", "Yes on CFD accounts. Futures positions close at 4:10 PM New York time, so no overnight holding."],
-      ["Are EAs and copy trading allowed?", "CFD: your own EAs are fine; HFT and arbitrage bots are banned. Futures: fully automated bots aren't allowed. Copy trading is only allowed between your own accounts."],
+      ["Can I trade the news?", "Yes during evaluations. On funded 1-Step accounts you can't open or close trades 5 minutes before or after high-impact news."],
+      ["Can I hold trades overnight or on weekends?", "Yes on CFD accounts."],
+      ["Are EAs and copy trading allowed?", "Your own EAs are fine; HFT and arbitrage bots are banned. Copy trading is only allowed between your own accounts."],
       ["What strategies are banned?", "Exploiting platform errors or demo conditions, hedging across accounts, coordinated trading, letting someone else trade, and CFD tick scalping (trades under 2 minutes; those profits are removed)."],
       ["What is Guardian Shield?", "On funded 1-Step accounts, all trades close if floating loss hits 2%. First time: profit split drops to 50%. Second time: the account is breached."],
       ["What about inactivity?", "Accounts are closed after 10 days with no trade."],
-      ["How do payouts work?", "Crypto (max $1,000 per request) or Rise for bigger amounts. Minimum $100 (CFD) or $500 (futures). A 3% processing fee applies. KYC is needed before your first payout."],
+      ["How do payouts work?", "Crypto (max $1,000 per request) or Rise for bigger amounts. Minimum $100. A 3% processing fee applies. KYC is needed before your first payout."],
     ],
   },
 
+  /* ========================= BLUE GUARDIAN FUTURES ========================= */
+  {
+    id: "blueguardianfutures",
+    name: "Blue Guardian Futures",
+    codeOff: 40,
+    short: "BG Futures",
+    logo: "https://www.google.com/s2/favicons?domain=blueguardian.com&sz=128",
+    link: "https://blueguardian.com/?afmc=ajfx&market=futures#evaluation", // your affiliate link, opens on the futures plans
+    home: "https://blueguardian.com/?market=futures",
+    site: "https://blueguardian.com/faq?product=futures",
+    blurb: "Futures prop firm on NinjaTrader/Tradovate: Elite, Reserve, Zero and instant Direct accounts from $25K to $150K, 90% profit split, one-time fee.",
+    challenges: [
+      { type: "Elite", note: "One phase · payouts every 3 days",
+        rules: [["Profit target",{25:"$1,500",50:"$3,000",100:"$6,000",150:"$9,000"}],["Daily loss",{25:"None",50:"$1,000 (soft breach)",100:"$2,000 (soft breach)",150:"$3,000 (soft breach)"}],["Max drawdown",{25:"$1,000 EOD trailing",50:"$2,000 EOD trailing",100:"$3,500 EOD trailing",150:"$5,000 EOD trailing"}],["Max contracts",{25:"1 mini / 10 micro",50:"4 mini / 40 micro",100:"8 mini / 80 micro",150:"12 mini / 120 micro"}],["Consistency","None in eval, 40% funded"],["Profit split","90%"],["Payouts",{25:"Every 3 days, cap $1,500 → $2,000",50:"Every 3 days, cap $2,500 → $3,000",100:"Every 3 days, cap $3,000 → $3,500",150:"Every 3 days, cap $4,000 → $4,500"}],["News","Allowed"]],
+        sizes: [[25,165],[50,231.67],[100,365],[150,498.33]] },
+      { type: "Reserve", note: "One phase · cheapest, with or without daily loss",
+        rules: [["Profit target",{25:"$1,500",50:"$3,000",100:"$6,000",150:"$9,000"}],["Daily loss",{25:"$600 or none (your pick)",50:"$1,200 or none (your pick)",100:"$1,700 or none (your pick)",150:"$3,000 or none (your pick)"}],["Max drawdown",{25:"$1,000 EOD trailing",50:"$2,000 EOD trailing",100:"$3,000 EOD trailing",150:"$4,500 EOD trailing"}],["Max contracts",{25:"2 mini / 20 micro",50:"4 mini / 40 micro",100:"8 mini / 80 micro",150:"12 mini / 120 micro"}],["Consistency","30%, 40% or 50% in eval (your pick), none funded"],["Profit split","90%"],["Payouts",{25:"After 5 winning days ($100+), cap $1,000",50:"After 5 winning days ($150+), cap $2,000",100:"After 5 winning days ($200+), cap $2,500",150:"After 5 winning days ($250+), cap $3,000"}],["News","Allowed"]],
+        sizes: [[25,90],[50,148.33],[100,265],[150,373.33]] },
+      { type: "Zero", note: "One phase · daily payouts, no cap · new",
+        rules: [["Profit target",{25:"$1,500",50:"$3,000",100:"$6,000",150:"$9,000"}],["Daily loss","None (optional, cheaper)"],["Max drawdown",{25:"$1,000 trailing (intraday when funded)",50:"$2,000 trailing (intraday when funded)",100:"$3,000 trailing (intraday when funded)",150:"$4,500 trailing (intraday when funded)"}],["Max contracts",{25:"2 mini / 20 micro",50:"4 mini / 40 micro",100:"6 mini / 60 micro",150:"10 mini / 100 micro"}],["Consistency","40% in eval, none funded"],["Profit split","90%"],["Payouts","Daily, no cap, min $500"],["News","Eval only, not funded"]],
+        sizes: [[25,140],[50,198.33],[100,306.67],[150,423.33]] },
+      { type: "Direct", note: "Instant funded · no evaluation",
+        rules: [["Profit target","None (instant funded)"],["Daily loss",{25:"$1,000",50:"$1,250",100:"$2,500",150:"$3,000"}],["Max drawdown",{25:"$1,500 EOD trailing",50:"$2,000 EOD trailing",100:"$3,500 EOD trailing",150:"$4,500 EOD trailing"}],["Max contracts",{25:"1 mini / 10 micro",50:"4 mini / 40 micro",100:"8 mini / 80 micro",150:"12 mini / 120 micro"}],["Payout goal",{25:"$1,500 first, then $1,000",50:"$3,000 first, then $2,000",100:"$6,000 first, then $4,000",150:"$9,000 first, then $6,000"}],["Consistency","20% → 25% → 30% by payout"],["Profit split","90%"],["News","Allowed"]],
+        sizes: [[25,365],[50,581.67],[100,748.33],[150,915]] },
+    ],
+    faq: [
+      ["What markets and platform?", "CME futures like ES, NQ, CL and gold on NinjaTrader (Tradovate). One-time fee: no monthly bill and no activation fee."],
+      ["Can I hold trades overnight?", "No. Trades close automatically at 4:10 PM New York time (not a breach). The trading day resets at 5:00 PM New York."],
+      ["What is a soft-breach daily loss?", "If you hit the daily loss limit, open trades close and you're locked until the next session, but the account isn't failed."],
+      ["How does the drawdown work?", "Elite, Reserve and Direct use end-of-day trailing drawdown. Zero funded accounts trail intraday on open equity. On every plan the drawdown stops trailing at starting balance + $100."],
+      ["Can I trade the news?", "Yes on Elite, Reserve and Direct. On Zero, only during the evaluation, not when funded."],
+      ["Are bots and copy trading allowed?", "Fully automated bots and AI aren't allowed; semi-automated is fine if you manage it. Copy trading is only allowed between your own accounts."],
+      ["What strategies are banned?", "Hedging, martingale, copying other traders or signals, coordinated trading, exploiting platform errors, and microscalping (no more than half your profit from trades under 10 seconds)."],
+      ["What about inactivity?", "Accounts are closed after 10 days with no trade."],
+      ["How do payouts work?", "Minimum $500, 90% split. Crypto up to $1,000 per request, Rise for bigger amounts, 3% fee. KYC before your first payout. Processed within 24 business hours."],
+    ],
+  },
   /* ========================= NEXT LEVEL FUNDED ========================= */
   {
     id: "nextlevelfunded",
@@ -271,7 +302,7 @@ const FIRMS = [
 /* ---------- general FAQ (about AJFX code + rewards) ---------- */
 const GENERAL_FAQ = [
   ["How do I use code AJFX?", "Click Buy Now on any firm, pick your challenge, and type AJFX in the discount or coupon box at checkout."],
-  ["How much do I save with AJFX?", "Funding Pips 23% off · Blue Guardian 40% off · Funded Trader Markets 75% off challenges and 50% off Instant · Next Level Funded 55% off plus Buy 1 Get 1 Free · Earn2Trade 50% off (40% off Access) · Funded Next: same as their current site offer (2nd account 10% off, 3rd 15% off)."],
+  ["How much do I save with AJFX?", "Funding Pips 23% off · Blue Guardian and Blue Guardian Futures 40% off · Funded Trader Markets 75% off challenges and 50% off Instant · Next Level Funded 55% off plus Buy 1 Get 1 Free · Earn2Trade 50% off (40% off Access) · Funded Next: same as their current site offer (2nd account 10% off, 3rd 15% off)."],
   ["How do reward points work?", `You get 100 points for every $${DOLLARS_PER_POINT} you pay for a challenge bought with code AJFX (Funding Pips and Earn2Trade: 100 points for every $30). A $300 challenge earns 2,000 points, or 1,000 points at Funding Pips and Earn2Trade.`],
   ["How do I claim my points?", "After you buy, go to the Rewards page and submit your receipt or order confirmation with the amount you paid. Points are added once it's checked."],
   ["What can I spend points on?", "Cash them out from your dashboard: 1 point = ₹1 by UPI or bank transfer, or 100 points = $1 in USDT (BEP20). The minimum is 1,000 points, and payouts are usually sent within 3 working days."],
@@ -301,6 +332,7 @@ const TILES = {
   fundingpips: "images/logos/fundingpips.svg",
   ftm: "images/logos/ftm.svg",
   blueguardian: "images/logos/blueguardian.png",
+  blueguardianfutures: "images/logos/blueguardian.png",
   nextlevelfunded: "images/logos/nlf.png",
 };
 // every firm logo is a sharp square app-icon tile; CSS rounds its corners
