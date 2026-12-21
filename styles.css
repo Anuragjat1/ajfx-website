@@ -1903,3 +1903,9 @@ html[data-theme] .chip, html[data-theme] .link-rules, html[data-theme] .pop-tag,
 .spa .sp-msg{max-width:70%}
 @media (max-width:860px){.spa{grid-template-columns:1fr}.spa-list{max-height:260px}}
 .sp-gone{font-size:12.5px;color:var(--muted);font-style:italic}
+/* chat: no scrollbar arrows in the message box; thin scrollbars elsewhere */
+.sp-comp textarea{scrollbar-width:none;overflow-y:auto}.sp-comp textarea::-webkit-scrollbar{display:none}
+.sp-msgs,.spa-list,.sp-home{scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.18) transparent}
+.sp-msgs::-webkit-scrollbar,.spa-list::-webkit-scrollbar,.sp-home::-webkit-scrollbar{width:6px}.sp-msgs::-webkit-scrollbar-thumb,.spa-list::-webkit-scrollbar-thumb,.sp-home::-webkit-scrollbar-thumb{background:rgba(255,255,255,.18);border-radius:6px}
+.sp-msgs::-webkit-scrollbar-button,.spa-list::-webkit-scrollbar-button{display:none}
+.sp-form textarea{scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.18) transparent}.sp-form textarea::-webkit-scrollbar-button{display:none}
