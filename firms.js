@@ -35,6 +35,8 @@ const FIRMS = [
     name: "Funded Next",
     codeOff: 0,
     deal: "2nd account 10% off · 3rd account 15% off",
+    // time-limited offer: shown instead of `deal` until `until`, then the site falls back to `deal` automatically
+    promo: { text: "🎄 Today only: Buy 1 Get 1 Free with code AJFX", until: "2026-12-22T08:45:00Z" },
     short: "FundedNext",
     logo: "images/fundednext.png",
     icon: "images/fundednext_icon.png",
@@ -196,7 +198,7 @@ const FIRMS = [
     id: "nextlevelfunded",
     name: "Next Level Funded",
     codeOff: 55,
-    deal: "Buy 1 Get 1 Free",
+    deal: "Buy 1 Get 1 Free (2nd account after your 1st payout)",
     short: "NLF",
     logo: "https://www.google.com/s2/favicons?domain=nextlevelfunded.com&sz=128",
     link: "https://nextlevelfunded.com/?code=AJFX", // your affiliate link
@@ -284,6 +286,7 @@ function firmMaxPoints(f) {
   f.challenges.forEach(c => c.sizes.forEach(([, list]) => { m = Math.max(m, rowPoints(f, list, codePrice(f, c, list)) ?? 0); }));
   return m;
 }
+function dealOf(f) { const p = f.promo; return p && Date.now() < Date.parse(p.until) ? p.text : f.deal; }
 function offFor(f, c) { return (c && c.codeOff != null) ? c.codeOff : (f.codeOff || 0); }
 function codePrice(f, c, list) { const o = offFor(f, c); return list == null || !o ? null : Math.round(list * (100 - o)) / 100; }
 function maxOff(f) { return Math.max(f.codeOff || 0, ...f.challenges.map(c => c.codeOff || 0)); }

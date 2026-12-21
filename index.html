@@ -6,7 +6,7 @@
 <title>AJFX — Prop Firm Codes & Rewards</title>
 <meta name="description" content="Use code AJFX at Funded Next, Funding Pips, Funded Trader Markets, Blue Guardian, Next Level Funded and Earn2Trade, and earn reward points.">
 <meta name="theme-color" content="#05090a">
-<link rel="stylesheet" href="styles.css?v=71">
+<link rel="stylesheet" href="styles.css?v=74">
 <script id="themeBoot">(function(){var q=new URLSearchParams(location.search).get("theme"),t=q==="off"?"":(["emerald","violet","sunset"].indexOf(q)>-1?q:(localStorage.getItem("ajfx_theme_preview")||"violet"));if(t)document.documentElement.dataset.theme=t;})();</script>
 </head>
 <body class="tf">
@@ -184,9 +184,9 @@
 <footer class="tfoot" id="siteFooter"></footer>
 
 <div class="toast" id="toast">Code <b>AJFX</b> copied ✓</div>
-<script src="firebase-config.js?v=71"></script>
-<script src="auth.js?v=71"></script>
-<script src="firms.js?v=71"></script>
+<script src="firebase-config.js?v=74"></script>
+<script src="auth.js?v=74"></script>
+<script src="firms.js?v=74"></script>
 <script>
   const STAR = `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.9 6.6 7.1.6-5.4 4.7 1.6 7-6.2-3.7-6.2 3.7 1.6-7L2 9.2l7.1-.6z"/></svg>`;
   document.getElementById("firmGrid").innerHTML = FIRMS.map(f => `
@@ -196,7 +196,7 @@
       ${(() => { const ps = f.challenges.flatMap(c => c.sizes.map(([, l]) => codePrice(f, c, l) ?? l)).filter(x => x != null);
         const o = maxOff(f);
         return `<div class="from">${ps.length ? `From <b>${fmtPrice(Math.min(...ps))}</b>` : ""}${o ? `<span class="tag-sale">${f.codeOff !== o ? "UP TO " : ""}${o}% OFF</span>` : ""}</div>
-        ${f.deal ? `<div class="deal-line">${f.deal}</div>` : ""}`; })()}
+        ${dealOf(f) ? `<div class="deal-line">${dealOf(f)}</div>` : ""}`; })()}
       <div class="row"><span class="pts">${STAR}Up to ${firmMaxPoints(f).toLocaleString("en-IN")} pts</span><span class="pill" onclick="copyCode()">${CODE}</span></div>
       <div class="firm-actions">
         <a class="btn ghost" href="firm.html?f=${f.id}">View plans</a>
