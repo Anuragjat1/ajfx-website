@@ -108,7 +108,7 @@ service cloud.firestore {
         && request.resource.data.points is int && request.resource.data.points >= 10
         && request.resource.data.method in ['upi', 'bank', 'bep20']
         && str(request.resource.data.address, 3, 160)
-        && request.resource.data.inr == request.resource.data.points * 68;
+        && request.resource.data.inr == request.resource.data.points * 100;
       allow update: if isAdmin() && request.resource.data.status in ['paid', 'rejected', 'pending'];
       allow delete: if isAdmin();
     }

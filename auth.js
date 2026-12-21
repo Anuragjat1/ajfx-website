@@ -7,8 +7,8 @@
      this browser (for testing the look and the flow).
    ===================================================================== */
 
-const POINT_USD = 0.8;     // 1 point = $0.80
-const POINT_INR = 68;      // 1 point = ₹68 (≈ $0.80)
+const POINT_USD = 1;       // 1 point = $1
+const POINT_INR = 100;     // 1 point = ₹100 ($1 = ₹100)
 const MIN_REDEEM = 10;     // smallest redemption, in points
 const REF_RATE = 0.10;     // referrers earn 10% of the points their friends earn
 

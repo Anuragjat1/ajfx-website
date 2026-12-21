@@ -21,7 +21,7 @@ const FROM = "AJFX Rewards <rewards@anuragjat.com>";
 const SITE = "https://ajfx.anuragjat.com";
 const DISCORD = "https://discord.gg/mJKdh3bvYn";
 const ORIGINS = ["https://ajfx.anuragjat.com", "http://localhost:5517", "http://127.0.0.1:5517"];
-const POINT_INR = 68, POINT_USD = 0.8;
+const POINT_INR = 100, POINT_USD = 1;
 
 export default {
   async fetch(req, env) {

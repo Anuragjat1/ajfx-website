@@ -9,7 +9,7 @@
               override it with its own codeOff (e.g. FTM Instant = 50).
    - deal:    extra offer text shown as a badge (e.g. Buy 1 Get 1 Free)
    - perPoint: dollars needed for 1 reward point for that firm
-              (default DOLLARS_PER_POINT = 10; Funding Pips = 25)
+              (default DOLLARS_PER_POINT = 15; Funding Pips and Earn2Trade = 30)
    - rules:   shown on the firm's challenge page
    - faq:     shown on the FAQ page under that firm
    - shown price = list price minus the AJFX discount
@@ -22,8 +22,8 @@
 const CODE = "AJFX";
 const CHECKED = "17 Dec 2026";
 
-// Reward rule: 1 point for every $10 paid.
-const DOLLARS_PER_POINT = 10;
+// Reward rule: 1 point for every $15 paid (1 point = $1 = ₹100).
+const DOLLARS_PER_POINT = 15;
 const perPoint = (f) => (f && f.perPoint) || DOLLARS_PER_POINT;
 const pts = (usd, f) => Math.floor(usd / perPoint(f));
 
@@ -70,7 +70,7 @@ const FIRMS = [
   {
     id: "fundingpips",
     name: "Funding Pips",
-    perPoint: 25, // 1 point for every $25
+    perPoint: 30, // 1 point for every $30
     codeOff: 23,
     short: "FundingPips",
     logo: "https://www.google.com/s2/favicons?domain=fundingpips.com&sz=128",
@@ -234,6 +234,7 @@ const FIRMS = [
   {
     id: "earn2trade",
     name: "Earn2Trade",
+    perPoint: 30, // 1 point for every $30
     codeOff: 50, // Access plans override to 40 below (same as the discount on their site)
     short: "Earn2Trade",
     logo: "https://www.google.com/s2/favicons?domain=earn2trade.com&sz=128",
@@ -268,10 +269,10 @@ const FIRMS = [
 const GENERAL_FAQ = [
   ["How do I use code AJFX?", "Click Buy Now on any firm, pick your challenge, and type AJFX in the discount or coupon box at checkout."],
   ["How much do I save with AJFX?", "Funding Pips 23% off · Blue Guardian 40% off · Funded Trader Markets 75% off challenges and 50% off Instant · Next Level Funded 55% off plus Buy 1 Get 1 Free · Earn2Trade 50% off (40% off Access) · Funded Next: same as their current site offer (2nd account 10% off, 3rd 15% off)."],
-  ["How do reward points work?", `You get 1 point for every $${DOLLARS_PER_POINT} you pay for a challenge bought with code AJFX (Funding Pips: 1 point for every $25). A $250 challenge earns 25 points, or 10 points at Funding Pips.`],
+  ["How do reward points work?", `You get 1 point for every $${DOLLARS_PER_POINT} you pay for a challenge bought with code AJFX (Funding Pips and Earn2Trade: 1 point for every $30). A $300 challenge earns 20 points, or 10 points at Funding Pips and Earn2Trade.`],
   ["How do I claim my points?", "After you buy, go to the Rewards page and submit your receipt or order confirmation with the amount you paid. Points are added once it's checked."],
-  ["What can I spend points on?", "Cash them out from your dashboard: 1 point = ₹68 by UPI or bank transfer, or $0.80 in USDT (BEP20). The minimum is 10 points, and payouts are usually sent within 3 working days."],
-  ["How does Refer & earn work?", "Every member gets a personal link on their dashboard. When a friend signs up from your link and earns reward points, you get 10% of their points as a bonus once their receipt is approved. Their points aren't reduced. If a friend earns 50 points, you get 5 points (₹340)."],
+  ["What can I spend points on?", "Cash them out from your dashboard: 1 point = ₹100 by UPI or bank transfer, or $1 in USDT (BEP20). The minimum is 10 points, and payouts are usually sent within 3 working days."],
+  ["How does Refer & earn work?", "Every member gets a personal link on their dashboard. When a friend signs up from your link and earns reward points, you get 10% of their points as a bonus once their receipt is approved. Their points aren't reduced. If a friend earns 50 points, you get 5 points (₹500)."],
   ["Are these prices exact?", `Prices and sale prices come from each firm's website, checked on ${CHECKED}. Sales end and prices change often, so the checkout price is what counts.`],
   ["Is this financial advice?", "No. Prop firm challenges are simulated trading evaluations and most traders don't pass. Only trade with money you can afford to lose and read each firm's full rules before buying."],
 ];

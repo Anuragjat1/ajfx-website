@@ -26,9 +26,9 @@ Almost everything lives in **`firms.js`**:
 - `FIRMS`: every firm's plans, prices, rules, discount (`codeOff`) and FAQ.
 - `link: "#"` on each firm: **put your affiliate link here** so the Buy Now buttons work.
 - `SOCIALS` and `DISCORD`: your Instagram, YouTube, X, Telegram and Discord links.
-- `DOLLARS_PER_POINT`: points rate (1 point per $10; Funding Pips uses `perPoint: 25`).
+- `DOLLARS_PER_POINT`: points rate (1 point per $15; Funding Pips and Earn2Trade use `perPoint: 30`).
 
-Receipts are submitted from **`rewards.html`** by logged-in members and land in `admin.html`. Point value (₹68 / $0.80), minimum payout and payout options are at the top of **`auth.js`**.
+Receipts are submitted from **`rewards.html`** by logged-in members and land in `admin.html`. Point value (₹100 / $1), minimum payout and payout options are at the top of **`auth.js`**.
 
 All styling is in **`styles.css`**. Your photo is `images/profile.jpg`.
 

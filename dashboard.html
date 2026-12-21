@@ -7,7 +7,7 @@
 <meta name="description" content="Your AJFX reward points, receipts and payouts.">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#050507">
-<link rel="stylesheet" href="styles.css?v=59">
+<link rel="stylesheet" href="styles.css?v=60">
 <script id="themeBoot">(function(){var q=new URLSearchParams(location.search).get("theme"),t=q==="off"?"":(["emerald","violet","sunset"].indexOf(q)>-1?q:(localStorage.getItem("ajfx_theme_preview")||"violet"));if(t)document.documentElement.dataset.theme=t;})();</script>
 </head>
 <body class="tf acct-page dashboard-page">
@@ -79,7 +79,7 @@
   <section class="dash-grid">
     <form class="glass redeem" id="rdForm" novalidate>
       <h2 class="card-h">Redeem points</h2>
-      <p class="rate"><b>1 point = ₹68</b> (UPI / bank) · <b>$0.80</b> (USDT BEP20) · minimum <span id="minPts"></span> points</p>
+      <p class="rate"><b>1 point = ₹100</b> (UPI / bank) · <b>$1</b> (USDT BEP20) · minimum <span id="minPts"></span> points</p>
       <div class="fld">
         <label for="rdPts">Points to redeem</label>
         <div class="inline">
@@ -118,7 +118,7 @@
         <div><strong id="rfPts">0</strong><span>points earned</span></div>
         <div><strong id="rfVal">₹0</strong><span>worth</span></div>
       </div>
-      <p class="fine">Example: a friend earns 50 points → you get <b id="refEx">5</b> points (₹340). Your friend needs to sign up from your link and submit their receipt; you're credited when it's approved.</p>
+      <p class="fine">Example: a friend earns 50 points → you get <b id="refEx">5</b> points (₹500). Your friend needs to sign up from your link and submit their receipt; you're credited when it's approved.</p>
     </div>
   </section>
 
@@ -131,9 +131,9 @@
 <footer class="tfoot" id="siteFooter"></footer>
 
 <div class="toast" id="toast">Code <b>AJFX</b> copied ✓</div>
-<script src="firebase-config.js?v=59"></script>
-<script src="auth.js?v=59"></script>
-<script src="firms.js?v=59"></script>
+<script src="firebase-config.js?v=60"></script>
+<script src="auth.js?v=60"></script>
+<script src="firms.js?v=60"></script>
 <script>
   buildNav(); buildFooter(); initFx();
   document.getElementById("demoNote").innerHTML = demoBanner();

@@ -45,8 +45,8 @@ Open your site → **Log in → Create account** (or Continue with Google).
 - You send the money yourself from your UPI app / wallet, then click **Mark paid**. If you **Reject**, the points go back to the member.
 
 ## Settings you can change (in `auth.js`)
-- `POINT_INR = 68` and `POINT_USD = 0.8`: value of one point.
+- `POINT_INR = 100` and `POINT_USD = 1`: value of one point.
 - `MIN_REDEEM = 10`: smallest payout in points. If you change it, change `>= 10` in `firestore.rules` too.
-- `PAYOUTS`: the payout options shown to members. If you change `POINT_INR`, update `points * 68` in `firestore.rules` as well.
+- `PAYOUTS`: the payout options shown to members. If you change `POINT_INR`, update `points * 100` in `firestore.rules` as well.
 
 Receipts are stored as compressed images inside the database (no paid Storage needed). PDFs over 650 KB are refused, so members are asked to send a screenshot instead.
