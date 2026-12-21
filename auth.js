@@ -213,8 +213,11 @@ const AJ = (() => {
         if (path === "/spin/credit") { s.spins[body.key].credited = true; save(s); return { ok: true }; }
       },
       watchPropPayouts(cb) { return subs(() => cb(S().pp.filter(p => p.uid === user?.uid))); },
-      async addPropPayout(d) { const s = S(); s.pp.push({ ...d, id: id(), uid: user.uid, name: user.name, email: user.email, created: Date.now() }); save(s); },
-      async deletePropPayout(pid) { const s = S(); s.pp = s.pp.filter(p => p.id !== pid); save(s); },
+      async addPropPayout(d) { const s = S(); s.pp.push({ ...d, id: id(), uid: user.uid, name: user.name, email: user.email, status: "pending", created: Date.now() }); save(s); },
+      async deletePropPayout(pid) { const s = S(); s.pp = s.pp.filter(p => p.id !== pid); s.ver ||= {}; delete s.ver[pid]; save(s); },
+      async reviewPropPayout(p, status) { const s = S(); const q = s.pp.find(x => x.id === p.id); Object.assign(q, { status, reviewed: Date.now() }); s.ver ||= {};
+        if (status === "approved") s.ver[p.id] = { id: p.id, uid: q.uid, name: q.name, firm: q.firm, firmName: q.firmName, amount: q.amount, paidOn: q.paidOn, img: q.img, approved: Date.now() }; else delete s.ver[p.id]; save(s); },
+      async verifiedPayouts(uid) { return Object.values(S().ver || {}).filter(v => v.uid === uid); },
       async allPropPayouts() { return S().pp; },
       async redeem(d) {
         const s = S(); const t = totals(s.claims.filter(c => c.uid === user.uid), s.reds.filter(r => r.uid === user.uid), s.refs.filter(r => r.uid === user.uid), s.adjs.filter(r => r.uid === user.uid));
@@ -316,8 +319,16 @@ const AJ = (() => {
         await b.commit();
       }),
       watchPropPayouts(cb) { return db.collection("propPayouts").where("uid", "==", user.uid).onSnapshot(s => cb(rows(s)), e => { console.warn(e); cb([]); }); },
-      addPropPayout: wrap(async d => { await db.collection("propPayouts").add({ ...d, uid: user.uid, name: user.name, email: user.email, created: FV.serverTimestamp() }); }),
-      deletePropPayout: wrap(async pid => { await db.collection("propPayouts").doc(pid).delete(); }),
+      addPropPayout: wrap(async d => { await db.collection("propPayouts").add({ ...d, uid: user.uid, name: user.name, email: user.email, status: "pending", created: FV.serverTimestamp() }); }),
+      deletePropPayout: wrap(async pid => { const b = db.batch(); b.delete(db.collection("propPayouts").doc(pid)); b.delete(db.collection("verified").doc(pid)); await b.commit(); }),
+      reviewPropPayout: wrap(async (p, status) => {
+        const b = db.batch();
+        b.update(db.collection("propPayouts").doc(p.id), { status, reviewed: FV.serverTimestamp() });
+        if (status === "approved") b.set(db.collection("verified").doc(p.id), { uid: p.uid, name: p.name || "", firm: p.firm, firmName: p.firmName, amount: +p.amount, paidOn: p.paidOn, img: p.img, approved: FV.serverTimestamp() });
+        else b.delete(db.collection("verified").doc(p.id));
+        await b.commit();
+      }),
+      verifiedPayouts: wrap(async uid => rows(await db.collection("verified").where("uid", "==", uid).limit(500).get()).map(v => ({ ...v, approved: ms(v.approved) }))),
       allPropPayouts: wrap(async () => rows(await db.collection("propPayouts").orderBy("created", "desc").limit(200).get())),
       allLeads: wrap(async () => rows(await db.collection("leads").orderBy("at", "desc").limit(5000).get()).map(x => ({ ...x, at: ms(x.at) }))),
       spinCall: wrap(async (path, body) => {
@@ -363,7 +374,7 @@ const AJ = (() => {
     saveGiveaway: (d, gid) => { try { return impl.saveGiveaway(checkGiveaway(d), gid); } catch (e) { return Promise.reject(e); } },
     setGiveaway: (gid, p) => impl.setGiveaway(gid, p), deleteGiveaway: gid => impl.deleteGiveaway(gid), setRedeem: (i, p, cert) => impl.setRedeem(i, p, cert),
     allLeads: () => impl.allLeads(), spin: () => impl.spinCall("/spin"), mySpin: () => impl.spinCall("/spin/me"), allSpins: () => impl.spinCall("/spin/list"), creditSpin: key => impl.spinCall("/spin/credit", { key }),
-    watchPropPayouts: cb => impl.watchPropPayouts(cb), deletePropPayout: i => impl.deletePropPayout(i), allPropPayouts: () => impl.allPropPayouts(),
+    watchPropPayouts: cb => impl.watchPropPayouts(cb), deletePropPayout: i => impl.deletePropPayout(i), allPropPayouts: () => impl.allPropPayouts(), reviewPropPayout: (p, st) => impl.reviewPropPayout(p, st), verifiedPayouts: u => impl.verifiedPayouts(u),
     addPropPayout: d => { try { return impl.addPropPayout(checkPropPayout(d)); } catch (e) { return Promise.reject(e); } },
   };
 })();

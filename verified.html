@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Verified Prop Firm Payouts · AJFX</title>
+<meta name="description" content="Prop firm payouts checked and verified by AJFX.">
+<meta name="theme-color" content="#050507">
+<link rel="stylesheet" href="styles.css?v=64">
+<script id="themeBoot">(function(){var q=new URLSearchParams(location.search).get("theme"),t=q==="off"?"":(["emerald","violet","sunset"].indexOf(q)>-1?q:(localStorage.getItem("ajfx_theme_preview")||"violet"));if(t)document.documentElement.dataset.theme=t;})();</script>
+</head>
+<body class="tf acct-page">
+<div class="bg"><div class="orb a"></div><div class="orb b"></div><div class="orb c"></div></div>
+<div class="grain"></div>
+
+<header class="topnav">
+  <div class="topnav-in">
+    <a class="brand" href="index.html" style="text-decoration:none">AJ<span>FX</span></a>
+    <nav class="nav">
+      <div class="dd">
+        <button class="dd-btn">Prop firms <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2.5 4.5L6 8l3.5-3.5"/></svg></button>
+        <div class="dd-menu" id="firmMenu"></div>
+      </div>
+      <a href="tools.html">Tools</a>
+      <a href="index.html#how">How it works</a>
+      <a href="rewards.html">Rewards</a>
+      <a href="faq.html">FAQ</a>
+    </nav>
+    <div class="nav-r">
+      <button class="nav-link" onclick="copyCode()">Copy code</button>
+      <a class="btn sm" href="index.html#firms">Get funded</a>
+    </div>
+  </div>
+</header>
+
+<div class="wrap">
+  <section class="vp" id="vp"><div class="empty"><b>Loading verified payouts…</b></div></section>
+</div>
+
+<footer class="tfoot" id="siteFooter"></footer>
+<div class="vp-lb" id="vpLb" hidden role="dialog" aria-modal="true" aria-label="Payout proof">
+  <button class="vp-lb-x" aria-label="Close">×</button><button class="vp-lb-nav prev" aria-label="Previous">‹</button><button class="vp-lb-nav next" aria-label="Next">›</button>
+  <figure><img id="vpLbImg" alt=""><figcaption id="vpLbCap"></figcaption></figure>
+</div>
+<div class="toast" id="toast">Code <b>AJFX</b> copied ✓</div>
+<script src="firebase-config.js?v=64"></script>
+<script src="auth.js?v=64"></script>
+<script src="firms.js?v=64"></script>
+<script src="cert.js?v=64"></script>
+<script>
+  buildNav(); buildFooter(); initFx();
+  const $ = id => document.getElementById(id), uid = (new URLSearchParams(location.search).get("u") || "").replace(/[^\w-]/g, "").slice(0, 64);
+  (async () => {
+    const box = $("vp");
+    if (!uid) { box.innerHTML = `<div class="empty"><b>No trader picked</b><span>Open a member's verified payouts link to see their payouts.</span></div>`; return; }
+    let list = [];
+    try { await AJ.ready; list = await AJ.verifiedPayouts(uid); } catch (e) { box.innerHTML = `<div class="empty"><b>Couldn't load payouts</b><span>${esc(e.message)}</span></div>`; return; }
+    if (!list.length) { box.innerHTML = `<div class="empty"><b>No verified payouts yet</b><span>This trader has no payouts verified by AJFX yet.</span></div>`; return; }
+    list.sort((a, b) => (b.paidOn || "").localeCompare(a.paidOn || ""));
+    const name = list[0].name || "AJFX trader", d = allTimeFor(name, uid, list);
+    document.title = `${name}: ${d.total} in verified prop firm payouts · AJFX`;
+    box.innerHTML = `
+      <div class="vp-head">
+        <div class="vp-who">
+          <span class="vf-tag">✓ Verified by AJFX</span>
+          <h1>${esc(name)}</h1>
+          <p class="tag">Every payout on this page was checked by hand by AJFX against the trader's proof.</p>
+          <div class="vp-stats"><div><strong>${d.total}</strong><span>Total paid out</span></div><div><strong>${d.count}</strong><span>Verified payout${d.count > 1 ? "s" : ""}</span></div><div><strong>${d.firms.length}</strong><span>Prop firm${d.firms.length > 1 ? "s" : ""}</span></div></div>
+        </div>
+        <div class="vp-cert"><a href="#" data-view="cert"><img id="vpCert" alt="All-time verified payouts certificate for ${esc(name)}"></a><small>All-time verified payouts certificate · tap to view full size</small></div>
+      </div>
+      <h2 class="vp-h">Every verified payout <small>${d.count} payout${d.count > 1 ? "s" : ""} · tap any one to see the full proof</small></h2>
+      <div class="pp-grid">${list.map(p => { const f = FIRMS.find(x => x.id === p.firm);
+        return `<div class="pp-card"><a href="#" class="pp-img" data-view="${esc(p.id)}"><img src="${esc(p.img)}" alt="${esc(p.firmName)} payout of ${fmtUSD(p.amount)}" loading="lazy"></a>
+          <div class="pp-meta"><span class="pp-firm">${f ? `<span class="mi">${logoTag(f, "", true)}</span>` : ""}<b>${esc(p.firmName)}</b></span><strong>${fmtUSD(p.amount)}</strong>
+          <small>${fmtDate(Date.parse(p.paidOn))} · <span class="vf-ok">✓ Verified</span></small></div></div>`; }).join("")}</div>
+      <div class="glass vp-cta"><div><h3>Get funded like ${esc(name.split(" ")[0])}</h3><p>Use code <b>AJFX</b> for up to 75% off prop firm challenges and earn reward points on every account.</p></div><a class="btn" href="index.html#firms">See prop firm codes</a></div>`;
+    let certSrc = "";
+    allTimeImage(d, 0.9).then(src => { certSrc = src; $("vpCert").src = src; });
+    /* full-size viewer: the all-time certificate first, then every payout */
+    const items = () => [{ src: certSrc, cap: `${esc(name)} · all-time verified payouts: <b>${d.total}</b>` }, ...list.map(p => ({ src: p.img, cap: `${esc(p.firmName)} · <b>${fmtUSD(p.amount)}</b> · ${fmtDate(Date.parse(p.paidOn))} · <span class="vf-ok">✓ Verified by AJFX</span>` }))];
+    let at = 0;
+    const show = i => { const it = items(); at = (i + it.length) % it.length; $("vpLbImg").src = it[at].src; $("vpLbCap").innerHTML = it[at].cap; $("vpLb").hidden = false; document.body.style.overflow = "hidden"; };
+    const hide = () => { $("vpLb").hidden = true; document.body.style.overflow = ""; };
+    box.addEventListener("click", e => { const v = e.target.closest("[data-view]"); if (!v) return; e.preventDefault(); show(v.dataset.view === "cert" ? 0 : 1 + list.findIndex(x => x.id === v.dataset.view)); });
+    $("vpLb").onclick = e => { if (e.target.closest(".prev")) show(at - 1); else if (e.target.closest(".next")) show(at + 1); else if (e.target.closest(".vp-lb-x") || e.target.id === "vpLb") hide(); };
+    addEventListener("keydown", e => { if ($("vpLb").hidden) return; if (e.key === "Escape") hide(); if (e.key === "ArrowLeft") show(at - 1); if (e.key === "ArrowRight") show(at + 1); });
+  })();
+</script>
+</body>
+</html>

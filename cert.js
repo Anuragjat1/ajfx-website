@@ -373,3 +373,122 @@ async function downloadCert(r) {
   const a = document.createElement("a"); a.href = await certImage(r, 0.95); a.download = certNo(r) + "-payout-certificate.jpg";
   document.body.appendChild(a); a.click(); a.remove();
 }
+
+/* =====================================================================
+   All-time verified payouts certificate (sum of a member's approved
+   prop firm payouts). d = { name, total, count, firms:[{name, amount}], since, until, no, link }
+   ===================================================================== */
+function allTimeDraw(c, style, d) {
+  c.width = CERT_W; c.height = CERT_H;
+  const x = c.getContext("2d"); x.textBaseline = "alphabetic";
+  const F = (w, s, fam = "CInter") => `${w} ${s}px ${fam}, Inter, system-ui, sans-serif`;
+  const text = (t, X, Y, font, color, align = "left", ls = 0) => { x.font = font; x.fillStyle = color; x.textAlign = align; if ("letterSpacing" in x) x.letterSpacing = ls + "px"; x.fillText(t, X, Y); if ("letterSpacing" in x) x.letterSpacing = "0px"; };
+  const rr = (X, Y, W, H, r) => { x.beginPath(); x.roundRect(X, Y, W, H, r); };
+  const fit = (t, max, w, size, fam) => { let s = size; x.font = F(w, s, fam); while (x.measureText(t).width > max && s > 18) { s -= 2; x.font = F(w, s, fam); } return s; };
+  const firms = [...d.firms].sort((a, b) => b.amount - a.amount), top = firms.slice(0, 4), more = firms.length - top.length;
+  const usd = n => "$" + Math.round(n).toLocaleString("en-US");
+  const logo = (X, Y, s, c2 = "#a58bff") => { text("AJ", X, Y, F(900, s), "#ece9f5"); x.font = F(900, s); text("FX", X + x.measureText("AJ").width, Y, F(900, s), c2); };
+  const seal = (X, Y, R, ink, ring) => {
+    x.save(); x.translate(X, Y);
+    x.beginPath(); x.arc(0, 0, R, 0, Math.PI * 2); x.fillStyle = ring; x.fill();
+    x.beginPath(); x.arc(0, 0, R - 10, 0, Math.PI * 2); x.strokeStyle = ink; x.lineWidth = 2; x.stroke();
+    const word = R < 80 ? "VERIFIED • AJFX • VERIFIED • AJFX • " : "VERIFIED BY AJFX • VERIFIED BY AJFX • "; x.font = F(700, R < 80 ? 12 : 15, "CMono"); x.fillStyle = ink; x.textAlign = "center";
+    [...word].forEach((ch, i) => { x.save(); x.rotate(i * (Math.PI * 2 / word.length)); x.fillText(ch, 0, -R + (R < 80 ? 24 : 30)); x.restore(); });
+    x.strokeStyle = ink; x.lineWidth = 7; x.lineCap = "round"; x.lineJoin = "round"; x.beginPath(); x.moveTo(-24, 2); x.lineTo(-6, 20); x.lineTo(26, -16); x.stroke();
+    x.restore();
+  };
+  const metalBg = () => { const bg = x.createRadialGradient(800, 420, 100, 800, 500, 1000); bg.addColorStop(0, "#26232f"); bg.addColorStop(1, "#08070b"); x.fillStyle = bg; x.fillRect(0, 0, CERT_W, CERT_H); };
+  const gold = (X0, Y0, X1, Y1) => { const g = x.createLinearGradient(X0, Y0, X1, Y1); g.addColorStop(0, "#f6e2a6"); g.addColorStop(.35, "#c79a45"); g.addColorStop(.6, "#fff0c2"); g.addColorStop(1, "#a97b2c"); return g; };
+
+  if (style === "metal") { // A: full-frame black metal card
+    const W = CERT_W, H = CERT_H, P = 90;
+    const mg = x.createLinearGradient(0, 0, W, H); mg.addColorStop(0, "#2e2d34"); mg.addColorStop(.42, "#131217"); mg.addColorStop(.58, "#1c1b21"); mg.addColorStop(1, "#09090c"); x.fillStyle = mg; x.fillRect(0, 0, W, H);
+    for (let Y = 0; Y < H; Y += 3) { x.fillStyle = `rgba(255,255,255,${(Math.sin(Y * 12.9898) * 43758.5453 % 1 + 1) % 1 * .028})`; x.fillRect(0, Y, W, 1); }
+    const sheen = x.createLinearGradient(0, 0, W, H); sheen.addColorStop(.25, "rgba(255,255,255,0)"); sheen.addColorStop(.4, "rgba(255,255,255,.06)"); sheen.addColorStop(.55, "rgba(255,255,255,0)"); x.fillStyle = sheen; x.fillRect(0, 0, W, H);
+    rr(26, 26, W - 52, H - 52, 46); x.strokeStyle = gold(0, 0, W, H); x.lineWidth = 3; x.stroke();
+    logo(P, 150, 64);
+    text("ALL-TIME VERIFIED PAYOUTS", W - P, 140, F(400, 24, "CMono"), "#e6cf8e", "right", 6);
+    // chip + contactless
+    const cg = x.createLinearGradient(P, 210, P + 140, 320); cg.addColorStop(0, "#e8d28f"); cg.addColorStop(.5, "#b8954a"); cg.addColorStop(1, "#f0dfa6");
+    rr(P, 210, 140, 106, 18); x.fillStyle = cg; x.fill(); x.strokeStyle = "rgba(60,40,0,.45)"; x.lineWidth = 2;
+    [[P, 247, P + 140, 247], [P, 280, P + 140, 280], [P + 70, 210, P + 70, 247], [P + 70, 280, P + 70, 316]].forEach(([a1, b1, c1, e1]) => { x.beginPath(); x.moveTo(a1, b1); x.lineTo(c1, e1); x.stroke(); });
+    x.strokeStyle = "rgba(255,255,255,.5)"; x.lineWidth = 4; for (let i = 0; i < 3; i++) { x.beginPath(); x.arc(P + 182, 263, 18 + i * 14, -0.7, 0.7); x.stroke(); }
+    const emb = (t, X, Y, f, al = "left", ls = 3) => { text(t, X + 2, Y + 3, f, "rgba(0,0,0,.75)", al, ls); const eg = x.createLinearGradient(0, Y - 140, 0, Y); eg.addColorStop(0, "#ffffff"); eg.addColorStop(1, "#9c98a8"); text(t, X, Y, f, eg, al, ls); };
+    text("TOTAL PAID BY PROP FIRMS", P, 400, F(400, 22, "CMono"), "rgba(255,255,255,.5)", "left", 5);
+    emb(d.total, P, 560, F(900, fit(d.total, 1000, 900, 180)), "left", 1);
+    emb(d.name.toUpperCase(), P, 650, F(700, fit(d.name.toUpperCase(), 900, 700, 48)), "left", 5);
+    text(`${d.count} VERIFIED PAYOUT${d.count === 1 ? "" : "S"} · ${firms.length} PROP FIRM${firms.length === 1 ? "" : "S"}${d.since ? ` · ${d.since.toUpperCase()}${d.until !== d.since ? " – " + d.until.toUpperCase() : ""}` : ""}`, P, 702, F(400, 21, "CMono"), "rgba(255,255,255,.55)", "left", 2);
+    seal(W - P - 125, 455, 125, "#3d2a00", gold(W - P - 250, 330, W - P, 580));
+    x.fillStyle = "rgba(255,255,255,.12)"; x.fillRect(P, 752, W - 2 * P, 2);
+    const cols = top.concat(more ? [{ name: `+${more} more`, amount: firms.slice(4).reduce((a2, f) => a2 + f.amount, 0) }] : []), colW = 1040 / Math.max(cols.length, 1);
+    cols.forEach((f, i) => { const X = P + i * colW; text(f.name.toUpperCase(), X, 810, F(400, 17, "CMono"), "rgba(255,255,255,.5)", "left", 2); text(usd(f.amount), X, 856, F(800, fit(usd(f.amount), colW - 24, 800, 36)), "#f1edf9"); });
+    text("Anurag Jat", W - P, 862, F(400, 66, "CSerif"), "#ffffff", "right");
+    x.fillStyle = "rgba(230,207,142,.55)"; x.fillRect(W - P - 330, 884, 330, 1.5);
+    text("FOUNDER & CEO, AJFX", W - P, 920, F(400, 18, "CMono"), "#e6cf8e", "right", 4);
+  }
+
+  else if (style === "plaque") { // B: hall-of-fame plaque, gold on black
+    x.fillStyle = "#0a0908"; x.fillRect(0, 0, CERT_W, CERT_H);
+    const glow = x.createRadialGradient(800, 380, 50, 800, 380, 800); glow.addColorStop(0, "rgba(199,154,69,.18)"); glow.addColorStop(1, "rgba(0,0,0,0)"); x.fillStyle = glow; x.fillRect(0, 0, CERT_W, CERT_H);
+    const G = gold(0, 0, CERT_W, CERT_H);
+    x.strokeStyle = G; x.lineWidth = 4; x.strokeRect(46, 46, CERT_W - 92, CERT_H - 92); x.lineWidth = 1.5; x.strokeRect(64, 64, CERT_W - 128, CERT_H - 128);
+    logo(110, 150, 46, "#d9b765");
+    text("HALL OF FAME", CERT_W - 110, 146, F(400, 22, "CMono"), "#e6cf8e", "right", 8);
+    text("Certificate of Verified Payouts", 800, 250, F(400, 62, "CSerif"), "#f3e6c4", "center");
+    text("This certifies that", 800, 320, F(500, 26), "rgba(243,230,196,.6)", "center");
+    text(d.name, 800, 410, F(900, fit(d.name, 1100, 900, 84)), "#fff", "center", -1);
+    text("has been paid a verified total of", 800, 470, F(500, 26), "rgba(243,230,196,.6)", "center");
+    const s = fit(d.total, 1000, 900, 140); text(d.total, 800, 620, F(900, s), gold(500, 500, 1100, 640), "center", -2);
+    text(`by ${firms.length} prop firm${firms.length === 1 ? "" : "s"} across ${d.count} payout${d.count === 1 ? "" : "s"}, ${d.since} – ${d.until}`, 800, 675, F(500, 26), "rgba(243,230,196,.7)", "center");
+    const rows = top.concat(more ? [{ name: `+${more} more`, amount: firms.slice(4).reduce((a, f) => a + f.amount, 0) }] : []);
+    const W = 1100, X0 = 800 - W / 2, cw = W / rows.length;
+    x.fillStyle = "rgba(230,207,142,.25)"; x.fillRect(X0, 720, W, 1.5);
+    rows.forEach((f, i) => { const X = X0 + cw * i + cw / 2; text(f.name.toUpperCase(), X, 765, F(400, 16, "CMono"), "rgba(243,230,196,.55)", "center", 2); text(usd(f.amount), X, 800, F(800, fit(usd(f.amount), cw - 24, 800, 28)), "#f3e6c4", "center"); });
+    x.fillStyle = "rgba(230,207,142,.25)"; x.fillRect(X0, 828, W, 1.5);
+    seal(205, 852, 66, "#3d2a00", gold(139, 786, 271, 918));
+    text("Anurag Jat", CERT_W - 230, 872, F(400, 50, "CSerif"), "#f3e6c4", "center");
+    x.fillStyle = "rgba(230,207,142,.5)"; x.fillRect(CERT_W - 360, 886, 260, 1.5);
+    text("FOUNDER, AJFX", CERT_W - 230, 912, F(400, 14, "CMono"), "rgba(243,230,196,.55)", "center", 3);
+    text(d.link, 800, 885, F(400, 19, "CMono"), "rgba(243,230,196,.55)", "center", 1);
+    text(d.no, 800, 914, F(400, 14, "CMono"), "rgba(243,230,196,.35)", "center", 3);
+  }
+
+  else if (style === "stats") { // C: violet stat sheet with a bar per firm
+    x.fillStyle = "#07060c"; x.fillRect(0, 0, CERT_W, CERT_H);
+    [[220, 160, 640, "rgba(124,77,255,.40)"], [1420, 880, 720, "rgba(183,156,255,.20)"]].forEach(([X, Y, R, col]) => { const g = x.createRadialGradient(X, Y, 0, X, Y, R); g.addColorStop(0, col); g.addColorStop(1, "rgba(0,0,0,0)"); x.fillStyle = g; x.fillRect(0, 0, CERT_W, CERT_H); });
+    rr(60, 60, CERT_W - 120, CERT_H - 120, 40); x.fillStyle = "rgba(255,255,255,.045)"; x.fill(); x.strokeStyle = "rgba(255,255,255,.16)"; x.lineWidth = 2; x.stroke();
+    logo(130, 165, 52);
+    rr(CERT_W - 520, 118, 390, 58, 29); x.fillStyle = "rgba(74,222,128,.12)"; x.fill(); x.strokeStyle = "rgba(74,222,128,.5)"; x.stroke();
+    text("✓  VERIFIED PAYOUTS", CERT_W - 325, 156, F(700, 20, "CMono"), "#86efac", "center", 3);
+    text("ALL-TIME TOTAL", 130, 290, F(400, 20, "CMono"), "rgba(255,255,255,.5)", "left", 4);
+    const s = fit(d.total, 720, 900, 150); const tg = x.createLinearGradient(130, 0, 850, 0); tg.addColorStop(0, "#ffffff"); tg.addColorStop(1, "#b79cff");
+    text(d.total, 130, 430, F(900, s), tg, "left", -3);
+    text(d.name, 130, 510, F(800, fit(d.name, 680, 800, 52)), "#fff");
+    text(`${d.count} payouts · ${firms.length} prop firm${firms.length === 1 ? "" : "s"} · ${d.since} – ${d.until}`, 130, 560, F(500, 26), "rgba(255,255,255,.6)");
+    const max = Math.max(...firms.map(f => f.amount), 1), BX = 900, BW = 560;
+    text("BY PROP FIRM", BX, 290, F(400, 20, "CMono"), "rgba(255,255,255,.5)", "left", 4);
+    const rows = top.concat(more ? [{ name: `+${more} more`, amount: firms.slice(4).reduce((a, f) => a + f.amount, 0) }] : []);
+    rows.forEach((f, i) => { const Y = 340 + i * 58; text(f.name, BX, Y, F(700, 22), "#fff"); text(usd(f.amount), BX + BW, Y, F(800, 22), "#d9ccff", "right");
+      rr(BX, Y + 12, BW, 10, 5); x.fillStyle = "rgba(255,255,255,.08)"; x.fill(); rr(BX, Y + 12, Math.max(12, BW * f.amount / max), 10, 5); const bg2 = x.createLinearGradient(BX, 0, BX + BW, 0); bg2.addColorStop(0, "#7c4dff"); bg2.addColorStop(1, "#b79cff"); x.fillStyle = bg2; x.fill(); });
+    x.fillStyle = "rgba(255,255,255,.12)"; x.fillRect(130, 680, CERT_W - 260, 2);
+    [["CERTIFICATE NO.", d.no, 130], ["VERIFY AT", d.link, 520]].forEach(([k, v, X]) => { text(k, X, 740, F(400, 17, "CMono"), "rgba(255,255,255,.45)", "left", 2); text(v, X, 782, F(700, fit(v, 620, 700, 26)), "#fff"); });
+    text("Anurag Jat", CERT_W - 130, 770, F(400, 58, "CSerif"), "#fff", "right");
+    text("Every payout above was checked by hand by AJFX.", 800, 880, F(500, 22), "rgba(255,255,255,.45)", "center");
+  }
+}
+async function drawAllTime(c, style, d) { await certFonts(); allTimeDraw(c, style, d); return c; }
+
+/* The all-time certificate design (change after the owner picks one). */
+const ALLTIME_STYLE = "metal"; // chosen: full-frame black metal card
+const verifiedLink = uid => location.origin.replace(/^https?:\/\//, "") + "/verified.html?u=" + uid;
+function allTimeFor(name, uid, list) {
+  const by = {}; list.forEach(p => { by[p.firmName] = (by[p.firmName] || 0) + (+p.amount || 0); });
+  const days = list.map(p => p.paidOn).filter(Boolean).sort();
+  const mon = s => new Date(s + "T12:00:00").toLocaleString("en-US", { month: "short", year: "numeric" });
+  const total = list.reduce((a, p) => a + (+p.amount || 0), 0);
+  return { name: String(name || "AJFX member").trim(), total: "$" + Math.round(total).toLocaleString("en-US"), count: list.length,
+    firms: Object.entries(by).map(([name, amount]) => ({ name, amount })), since: days.length ? mon(days[0]) : "", until: days.length ? mon(days[days.length - 1]) : "",
+    no: "AJFX-ALL-" + String(uid).slice(0, 6).toUpperCase(), link: verifiedLink(uid) };
+}
+async function allTimeImage(d, q = 0.92) { const c = document.createElement("canvas"); await drawAllTime(c, ALLTIME_STYLE, d); return c.toDataURL("image/jpeg", q); }
+async function downloadAllTime(d) { const a = document.createElement("a"); a.href = await allTimeImage(d, 0.95); a.download = d.no + "-all-time-payouts.jpg"; document.body.appendChild(a); a.click(); a.remove(); }

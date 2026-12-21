@@ -101,7 +101,8 @@ service cloud.firestore {
     match /propPayouts/{id} {
       allow read: if isAdmin() || (signedIn() && resource.data.uid == me());
       allow create: if signedIn()
-        && request.resource.data.keys().hasOnly(['uid','name','email','firm','firmName','amount','paidOn','img','created'])
+        && request.resource.data.keys().hasOnly(['uid','name','email','firm','firmName','amount','paidOn','img','status','created'])
+        && request.resource.data.status == 'pending'
         && request.resource.data.uid == me()
         && request.resource.data.email == request.auth.token.email
         && str(request.resource.data.firmName, 2, 40) && str(request.resource.data.firm, 1, 30)
@@ -109,7 +110,17 @@ service cloud.firestore {
         && str(request.resource.data.paidOn, 10, 10)
         && str(request.resource.data.img, 20, 950000) && request.resource.data.img.matches('^data:image/.*')
         && request.resource.data.created == request.time;
-      allow update: if false;
+      // only the admin reviews: approve or reject
+      allow update: if isAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'reviewed'])
+        && request.resource.data.status in ['approved', 'rejected'];
+      allow delete: if isAdmin() || (signedIn() && resource.data.uid == me());
+    }
+
+    // Public copies of approved prop firm payouts, for each member's "verified payouts" link.
+    // Written only by the admin on approval (no email in them). Anyone can view.
+    match /verified/{id} {
+      allow read: if true;
+      allow create, update: if isAdmin();
       allow delete: if isAdmin() || (signedIn() && resource.data.uid == me());
     }
 

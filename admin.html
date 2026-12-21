@@ -7,7 +7,7 @@
 <meta name="description" content="AJFX rewards admin.">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#050507">
-<link rel="stylesheet" href="styles.css?v=63">
+<link rel="stylesheet" href="styles.css?v=64">
 <script id="themeBoot">(function(){var q=new URLSearchParams(location.search).get("theme"),t=q==="off"?"":(["emerald","violet","sunset"].indexOf(q)>-1?q:(localStorage.getItem("ajfx_theme_preview")||"violet"));if(t)document.documentElement.dataset.theme=t;})();</script>
 </head>
 <body class="tf acct-page admin-page">
@@ -62,7 +62,7 @@
         <button data-t="done">History</button>
         <button data-t="leads">Giveaway emails</button>
         <button data-t="spins">Spin & Win</button>
-        <button data-t="pp">Prop payouts</button>
+        <button data-t="pp">Prop payouts <em id="tPP" hidden>0</em></button>
         <button data-t="bio">Bio stats</button>
       </div>
       <div id="adTools"></div>
@@ -78,11 +78,11 @@
 <footer class="tfoot" id="siteFooter"></footer>
 
 <div class="toast" id="toast">Code <b>AJFX</b> copied ✓</div>
-<script src="firebase-config.js?v=63"></script>
-<script src="auth.js?v=63"></script>
-<script src="firms.js?v=63"></script>
-<script src="bio-stats.js?v=63"></script>
-<script src="cert.js?v=63"></script>
+<script src="firebase-config.js?v=64"></script>
+<script src="auth.js?v=64"></script>
+<script src="firms.js?v=64"></script>
+<script src="bio-stats.js?v=64"></script>
+<script src="cert.js?v=64"></script>
 <script>
   buildNav(); buildFooter(); initFx();
   document.getElementById("demoNote").innerHTML = AJ.LIVE ? "" : `<div class="demo-note"><b>Demo mode</b> Anyone can open this page in demo mode. Once Firebase is connected, only admin accounts can.</div>`;
@@ -220,10 +220,19 @@
       }
     } else if (tab === "pp") {
       h = ppList === null ? `<div class="empty"><b>Loading prop firm payouts…</b></div>` : ppErr ? `<div class="empty"><b>Couldn't load payouts</b><span>${esc(ppErr)}</span></div>`
-        : ppList.length ? `<div class="pp-tot" style="margin-bottom:14px"><span>Members' prop firm payouts</span><strong>${fmtUSD(ppList.reduce((a, p) => a + (+p.amount || 0), 0))}</strong><small>${ppList.length} uploaded</small></div>
-          <div class="pp-grid">${ppList.map(p => `<div class="pp-card"><a href="#" class="pp-img" data-ppv="${esc(p.id)}"><img src="${esc(p.img)}" alt="" loading="lazy"></a>
+        : ppList.length ? (() => {
+          const st = p => p.status || "pending", order = { pending: 0, approved: 1, rejected: 2 };
+          const shown = ppList.filter(p => ppFilter === "all" || st(p) === ppFilter).sort((a, b) => order[st(a)] - order[st(b)] || b.created - a.created);
+          const n = k => ppList.filter(p => st(p) === k).length, ok = ppList.filter(p => st(p) === "approved");
+          return `<div class="lead-bar"><div class="pp-tot"><span>Verified prop firm payouts</span><strong>${fmtUSD(ok.reduce((a, p) => a + (+p.amount || 0), 0))}</strong><small>${ok.length} approved</small></div>
+            <div class="seg pp-filt">${[["pending", "To review"], ["approved", "Approved"], ["rejected", "Rejected"], ["all", "All"]].map(([k, l]) => `<button type="button" data-ppf="${k}" class="${ppFilter === k ? "on" : ""}">${l} <em>${k === "all" ? ppList.length : n(k)}</em></button>`).join("")}</div></div>
+          ${shown.length ? `<div class="pp-grid">${shown.map(p => `<div class="pp-card pp-${st(p)}"><a href="#" class="pp-img" data-ppv="${esc(p.id)}"><img src="${esc(p.img)}" alt="" loading="lazy"></a>
             <div class="pp-meta"><b>${esc(p.name || "Member")}</b><small>${esc(p.email || "")}</small><span class="pp-firm"><b>${esc(p.firmName)}</b></span><strong>${fmtUSD(p.amount)}</strong>
-            <small>Paid ${fmtDate(Date.parse(p.paidOn))} · added ${fmtDate(p.created)}</small><button class="linkbtn" type="button" data-ppd="${esc(p.id)}">Delete</button></div></div>`).join("")}</div>`
+            <small>Paid ${fmtDate(Date.parse(p.paidOn))} · added ${fmtDate(p.created)}</small>
+            <div class="pp-rev">${st(p) === "pending" ? `<button class="btn sm" type="button" data-ppa="${esc(p.id)}">Approve</button><button class="btn ghost sm" type="button" data-ppr="${esc(p.id)}">Reject</button>`
+              : `${statusChip(st(p))}<button class="linkbtn" type="button" data-${st(p) === "approved" ? "ppr" : "ppa"}="${esc(p.id)}">${st(p) === "approved" ? "Undo approval" : "Approve instead"}</button>`}</div>
+            <button class="linkbtn" type="button" data-ppd="${esc(p.id)}">Delete</button></div></div>`).join("")}</div>`
+            : `<div class="empty"><b>${ppFilter === "pending" ? "All caught up" : "Nothing here"}</b><span>${ppFilter === "pending" ? "No payouts waiting for review." : ""}</span></div>`}`; })()
         : `<div class="empty"><b>No prop firm payouts yet</b><span>When members add their prop firm payouts on their dashboard, they show here.</span></div>`;
     } else if (tab === "bio") {
       h = bioEv === null ? `<div class="empty"><b>Loading bio stats…</b></div>` : bioErr ? `<div class="empty"><b>Couldn't load bio stats</b><span>${esc(bioErr)}</span></div>` : bioStatsHtml(bioEv, bioDays);
@@ -279,7 +288,16 @@
   }
   let mbNote = { cls: "", t: "" };
   /* ---------- bio stats (bio.anuragjat.com) ---------- */
-  let ppList = null, ppErr = "";
+  let ppList = null, ppErr = "", ppFilter = "pending";
+  $("adBody").addEventListener("click", async e => {
+    const f = e.target.closest("[data-ppf]"); if (f) { ppFilter = f.dataset.ppf; paintBody(); return; }
+    const t = e.target.closest("[data-ppa],[data-ppr]"); if (!t) return;
+    const ok = !!t.dataset.ppa, p = ppList.find(x => x.id === (t.dataset.ppa || t.dataset.ppr)); if (!p) return;
+    if (!ok && !confirm(`Reject this ${p.firmName} payout from ${p.name || p.email}? It won't show on their wall.`)) return;
+    t.disabled = true;
+    try { await AJ.reviewPropPayout(p, ok ? "approved" : "rejected"); p.status = ok ? "approved" : "rejected"; ppTab(); paintBody(); } catch (err) { alert(err.message); t.disabled = false; }
+  });
+  const ppTab = () => { const n = (ppList || []).filter(p => (p.status || "pending") === "pending").length; $("tPP").textContent = n; $("tPP").hidden = !n; };
   /* ---------- giveaway pop-up emails + Spin & Win ---------- */
   let leadList = null, leadErr = "", leadMonth = "", leadWin = null, spinList = null, spinErr = "";
   const monthName = m => new Date(m + "-01T12:00:00").toLocaleString("en-IN", { month: "long", year: "numeric" });
@@ -310,7 +328,7 @@
       t.disabled = true; for (const x of owe) { try { await creditSpin(x); } catch (err) { alert(err.message); break; } } paintBody();
     }
   });
-  async function loadPP() { ppList = null; ppErr = ""; if (tab === "pp") paintBody(); try { ppList = await AJ.allPropPayouts(); } catch (e) { ppList = []; ppErr = e.message; } if (tab === "pp") paintBody(); }
+  async function loadPP() { ppList = null; ppErr = ""; if (tab === "pp") paintBody(); try { ppList = await AJ.allPropPayouts(); } catch (e) { ppList = []; ppErr = e.message; } ppTab(); if (tab === "pp") paintBody(); }
   $("adBody").addEventListener("click", async e => {
     const v = e.target.closest("[data-ppv]"); if (v) { e.preventDefault(); const p = ppList.find(x => x.id === v.dataset.ppv); const w = window.open(""); if (w) w.document.write(`<body style="margin:0;background:#000;display:grid;place-items:center;min-height:100vh"><img src="${p.img}" style="max-width:100%;max-height:100vh">`); return; }
     const d = e.target.closest("[data-ppd]"); if (!d || !confirm("Delete this payout from the member's wall?")) return;
@@ -447,6 +465,7 @@
     $("adminUI").hidden = false;
     AJ.watchAll((c, r, u, f, j) => { C = c; R = r; U = u; F = f || []; J = j || []; if (tab !== "members" || !document.activeElement || document.activeElement.id !== "mSearch") paint(); else paintBody(); });
     AJ.watchGiveaways(g => { G = g; if (!(tab === "gives" && showNewGw)) paint(); });
+    loadPP();
     setInterval(() => { if (tab === "gives" && !showNewGw) paintBody(); }, 30000);
   });
 </script>

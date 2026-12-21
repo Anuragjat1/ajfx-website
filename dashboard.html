@@ -7,7 +7,7 @@
 <meta name="description" content="Your AJFX reward points, receipts and payouts.">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#050507">
-<link rel="stylesheet" href="styles.css?v=63">
+<link rel="stylesheet" href="styles.css?v=64">
 <script id="themeBoot">(function(){var q=new URLSearchParams(location.search).get("theme"),t=q==="off"?"":(["emerald","violet","sunset"].indexOf(q)>-1?q:(localStorage.getItem("ajfx_theme_preview")||"violet"));if(t)document.documentElement.dataset.theme=t;})();</script>
 </head>
 <body class="tf acct-page dashboard-page">
@@ -55,7 +55,7 @@
     <div>
       <span class="mono-pill"><i class="live-dot"></i>Live</span>
       <h1 class="dash-h"><span data-v="overview">Hi, <span id="uName">trader</span></span><span data-v="accounts">My accounts</span><span data-v="points">Points</span><span data-v="payouts">Payouts</span><span data-v="certificates">Certificates</span><span data-v="wall">Prop firm payouts</span><span data-v="refer">Refer &amp; earn</span></h1>
-      <p class="sub"><span data-v="overview" id="uEmail"></span><span data-v="accounts">Every challenge you bought with code AJFX.</span><span data-v="points">Your balance and where every point came from. 1 point = ₹1.</span><span data-v="payouts">Cash out your points by UPI, bank transfer or USDT.</span><span data-v="certificates">A certificate for every payout we send you. Download and share your win.</span><span data-v="wall">Your wall of wins: payouts you got from prop firms.</span><span data-v="refer">Share your link and get 10% of your friends' points.</span></p>
+      <p class="sub"><span data-v="overview" id="uEmail"></span><span data-v="accounts">Every challenge you bought with code AJFX.</span><span data-v="points">Your balance and where every point came from. 1 point = ₹1.</span><span data-v="payouts">Cash out your points by UPI, bank transfer or USDT.</span><span data-v="certificates">A certificate for every payout we send you. Download and share your win.</span><span data-v="wall">Your verified wall of wins: payouts from prop firms, checked by AJFX.</span><span data-v="refer">Share your link and get 10% of your friends' points.</span></p>
     </div>
     <div class="dash-actions">
       <a class="btn ghost sm" href="rewards.html#submit">Submit a receipt</a>
@@ -143,7 +143,7 @@
 
   <section class="wall-sec" data-v="wall">
     <div class="glass pw-box">
-      <div class="pw-h"><div><h2 class="card-h">💸 My prop firm payouts</h2><p class="sub sm">Got paid by a prop firm? Add the payout to your wall.</p></div>
+      <div class="pw-h"><div><h2 class="card-h">💸 My prop firm payouts</h2><p class="sub sm">Got paid by a prop firm? Add it here. We check every payout by hand, then it shows on your verified wall.</p></div>
         <button class="btn sm" type="button" id="ppOpen">+ Add payout</button></div>
       <form class="pp-form" id="ppForm" hidden novalidate>
         <div class="fld"><label for="ppFirm">Prop firm</label><select id="ppFirm"></select></div>
@@ -154,6 +154,16 @@
         <div class="pp-acts full"><button class="btn sm" type="submit" id="ppGo">Save payout</button><button class="btn ghost sm" type="button" id="ppCancel">Cancel</button></div>
         <p class="formmsg full" id="ppMsg" role="status"></p>
       </form>
+      <div class="pp-pend" id="ppPend"></div>
+      <div class="vf-box" id="vfBox" hidden>
+        <div class="vf-link">
+          <span class="vf-tag">✓ Verified by AJFX</span>
+          <h3>Your verified payouts link</h3>
+          <p>Share it with your audience. It shows every payout we checked, with the proof.</p>
+          <div class="vf-row"><input id="vfUrl" readonly aria-label="Your verified payouts link"><button class="btn sm" type="button" id="vfCopy">Copy</button><a class="btn ghost sm" id="vfOpen" target="_blank" rel="noopener">Open</a></div>
+        </div>
+        <div class="vf-cert"><img id="vfImg" alt="All-time verified payouts certificate"><button class="btn sm" type="button" id="vfDl">Download all-time certificate</button></div>
+      </div>
       <div class="pp-tot" id="ppTot" hidden></div>
       <div class="pp-grid" id="ppGrid"></div>
     </div>
@@ -184,10 +194,10 @@
 <footer class="tfoot" id="siteFooter"></footer>
 
 <div class="toast" id="toast">Code <b>AJFX</b> copied ✓</div>
-<script src="firebase-config.js?v=63"></script>
-<script src="auth.js?v=63"></script>
-<script src="firms.js?v=63"></script>
-<script src="cert.js?v=63"></script>
+<script src="firebase-config.js?v=64"></script>
+<script src="auth.js?v=64"></script>
+<script src="firms.js?v=64"></script>
+<script src="cert.js?v=64"></script>
 <script>
   buildNav(); buildFooter(); initFx();
   document.getElementById("demoNote").innerHTML = demoBanner();
@@ -353,22 +363,38 @@
   $("certGrid").onclick = e => { const b = e.target.closest("[data-dl]"); if (!b) return; const r = reds.find(x => x.id === b.dataset.dl); if (r) downloadCert(r); };
 
   /* ---------- prop firm payouts the member uploads ---------- */
+  function toastMsg(t) { const el = $("toast"); if (!el) return alert(t); const old = el.innerHTML; el.textContent = t; el.classList.add("show"); setTimeout(() => { el.classList.remove("show"); el.innerHTML = old; }, 3200); }
   let pps = [];
   $("ppFirm").innerHTML = FIRMS.map(f => `<option value="${f.id}">${esc(f.name)}</option>`).join("") + `<option value="other">Other firm</option>`;
   $("ppFirm").onchange = () => { $("ppOtherF").hidden = $("ppFirm").value !== "other"; };
   $("ppDate").max = new Date().toISOString().slice(0, 10);
   const ppToggle = open => { $("ppForm").hidden = !open; $("ppOpen").hidden = open; $("ppMsg").textContent = ""; };
   $("ppOpen").onclick = () => ppToggle(true); $("ppCancel").onclick = () => ppToggle(false);
+  let vfKey = "";
   function paintPP() {
-    const list = [...pps].sort((a, b) => (b.paidOn || "").localeCompare(a.paidOn || "") || b.created - a.created), tot = list.reduce((a, p) => a + (+p.amount || 0), 0);
+    const sorted = [...pps].sort((a, b) => (b.paidOn || "").localeCompare(a.paidOn || "") || b.created - a.created);
+    const list = sorted.filter(p => p.status === "approved"), waiting = sorted.filter(p => p.status !== "approved");
+    const tot = list.reduce((a, p) => a + (+p.amount || 0), 0);
     $("ppTot").hidden = !list.length; $("ppCount").textContent = list.length; $("qtWall").textContent = fmtUSD(tot).replace(/\.00$/, "");
-    $("ppTot").innerHTML = `<span>Total paid by prop firms</span><strong>${fmtUSD(tot)}</strong><small>${list.length} payout${list.length > 1 ? "s" : ""}</small>`;
+    $("ppTot").innerHTML = `<span>Verified total paid by prop firms</span><strong>${fmtUSD(tot)}</strong><small>${list.length} verified payout${list.length > 1 ? "s" : ""}</small>`;
+    $("ppPend").innerHTML = waiting.length ? `<div class="pp-pend-h">Your uploads</div>${waiting.map(p => `<div class="pp-pend-row"><span><b>${esc(p.firmName)}</b> · ${fmtUSD(p.amount)}<small>${fmtDate(Date.parse(p.paidOn))}</small></span>
+        <span>${p.status === "rejected" ? `<span class="chip st-rejected">Not approved</span>` : `<span class="chip st-pending">Under review</span>`}</span>
+        <button class="linkbtn" type="button" data-del="${esc(p.id)}">Remove</button></div>`).join("")}<p class="fine">${waiting.some(p => p.status !== "rejected") ? "We usually check payouts within 2 working days." : "Not approved means we couldn't confirm the payout from the screenshot. Upload a clearer one showing the firm, amount and date."}</p>` : "";
     $("ppGrid").innerHTML = list.length ? list.map(p => { const f = FIRMS.find(x => x.id === p.firm);
       return `<div class="pp-card"><a href="${esc(p.img)}" target="_blank" rel="noopener" class="pp-img" data-view="${esc(p.id)}"><img src="${esc(p.img)}" alt="Payout from ${esc(p.firmName)}" loading="lazy"></a>
         <div class="pp-meta"><span class="pp-firm">${f ? `<span class="mi">${logoTag(f, "", true)}</span>` : ""}<b>${esc(p.firmName)}</b></span><strong>${fmtUSD(p.amount)}</strong>
-        <small>${fmtDate(Date.parse(p.paidOn))}</small><button class="linkbtn" type="button" data-del="${esc(p.id)}">Remove</button></div></div>`; }).join("")
-      : `<div class="empty"><b>No payouts added yet</b><span>Add your prop firm payouts and build your wall of wins.</span></div>`;
+        <small>${fmtDate(Date.parse(p.paidOn))} · <span class="vf-ok">✓ Verified</span></small><button class="linkbtn" type="button" data-del="${esc(p.id)}">Remove</button></div></div>`; }).join("")
+      : waiting.length ? "" : `<div class="empty"><b>No payouts added yet</b><span>Add your prop firm payouts. Once we verify them, you get a public link and an all-time payouts certificate.</span></div>`;
+    $("vfBox").hidden = !list.length;
+    if (list.length && AJ.user) {
+      const url = location.origin + "/verified.html?u=" + AJ.user.uid; $("vfUrl").value = url; $("vfOpen").href = url;
+      const d = allTimeFor(AJ.user.name, AJ.user.uid, list), key = JSON.stringify(d);
+      if (key !== vfKey) { vfKey = key; allTimeImage(d, 0.8).then(src => { if (vfKey === key) $("vfImg").src = src; }); }
+      $("vfDl").onclick = () => downloadAllTime(d);
+    }
   }
+  $("vfCopy").onclick = async () => { try { await navigator.clipboard.writeText($("vfUrl").value); $("vfCopy").textContent = "Copied ✓"; setTimeout(() => $("vfCopy").textContent = "Copy", 1800); } catch { $("vfUrl").select(); } };
+  $("ppPend").onclick = async e => { const d = e.target.closest("[data-del]"); if (!d || !confirm("Remove this upload?")) return; try { await AJ.deletePropPayout(d.dataset.del); } catch (err) { alert(err.message); } };
   $("ppGrid").onclick = async e => {
     const v = e.target.closest("[data-view]"); if (v) { e.preventDefault(); const p = pps.find(x => x.id === v.dataset.view); const w = window.open(""); if (w) w.document.write(`<title>${esc(p.firmName)} payout</title><body style="margin:0;background:#000;display:grid;place-items:center;min-height:100vh"><img src="${p.img}" style="max-width:100%;max-height:100vh">`); return; }
     const d = e.target.closest("[data-del]"); if (!d || !confirm("Remove this payout from your wall?")) return;
@@ -383,7 +409,7 @@
       if (file && !file.type.startsWith("image/")) throw new Error("Please upload an image (screenshot or certificate).");
       const img = file ? await AJ.packReceipt(file) : null;
       await AJ.addPropPayout({ firm: fid, firmName: f ? f.name : $("ppOther").value, amount: $("ppAmt").value, paidOn: $("ppDate").value, img });
-      ["ppOther", "ppAmt", "ppDate", "ppImg"].forEach(k => $(k).value = ""); ppToggle(false);
+      ["ppOther", "ppAmt", "ppDate", "ppImg"].forEach(k => $(k).value = ""); ppToggle(false); toastMsg("Sent for review ✓ It shows on your wall once we approve it.");
     } catch (err) { msg.className = "formmsg err full"; msg.textContent = err.message; }
     btn.disabled = false;
   };
