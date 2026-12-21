@@ -4,3 +4,7 @@ desktop.ini
 *.log
 .claude/
 node_modules/
+.dev.vars
+.wrangler/
+mailer/.wrangler/
+mailer/.dev.vars

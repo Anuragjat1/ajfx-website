@@ -7,7 +7,7 @@
 <meta name="description" content="AJFX rewards admin.">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#050507">
-<link rel="stylesheet" href="styles.css?v=80">
+<link rel="stylesheet" href="styles.css?v=81">
 <script id="themeBoot">(function(){var q=new URLSearchParams(location.search).get("theme"),t=q==="off"?"":(["emerald","violet","sunset"].indexOf(q)>-1?q:(localStorage.getItem("ajfx_theme_preview")||"violet"));if(t)document.documentElement.dataset.theme=t;})();</script>
 </head>
 <body class="tf acct-page admin-page">
@@ -58,6 +58,7 @@
     <section class="glass hist">
       <div class="hist-tabs seg ad-tabs">
         <button class="on" data-t="claims">Receipts <em id="tC">0</em></button>
+        <button data-t="support">Support <em id="tS" hidden>0</em></button>
         <button data-t="reds">Payouts <em id="tR">0</em></button>
         <button data-t="members">Members <em id="tM">0</em></button>
         <button data-t="gives">Giveaways <em id="tG">0</em></button>
@@ -69,6 +70,7 @@
       </div>
       <div id="adTools"></div>
       <div id="adBody"></div>
+      <div id="spAdmin" class="spa" hidden></div>
     </section>
   </div>
 </div>
@@ -80,11 +82,12 @@
 <footer class="tfoot" id="siteFooter"></footer>
 
 <div class="toast" id="toast">Code <b>AJFX</b> copied ✓</div>
-<script src="firebase-config.js?v=80"></script>
-<script src="auth.js?v=80"></script>
-<script src="firms.js?v=80"></script>
-<script src="bio-stats.js?v=80"></script>
-<script src="cert.js?v=80"></script>
+<script src="firebase-config.js?v=81"></script>
+<script src="auth.js?v=81"></script>
+<script src="firms.js?v=81"></script>
+<script src="bio-stats.js?v=81"></script>
+<script src="cert.js?v=81"></script>
+<script src="support.js?v=81"></script>
 <script>
   buildNav(); buildFooter(); initFx();
   document.getElementById("demoNote").innerHTML = AJ.LIVE ? "" : `<div class="demo-note"><b>Demo mode</b> Anyone can open this page in demo mode. Once Firebase is connected, only admin accounts can.</div>`;
@@ -152,6 +155,8 @@
   }
 
   function paintBody() {
+    $("adBody").hidden = tab === "support"; $("spAdmin").hidden = tab !== "support";
+    if (tab === "support") return paintSupport();
     const pc = C.filter(c => c.status === "pending"), pr = R.filter(r => r.status === "pending");
     let h = "";
     if (tab === "claims") {
@@ -292,6 +297,38 @@
     };
   }
   let mbNote = { cls: "", t: "" }, mbPP = null, mbPPErr = "";
+  /* ---------- support chats (stored by the AJFX worker) ---------- */
+  let spList = null, spErr = "", spFilter = "open", spQ = "", spOpen = null, spThread = null;
+  async function loadSupport() {
+    try { spList = (await AJSupport.call("list", {}, true)).tickets; spErr = ""; } catch (e) { spErr = e.message; if (!spList) spList = []; }
+    const n = spList.filter(t => t.unread_admin).length; $("tS").hidden = !n; $("tS").textContent = n;
+    if (tab === "support") paintSupport(true);
+  }
+  function paintSupport(listOnly) {
+    const el = $("spAdmin");
+    if (!el.firstChild) el.innerHTML = `<div class="spa-side"><div class="spa-tools"><input id="spQ" placeholder="Search name, email or topic"><div class="seg spa-filt"></div></div><div class="spa-list"></div></div><div class="spa-main"><div class="empty"><b>Pick a chat</b><span>Chats from the support button show here. New ones are emailed to you too.</span></div></div>`;
+    $("spQ").oninput = e => { spQ = e.target.value.toLowerCase(); paintSupport(true); };
+    if (spList === null) { el.querySelector(".spa-list").innerHTML = `<p class="fine">Loading chats…</p>`; return; }
+    const cnt = k => spList.filter(t => k === "all" || t.status === k).length;
+    el.querySelector(".spa-filt").innerHTML = [["open", "Open"], ["closed", "Closed"], ["all", "All"]].map(([k, l]) => `<button type="button" data-spf="${k}" class="${spFilter === k ? "on" : ""}">${l} <em>${cnt(k)}</em></button>`).join("");
+    el.querySelectorAll("[data-spf]").forEach(b => b.onclick = () => { spFilter = b.dataset.spf; paintSupport(true); });
+    const L = spList.filter(t => (spFilter === "all" || t.status === spFilter) && (!spQ || (t.name + " " + t.email + " " + t.subject).toLowerCase().includes(spQ)));
+    el.querySelector(".spa-list").innerHTML = spErr ? `<p class="fine">Couldn't load chats: ${esc(spErr)}</p>` : L.length ? L.map(t => `<button type="button" class="spa-row ${t.id === spOpen ? "on" : ""} ${t.unread_admin ? "new" : ""}" data-sp="${esc(t.id)}">
+        <i class="av">${esc((t.name || "?")[0].toUpperCase())}</i><span><b>${esc(t.name)}</b><small>${esc(t.subject)}</small></span><span class="spa-t"><small>${AJSupport.when(t.updated)}</small>${t.unread_admin ? `<em>${t.unread_admin}</em>` : t.last_from === "admin" ? `<small>Replied</small>` : ""}</span></button>`).join("")
+      : `<p class="fine">${spFilter === "open" ? "No open chats. All caught up." : "Nothing here."}</p>`;
+    el.querySelectorAll("[data-sp]").forEach(b => b.onclick = () => openSupport(b.dataset.sp));
+    if (!listOnly && spOpen) openSupport(spOpen);
+  }
+  function openSupport(id) {
+    const t = spList.find(x => x.id === id); if (!t) return;
+    spOpen = id; spThread && spThread.stop();
+    const main = $("spAdmin").querySelector(".spa-main");
+    main.innerHTML = `<div class="spa-head"><div><b>${esc(t.name)}</b> ${t.member ? `<span class="pp-kind">Member</span>` : `<span class="pp-kind">Guest</span>`}<small><a href="mailto:${esc(t.email)}">${esc(t.email)}</a> · ${esc(t.subject)} · started ${fmtDate(t.created)}</small></div>
+      <button class="btn ghost sm" type="button" id="spSt">${t.status === "closed" ? "Reopen" : "Mark solved"}</button></div><div class="spa-thread sp-thread"></div>`;
+    $("spSt").onclick = async () => { const st = t.status === "closed" ? "open" : "closed"; try { await AJSupport.call("status", { id, status: st }, true); t.status = st; openSupport(id); paintSupport(true); } catch (e) { alert(e.message); } };
+    spThread = AJSupport.thread(main.querySelector(".spa-thread"), { id, admin: true, onChange: n => { const i = spList.findIndex(x => x.id === n.id); if (i >= 0 && spList[i].unread_admin) { spList[i].unread_admin = 0; const c = spList.filter(x => x.unread_admin).length; $("tS").hidden = !c; $("tS").textContent = c; paintSupport(true); } } });
+    paintSupport(true);
+  }
   /* the member's prop firm payouts and verified certificates (admin only) */
   function memberPayouts(m) {
     if (mbPP === null) return `<h4 class="mb-h">Prop firm payouts</h4><p class="fine">Loading payouts…</p>`;
@@ -520,14 +557,15 @@
   });
   ["rcModal", "mbModal", "drawModal"].forEach(k => $(k).addEventListener("click", e => { if (e.target === $(k) || e.target.classList.contains("modal-x")) { $(k).hidden = true; if (k === "mbModal") openUid = null; } }));
   document.addEventListener("keydown", e => { if (e.key === "Escape") ["rcModal", "mbModal", "drawModal"].forEach(k => { $(k).hidden = true; }), openUid = null; });
-  document.querySelectorAll(".ad-tabs button").forEach(b => b.onclick = () => { tab = b.dataset.t; document.querySelectorAll(".ad-tabs button").forEach(x => x.classList.toggle("on", x === b)); paint(); if (tab === "bio") loadBio(); if (tab === "pp") loadPP(); if (tab === "leads") loadLeads(); if (tab === "spins") loadSpins(); });
+  document.querySelectorAll(".ad-tabs button").forEach(b => b.onclick = () => { tab = b.dataset.t; document.querySelectorAll(".ad-tabs button").forEach(x => x.classList.toggle("on", x === b)); paint(); if (tab === "bio") loadBio(); if (tab === "pp") loadPP(); if (tab === "leads") loadLeads(); if (tab === "spins") loadSpins(); if (tab === "support") loadSupport(); });
 
   requireLogin().then(async () => {
     if (!(await AJ.isAdmin())) { $("noAccess").hidden = false; return; }
     $("adminUI").hidden = false;
     AJ.watchAll((c, r, u, f, j) => { C = c; R = r; U = u; F = f || []; J = j || []; if (tab !== "members" || !document.activeElement || document.activeElement.id !== "mSearch") paint(); else paintBody(); });
     AJ.watchGiveaways(g => { G = g; if (!(tab === "gives" && showNewGw)) paint(); });
-    loadPP();
+    loadPP(); loadSupport(); setInterval(() => { if (!document.hidden) loadSupport(); }, 20000);
+    if (location.hash === "#support") document.querySelector('.ad-tabs button[data-t="support"]').click();
     setInterval(() => { if (tab === "gives" && !showNewGw) paintBody(); }, 30000);
   });
 </script>

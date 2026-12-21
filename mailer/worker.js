@@ -26,11 +26,18 @@ const POINT_INR = 1, POINT_USD = 0.01;
 export default {
   async fetch(req, env) {
     const origin = req.headers.get("origin") || "";
-    const cors = { "access-control-allow-origin": ORIGINS.includes(origin) ? origin : ORIGINS[0], "access-control-allow-headers": "authorization, content-type", "access-control-allow-methods": "POST, OPTIONS", vary: "origin" };
+    const cors = { "access-control-allow-origin": ORIGINS.includes(origin) ? origin : ORIGINS[0], "access-control-allow-headers": "authorization, content-type, x-dev-admin", "access-control-allow-methods": "POST, OPTIONS", vary: "origin" };
     const reply = (status, body) => new Response(JSON.stringify(body), { status, headers: { ...cors, "content-type": "application/json" } });
     if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
     const url = new URL(req.url);
     if (req.method === "GET" && url.pathname === "/") return reply(200, { ok: true, service: "ajfx-mailer" });
+    if (url.pathname.startsWith("/support/")) {
+      if (req.method === "GET" && url.pathname.startsWith("/support/f/")) return supportFile(req, url, env);
+      if (req.method !== "POST") return reply(404, { error: "not found" });
+      if (!ORIGINS.includes(origin)) return reply(403, { error: "origin not allowed" });
+      try { return reply(200, await supportRoute(url, req, env)); }
+      catch (e) { return reply(e.status || 500, { error: e.status ? e.message : "Something went wrong. Try again." }); }
+    }
     if (req.method !== "POST" || !["/notify", "/spin", "/spin/me", "/spin/list", "/spin/credit", "/firmlogo", "/readpayout"].includes(url.pathname)) return reply(404, { error: "not found" });
     if (!ORIGINS.includes(origin)) return reply(403, { error: "origin not allowed" });
     if (url.pathname === "/readpayout") {
@@ -346,4 +353,173 @@ async function readPayout(env, img) {
   const date = /^\d{4}-\d{2}-\d{2}$/.test(o.date || "") && o.date <= today && o.date >= "2015-01-01" ? o.date : null;
   const firm = typeof o.firm === "string" ? o.firm.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/[._]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 40) : null;
   return { firm: firm && firm.length >= 2 ? firm : null, amount: amount > 0 && amount < 1e7 ? amount : null, date, isPayout: o.isPayout !== false, lifetime: o.lifetime === true };
+}
+
+
+/* =====================================================================
+   Support chat. Tickets and messages live in D1 (env.SUPPORT), files in
+   R2 (env.FILES). Anyone can open a ticket (guests get a secret key that
+   their browser keeps); signed-in members also see their tickets on any
+   device. Only admins (admins/{uid} in Firestore) see every ticket.
+   Files: only pictures, PDFs, voice notes and videos, max 30 MB, checked
+   by their real bytes (not the name), and served so a browser can never
+   run them as a page or script.
+   ===================================================================== */
+const MAX_FILE = 30 * 1024 * 1024;
+const bad = (m, status = 400) => Object.assign(new Error(m), { status });
+const rid = (n = 18) => { const b = crypto.getRandomValues(new Uint8Array(n)); return btoa(String.fromCharCode(...b)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); };
+const clip = (v, n) => String(v == null ? "" : v).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "").trim().slice(0, n);
+
+/* Work out what a file really is from its first bytes. Anything not on this list is refused. */
+function sniff(b) {
+  const at = (i, ...xs) => xs.every((x, j) => b[i + j] === x), str = (i, t) => [...t].every((c, j) => b[i + j] === c.charCodeAt(0));
+  if (at(0, 0xff, 0xd8, 0xff)) return ["image/jpeg", "image"];
+  if (at(0, 0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a)) return ["image/png", "image"];
+  if (str(0, "GIF87a") || str(0, "GIF89a")) return ["image/gif", "image"];
+  if (str(0, "RIFF") && str(8, "WEBP")) return ["image/webp", "image"];
+  if (str(0, "RIFF") && str(8, "WAVE")) return ["audio/wav", "audio"];
+  if (str(0, "%PDF-")) return ["application/pdf", "pdf"];
+  if (str(0, "OggS")) return ["audio/ogg", "audio"];
+  if (str(0, "ID3") || (b[0] === 0xff && (b[1] & 0xe0) === 0xe0 && (b[1] & 0x06))) return ["audio/mpeg", "audio"];
+  if (at(0, 0x1a, 0x45, 0xdf, 0xa3)) return ["video/webm", "video"];
+  if (str(4, "ftyp")) {
+    const brand = String.fromCharCode(...b.slice(8, 12));
+    if (/^M4A |^M4B /.test(brand)) return ["audio/mp4", "audio"];
+    if (brand === "qt  ") return ["video/quicktime", "video"];
+    if (/^(isom|iso\d|mp41|mp42|avc1|dash|MSNV|3gp\d|3g2\w|mmp4|f4v |M4V )/.test(brand)) return ["video/mp4", "video"];
+  }
+  return null;
+}
+
+async function supportRoute(url, req, env) {
+  const db = env.SUPPORT; if (!db) throw bad("Support isn't set up yet.", 503);
+  const path = url.pathname.slice("/support/".length);
+  const token = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
+  const me = token ? await verifyFirebaseToken(token) : null;
+  // DEV_ADMIN is only set in .dev.vars for local testing (never deployed), so the inbox can be tried without a real admin login.
+  const isAdmin = async () => !!(env.DEV_ADMIN && req.headers.get("x-dev-admin") === env.DEV_ADMIN) || !!(me && await fsGet(`admins/${me.uid}`, token));
+  const ip = req.headers.get("cf-connecting-ip") || "";
+  const now = Date.now();
+  const one = (q, ...a) => db.prepare(q).bind(...a).first();
+  const all = async (q, ...a) => (await db.prepare(q).bind(...a).all()).results || [];
+  const run = (q, ...a) => db.prepare(q).bind(...a).run();
+  /* ticket the caller may use: admin, its signed-in owner, or anyone holding its key */
+  const ticketFor = async (id, key, admin) => {
+    const t = await one("SELECT * FROM tickets WHERE id = ?", String(id || ""));
+    if (!t) throw bad("Chat not found.", 404);
+    if (admin || (me && t.uid && t.uid === me.uid) || (key && key === t.key)) return t;
+    throw bad("Chat not found.", 404);
+  };
+  const pub = (t, withKey) => ({ id: t.id, key: withKey ? t.key : undefined, name: t.name, email: t.email, subject: t.subject, status: t.status, created: t.created, updated: t.updated, last_from: t.last_from, unread_admin: t.unread_admin, unread_user: t.unread_user, member: !!t.uid });
+  const msgs = async (tid, since) => (await all("SELECT m.id, m.sender, m.text, m.created, f.id AS fid, f.mime, f.kind, f.size, f.name FROM messages m LEFT JOIN files f ON f.id = m.file WHERE m.ticket = ? AND m.id > ? ORDER BY m.id LIMIT 500", tid, +since || 0))
+    .map(m => ({ id: m.id, from: m.sender, text: m.text || "", at: m.created, file: m.fid ? { id: m.fid, mime: m.mime, kind: m.kind, size: m.size, name: m.name } : null }));
+
+  /* ---- upload a file (raw body). Returns a file id to attach to the next message. ---- */
+  if (path === "upload") {
+    if (!env.FILES) throw bad("File uploads are being switched on. For now, send text.", 503);
+    const admin = url.searchParams.get("admin") === "1" && await isAdmin();
+    const t = await ticketFor(url.searchParams.get("id"), url.searchParams.get("key"), admin);
+    const len = +req.headers.get("content-length") || 0;
+    if (!len) throw bad("Empty file.");
+    if (len > MAX_FILE) throw bad("Files can be up to 30 MB.", 413);
+    if (!admin) { const n = await one("SELECT COUNT(*) AS n FROM files WHERE ticket = ? AND created > ?", t.id, now - 3600e3); if (n.n >= 20) throw bad("Too many files in the last hour. Try again later.", 429); }
+    const buf = new Uint8Array(await req.arrayBuffer());
+    if (buf.length > MAX_FILE) throw bad("Files can be up to 30 MB.", 413);
+    let kind = sniff(buf);
+    if (kind && url.searchParams.get("kind") === "audio" && kind[1] === "video") kind = [kind[0].replace("video/", "audio/").replace("quicktime", "mp4"), "audio"]; // voice notes come as WebM/MP4 audio
+    if (!kind) throw bad("This file type isn't allowed. Send a photo (JPG, PNG, WebP, GIF), a PDF, a voice note or a video (MP4, MOV, WebM).", 415);
+    const id = rid(), name = clip(url.searchParams.get("name"), 80).replace(/[^\w .()\-]/g, "_") || kind[1];
+    await env.FILES.put(id, buf, { httpMetadata: { contentType: kind[0] } });
+    await run("INSERT INTO files (id, ticket, mime, kind, size, name, used, created) VALUES (?,?,?,?,?,?,0,?)", id, t.id, kind[0], kind[1], buf.length, name, now);
+    return { file: { id, mime: kind[0], kind: kind[1], size: buf.length, name } };
+  }
+
+  const body = await req.json().catch(() => ({}));
+
+  /* ---- open a new chat ---- */
+  if (path === "open") {
+    const name = clip(body.name, 60), email = clip(me && me.email || body.email, 120).toLowerCase(), subject = clip(body.subject, 120), text = clip(body.text, 4000);
+    if (name.length < 2) throw bad("Enter your name.");
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) throw bad("Enter a valid email so we can reply.");
+    if (text.length < 2) throw bad("Write your message.");
+    const n = await one("SELECT COUNT(*) AS n FROM tickets WHERE ip = ? AND created > ?", ip, now - 86400e3);
+    if (n.n >= 6) throw bad("You've opened a lot of chats today. Please continue in an existing one.", 429);
+    const t = { id: rid(9), key: rid(24), uid: me ? me.uid : null, name, email, subject: subject || text.slice(0, 60) };
+    await db.batch([
+      db.prepare("INSERT INTO tickets (id, key, uid, name, email, subject, status, created, updated, last_from, unread_admin, unread_user, ip) VALUES (?,?,?,?,?,?,'open',?,?,'user',1,0,?)").bind(t.id, t.key, t.uid, name, email, t.subject, now, now, ip),
+      db.prepare("INSERT INTO messages (ticket, sender, text, created) VALUES (?, 'user', ?, ?)").bind(t.id, text, now),
+    ]);
+    if (env.SUPPORT_TO) { try { await resend(env, env.SUPPORT_TO, `💬 New support chat: ${t.subject}`, layout({ tag: "SUPPORT", title: "New support chat", intro: `${esc(name)} (${esc(email)}) wrote:`, rows: [["Subject", esc(t.subject)], ["Message", esc(text.slice(0, 600))]], cta: { text: "Open the admin panel", href: SITE + "/admin.html#support" } })); } catch (e) {} }
+    return { ticket: pub(await one("SELECT * FROM tickets WHERE id = ?", t.id), true) };
+  }
+
+  /* ---- a visitor's own chats: signed-in members by account, guests by the keys their browser kept ---- */
+  if (path === "mine") {
+    const out = new Map();
+    if (me) for (const t of await all("SELECT * FROM tickets WHERE uid = ? ORDER BY updated DESC LIMIT 50", me.uid)) out.set(t.id, pub(t, true));
+    for (const k of (Array.isArray(body.tickets) ? body.tickets : []).slice(0, 30)) {
+      const t = await one("SELECT * FROM tickets WHERE id = ?", String(k && k.id || ""));
+      if (t && t.key === (k && k.key)) out.set(t.id, pub(t, true));
+    }
+    return { tickets: [...out.values()].sort((a, b) => b.updated - a.updated) };
+  }
+
+  /* ---- read one chat ---- */
+  if (path === "thread") {
+    const admin = !!body.admin && await isAdmin();
+    const t = await ticketFor(body.id, body.key, admin);
+    if (admin ? t.unread_admin : t.unread_user) await run(`UPDATE tickets SET ${admin ? "unread_admin" : "unread_user"} = 0 WHERE id = ?`, t.id);
+    return { ticket: pub(t, !admin), messages: await msgs(t.id, body.since) };
+  }
+
+  /* ---- send a message (text and/or one uploaded file) ---- */
+  if (path === "send") {
+    const admin = !!body.admin && await isAdmin();
+    const t = await ticketFor(body.id, body.key, admin);
+    const text = clip(body.text, 4000), fid = clip(body.file, 40);
+    if (!text && !fid) throw bad("Write a message or attach a file.");
+    if (fid) { const f = await one("SELECT * FROM files WHERE id = ? AND ticket = ? AND used = 0", fid, t.id); if (!f) throw bad("That file couldn't be attached. Upload it again."); }
+    if (!admin) { const n = await one("SELECT COUNT(*) AS n FROM messages WHERE ticket = ? AND sender = 'user' AND created > ?", t.id, now - 600e3); if (n.n >= 30) throw bad("You're sending messages very fast. Wait a few minutes.", 429); }
+    const from = admin ? "admin" : "user";
+    await db.batch([
+      db.prepare("INSERT INTO messages (ticket, sender, text, file, created) VALUES (?,?,?,?,?)").bind(t.id, from, text, fid || null, now),
+      ...(fid ? [db.prepare("UPDATE files SET used = 1 WHERE id = ?").bind(fid)] : []),
+      db.prepare(`UPDATE tickets SET updated = ?, last_from = ?, status = 'open', ${admin ? "unread_user = unread_user + 1" : "unread_admin = unread_admin + 1"} WHERE id = ?`).bind(now, from, t.id),
+    ]);
+    if (admin && t.email) { try { await resend(env, t.email, `AJFX support replied: ${t.subject}`, layout({ tag: "SUPPORT", title: "You have a reply", intro: `Hi ${esc(t.name || "there")}, we replied to your support chat.`, rows: [["Chat", esc(t.subject)], ["Reply", esc(text ? text.slice(0, 600) : "Sent you a file")]], cta: { text: "Open the chat", href: `${SITE}/#support=${t.id}.${t.key}` } })); } catch (e) {} }
+    else if (!admin && env.SUPPORT_TO && t.last_from === "admin") { try { await resend(env, env.SUPPORT_TO, `💬 ${t.name} replied: ${t.subject}`, layout({ tag: "SUPPORT", title: "New reply in a support chat", intro: `${esc(t.name)} (${esc(t.email)}) wrote:`, rows: [["Message", esc(text ? text.slice(0, 600) : "Sent a file")]], cta: { text: "Open the admin panel", href: SITE + "/admin.html#support" } })); } catch (e) {} }
+    return { messages: await msgs(t.id, body.since) };
+  }
+
+  /* ---- admin: list and close/reopen chats ---- */
+  if (path === "list") {
+    if (!(await isAdmin())) throw bad("admins only", 403);
+    return { tickets: (await all("SELECT * FROM tickets ORDER BY updated DESC LIMIT 300")).map(t => pub(t, false)) };
+  }
+  if (path === "status") {
+    if (!(await isAdmin())) throw bad("admins only", 403);
+    const st = body.status === "closed" ? "closed" : "open";
+    await run("UPDATE tickets SET status = ? WHERE id = ?", st, String(body.id || ""));
+    return { ok: true };
+  }
+  throw bad("not found", 404);
+}
+
+/* Serve a chat file. Unguessable id; never as a page or script (nosniff + sandbox), PDFs download. */
+async function supportFile(req, url, env) {
+  const id = url.pathname.slice("/support/f/".length);
+  if (!env.FILES || !/^[\w-]{20,40}$/.test(id)) return new Response("Not found", { status: 404 });
+  const rh = /^bytes=(\d*)-(\d*)$/.exec(req.headers.get("range") || "");
+  let range;
+  if (rh) { const size = (await env.FILES.head(id) || {}).size || 0; let s0 = rh[1] === "" ? Math.max(0, size - +rh[2]) : +rh[1], e0 = rh[1] !== "" && rh[2] !== "" ? Math.min(+rh[2], size - 1) : size - 1; if (s0 <= e0) range = { offset: s0, length: e0 - s0 + 1, size }; }
+  const o = await env.FILES.get(id, range ? { range: { offset: range.offset, length: range.length } } : {});
+  if (!o) return new Response("Not found", { status: 404 });
+  const type = o.httpMetadata && o.httpMetadata.contentType || "application/octet-stream";
+  const safe = /^(image\/(jpeg|png|gif|webp)|audio\/(mpeg|ogg|wav|mp4|webm)|video\/(mp4|webm|quicktime)|application\/pdf)$/.test(type) ? type : "application/octet-stream";
+  return new Response(o.body, { status: range ? 206 : 200, headers: {
+    "content-type": safe, "content-length": String(range ? range.length : o.size), "accept-ranges": "bytes",
+    ...(range ? { "content-range": `bytes ${range.offset}-${range.offset + range.length - 1}/${range.size}` } : {}), "x-content-type-options": "nosniff",
+    "content-security-policy": "default-src 'none'; img-src 'self'; media-src 'self'; sandbox",
+    "content-disposition": safe === "application/pdf" || safe === "application/octet-stream" ? `attachment; filename="${id}.${safe === "application/pdf" ? "pdf" : "bin"}"` : "inline",
+    "cache-control": "private, max-age=86400", "access-control-allow-origin": "*", "cross-origin-resource-policy": "cross-origin" } });
 }

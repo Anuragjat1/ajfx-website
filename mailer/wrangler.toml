@@ -13,3 +13,14 @@ id = "fb3814cf90fc44929882550919656989"
 # Cloudflare AI: reads payout certificates (firm, amount, date) when members upload them.
 [ai]
 binding = "AI"
+
+# Support chat: tickets and messages (D1) and their files (R2).
+[[d1_databases]]
+binding = "SUPPORT"
+database_name = "ajfx-support"
+database_id = "8e6cef9b-e587-4f3d-80f4-2c7498b2c907"
+
+# Turn on R2 in the Cloudflare dashboard first, then:  npx wrangler r2 bucket create ajfx-support-files
+# [[r2_buckets]]
+# binding = "FILES"
+# bucket_name = "ajfx-support-files"

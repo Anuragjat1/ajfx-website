@@ -346,6 +346,7 @@ const AJ = (() => {
       allPropPayouts: wrap(async () => rows(await db.collection("propPayouts").orderBy("created", "desc").limit(200).get())),
       memberPropPayouts: wrap(async uid => rows(await db.collection("propPayouts").where("uid", "==", uid).limit(500).get())),
       allLeads: wrap(async () => rows(await db.collection("leads").orderBy("at", "desc").limit(5000).get()).map(x => ({ ...x, at: ms(x.at) }))),
+      idToken: async () => auth.currentUser ? auth.currentUser.getIdToken() : null,
       spinCall: wrap(async (path, body) => {
         const url = window.AJ_MAILER; if (!url) throw new Error("Spin isn't set up yet.");
         const t = await auth.currentUser.getIdToken();
@@ -388,6 +389,7 @@ const AJ = (() => {
     adjust: (uid, pts, why) => { const p = Math.trunc(+pts); if (!p || Math.abs(p) > 10000000) return Promise.reject(new Error("Enter a number of points (use minus to remove).")); if (String(why || "").trim().length < 2) return Promise.reject(new Error("Add a short reason. The member sees it.")); return impl.adjust(uid, p, String(why).trim().slice(0, 140)); },
     saveGiveaway: (d, gid) => { try { return impl.saveGiveaway(checkGiveaway(d), gid); } catch (e) { return Promise.reject(e); } },
     setGiveaway: (gid, p) => impl.setGiveaway(gid, p), deleteGiveaway: gid => impl.deleteGiveaway(gid), setRedeem: (i, p, cert) => impl.setRedeem(i, p, cert),
+    idToken: () => impl.idToken ? impl.idToken() : Promise.resolve(null),
     allLeads: () => impl.allLeads(), spin: () => impl.spinCall("/spin"), mySpin: () => impl.spinCall("/spin/me"), allSpins: () => impl.spinCall("/spin/list"), creditSpin: key => impl.spinCall("/spin/credit", { key }),
     watchPropPayouts: cb => impl.watchPropPayouts(cb), deletePropPayout: (i, admin) => impl.deletePropPayout(i, admin),
     editPropPayout: (p, d) => { try { const c = checkPropPayout({ ...d, img: "x" }); delete c.img; return impl.editPropPayout(p, c); } catch (e) { return Promise.reject(e); } },
