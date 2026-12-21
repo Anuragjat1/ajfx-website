@@ -230,12 +230,44 @@ const FIRMS = [
       ["Is the fee refunded?", "On 1-Step and 2-Step, the fee is refunded with your third successful payout."],
     ],
   },
+  /* ============================= EARN2TRADE ============================= */
+  {
+    id: "earn2trade",
+    name: "Earn2Trade",
+    codeOff: 50, // Access plans override to 40 below (same as the discount on their site)
+    short: "Earn2Trade",
+    logo: "https://www.google.com/s2/favicons?domain=earn2trade.com&sz=128",
+    link: "https://www.earn2trade.com/purchase?a_pid=AJFX&a_bid=7f7957c1", // your affiliate link
+    home: "https://www.earn2trade.com",
+    site: "https://help.earn2trade.com",
+    blurb: "Futures prop firm: Trader Career Path, The Gauntlet Mini and the new one-time-fee Access program, from $25K to $200K.",
+    challenges: [
+      { type: "Trader Career Path", note: "Futures · billed monthly · most popular", fee: "per month",
+        rules: [["Profit target",{25:"$1,750",50:"$3,000",100:"$6,000"}],["Daily loss",{25:"$550",50:"$1,100",100:"$2,200"}],["Max drawdown",{25:"$1,500 EOD trailing",50:"$2,000 EOD trailing",100:"$3,500 EOD trailing"}],["Min days","None"],["Consistency","30% (won't fail you)"],["Overnight","No, close by 3:50 PM CT"],["Profit split","50% → 80% after $3K"],["Payouts","Weekly, min $100"]],
+        sizes: [[25,150],[50,190],[100,350]] },
+      { type: "The Gauntlet Mini", note: "Futures · billed monthly · fast track", fee: "per month",
+        rules: [["Profit target",{50:"$3,000",100:"$6,000",150:"$9,000",200:"$11,000"}],["Daily loss",{50:"$1,100",100:"$2,200",150:"$3,300",200:"$4,400"}],["Max drawdown",{50:"$2,000 EOD trailing",100:"$3,500 EOD trailing",150:"$4,500 EOD trailing",200:"$6,000 EOD trailing"}],["Min days","None"],["Consistency","30% (won't fail you)"],["Overnight","No, close by 3:50 PM CT"],["Profit split","50% → 80%"],["Payouts","Weekly, min $100"]],
+        sizes: [[50,170],[100,315],[150,375],[200,550]] },
+      { type: "Access", note: "Futures · one-time fee · new", codeOff: 40,
+        rules: [["Profit target","6%"],["Daily loss","None"],["Max drawdown","EOD trailing ($1,000 on 25K)"],["Consistency","40% (won't fail you)"],["Time limit","60 days"],["Activity","1 trade every 7 days"],["Profit split","90%"],["Payouts","Weekly"]],
+        sizes: [[25,109],[50,165],[100,265],[150,369]] },
+    ],
+    faq: [
+      ["What markets do I trade?", "Futures (like ES, NQ, CL and gold) on platforms such as NinjaTrader, Rithmic, ATAS and DeepCharts. Platform and market data are free during the evaluation."],
+      ["Can I trade the news?", "Yes, news trading is allowed on all programs."],
+      ["Can I hold trades overnight?", "No. All trades must be closed by 3:50 PM Central Time every day."],
+      ["Is it a monthly fee?", "Trader Career Path and The Gauntlet Mini are monthly subscriptions, and each rebill gives you a free reset. Access is a one-time payment with a 60-day window."],
+      ["Is there a minimum number of days?", "No minimum trading days on the evaluations. Access needs at least one trade every 7 days."],
+      ["Is there a consistency rule?", "Yes during the evaluation (30%, or 40% on Access), but it's tracked automatically and doesn't fail your account. Funded accounts have no consistency rule."],
+      ["How much of the profit do I keep?", "Trader Career Path and Gauntlet Mini: 50% at first, then 80% once you pass the threshold. Access: 90%. Payouts are weekly."],
+    ],
+  },
 ];
 
 /* ---------- general FAQ (about AJFX code + rewards) ---------- */
 const GENERAL_FAQ = [
   ["How do I use code AJFX?", "Click Buy Now on any firm, pick your challenge, and type AJFX in the discount or coupon box at checkout."],
-  ["How much do I save with AJFX?", "Funding Pips 23% off · Blue Guardian 40% off · Funded Trader Markets 75% off challenges and 50% off Instant · Next Level Funded 55% off plus Buy 1 Get 1 Free · Funded Next: same as their current site offer (2nd account 10% off, 3rd 15% off)."],
+  ["How much do I save with AJFX?", "Funding Pips 23% off · Blue Guardian 40% off · Funded Trader Markets 75% off challenges and 50% off Instant · Next Level Funded 55% off plus Buy 1 Get 1 Free · Earn2Trade 50% off (40% off Access) · Funded Next: same as their current site offer (2nd account 10% off, 3rd 15% off)."],
   ["How do reward points work?", `You get 1 point for every $${DOLLARS_PER_POINT} you pay for a challenge bought with code AJFX (Funding Pips: 1 point for every $25). A $250 challenge earns 25 points, or 10 points at Funding Pips.`],
   ["How do I claim my points?", "After you buy, go to the Rewards page and submit your receipt or order confirmation with the amount you paid. Points are added once it's checked."],
   ["What can I spend points on?", "Cash them out from your dashboard: 1 point = ₹68 by UPI or bank transfer, or $0.80 in USDT (BEP20). The minimum is 10 points, and payouts are usually sent within 3 working days."],

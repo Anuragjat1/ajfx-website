@@ -4,9 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>AJFX — Prop Firm Challenges</title>
-<meta name="description" content="Use code AJFX at Funded Next, Funding Pips, Funded Trader Markets, Blue Guardian and Next Level Funded, and earn reward points.">
+<meta name="description" content="Use code AJFX at Funded Next, Funding Pips, Funded Trader Markets, Blue Guardian, Next Level Funded and Earn2Trade, and earn reward points.">
 <meta name="theme-color" content="#050507">
-<link rel="stylesheet" href="styles.css?v=58">
+<link rel="stylesheet" href="styles.css?v=59">
 <script id="themeBoot">(function(){var q=new URLSearchParams(location.search).get("theme"),t=q==="off"?"":(["emerald","violet","sunset"].indexOf(q)>-1?q:(localStorage.getItem("ajfx_theme_preview")||"violet"));if(t)document.documentElement.dataset.theme=t;})();</script>
 </head>
 <body class="tf">
@@ -39,7 +39,7 @@
   <section class="plans rv">
     <span class="mono-pill">Plans</span>
     <h2>Choose your <em>account size</em></h2>
-    <p class="sub">One upfront fee. Prices already include the AJFX discount.</p>
+    <p class="sub">Prices already include the AJFX discount.</p>
     <div class="hs" id="hsTabs"><div class="ptabs" id="ptabs"></div></div>
     <div class="ptrack-wrap hs" id="hsTrack"><div class="ptrack" id="ptrack"></div></div>
     <div class="pdots" id="pdots"></div>
@@ -59,9 +59,9 @@
 <footer class="tfoot" id="siteFooter"></footer>
 
 <div class="toast" id="toast">Code <b>AJFX</b> copied ✓</div>
-<script src="firebase-config.js?v=58"></script>
-<script src="auth.js?v=58"></script>
-<script src="firms.js?v=58"></script>
+<script src="firebase-config.js?v=59"></script>
+<script src="auth.js?v=59"></script>
+<script src="firms.js?v=59"></script>
 <script>
   const STAR = `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.9 6.6 7.1.6-5.4 4.7 1.6 7-6.2-3.7-6.2 3.7 1.6-7L2 9.2l7.1-.6z"/></svg>`;
   const id = new URLSearchParams(location.search).get("f");
@@ -102,11 +102,11 @@
             ${list == null ? `<b class="na">Price on site</b>`
               : sale != null ? `<s>${fmtPrice(list)}</s><b>${fmtPrice(sale)}</b>`
               : `<b>${fmtPrice(list)}</b>`}
-            ${list != null ? `<span>one time fee</span>` : ""}
+            ${list != null ? `<span>${c.fee || "one time fee"}</span>` : ""}
           </div>
         </div>
         <div class="pc2-rows">
-          ${rows.map(([l, v]) => `<div><span>${l}</span><b>${v}</b></div>`).join("")}
+          ${rows.map(([l, v]) => `<div><span>${l}</span><b>${v && typeof v === "object" ? (v[k] || "—") : v}</b></div>`).join("")}
           <div class="ptsrow"><span>Reward points</span><b>${STAR}${p == null ? rateText(f) : "+" + p}</b></div>
         </div>
         <a class="link-rules" href="faq.html#${f.id}">View ${f.short} rules</a>

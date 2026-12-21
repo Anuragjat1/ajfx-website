@@ -3,7 +3,7 @@
    e = view | story | slide | click, k = link or slide, s = where (chat/story/bar, top/tip),
    v = anonymous visitor id, m = phone?, at = time (ms). */
 const BIO_LINKS = {
-  NLF: "Next Level Funded", FTM: "Funded Trader Markets", BG: "Blue Guardian", FP: "Funding Pips", FN: "Funded Next",
+  NLF: "Next Level Funded", FTM: "Funded Trader Markets", BG: "Blue Guardian", FP: "Funding Pips", FN: "Funded Next", E2T: "Earn2Trade",
   YouTube: "YouTube", Instagram: "Instagram", Discord: "Discord", Telegram: "Telegram", X: "X (Twitter)",
 };
 const BIO_MEMES = ["Aaj tera bhi loss hua na saale?", "Aaj toh profit banaya hi hoga...", "Funded account blow nahi kiya na?", "Stop loss lagaya tha?", "Gold ne aaj phir dhoka diya kya?", "Mummy: beta kya karta hai?", "Revenge trade mat lena..."];
@@ -22,7 +22,7 @@ function bioStatsHtml(ev, days) {
   const per = {};
   clicks.forEach(c => { const p = per[c.k] || (per[c.k] = { t: 0, chat: 0, story: 0, bar: 0, v: new Set() }); p.t++; p[c.s] = (p[c.s] || 0) + 1; p.v.add(c.v); });
   const rows = Object.entries(per).sort((a, b) => b[1].t - a[1].t), top = rows.length ? rows[0][1].t : 1;
-  const firmKeys = ["NLF", "FTM", "BG", "FP", "FN"];
+  const firmKeys = ["NLF", "FTM", "BG", "FP", "FN", "E2T"];
   const firmClicks = clicks.filter(c => firmKeys.includes(c.k)).length;
 
   // story funnel
