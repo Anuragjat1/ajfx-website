@@ -1795,3 +1795,5 @@ html[data-theme] .chip, html[data-theme] .link-rules, html[data-theme] .pop-tag,
 /* lifetime payout certificates */
 .pp-kind { align-self: flex-start; font-size: 11px; font-weight: 700; letter-spacing: .02em; padding: 3px 8px; border-radius: 999px; margin-top: 4px; color: #f3d98c; background: rgba(230,190,90,.14); border: 1px solid rgba(230,190,90,.35); }
 .pp-kind.in { color: rgba(255,255,255,.65); background: rgba(255,255,255,.06); border-color: rgba(255,255,255,.14); font-weight: 600; }
+
+.nav a,.nav .dd-btn{white-space:nowrap}

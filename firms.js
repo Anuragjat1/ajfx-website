@@ -364,7 +364,7 @@ function buildFooter() {
           <div class="tf-btns"><a class="btn sm" href="${DISCORD.url}" target="_blank" rel="noopener">${DISCORD.icon}Join Discord</a><button class="pill" onclick="copyCode()">Copy code ${CODE}</button></div>
         </div>
         <div><h5>Prop firms</h5>${FIRMS.map(f => `<a href="firm.html?f=${f.id}">${f.name}</a>`).join("")}</div>
-        <div><h5>Site</h5><a href="index.html#how">How it works</a><a href="tools.html">Tools</a><a href="rewards.html">Rewards</a><a href="faq.html">FAQ</a></div>
+        <div><h5>Site</h5><a href="index.html#how">How it works</a><a href="tools.html">Tools</a><a href="rewards.html">Rewards</a><a href="faq.html">FAQ</a><a href="guides.html">Guides</a></div>
         <div><h5>Follow</h5>${SOCIALS.map(s => `<a href="${s.url}" target="_blank" rel="noopener">${s.name}</a>`).join("")}<a href="${DISCORD.url}" target="_blank" rel="noopener">Discord (support)</a></div>
       </div>
       <div class="tf-bottom">
@@ -525,7 +525,7 @@ function buildNav() {
     <a href="firm.html?f=${f.id}">
       <span class="mi">${logoTag(f, "", true)}</span>
       <span><b>${f.name}</b><small>Up to ${firmMaxPoints(f).toLocaleString("en-IN")} pts</small></span>
-    </a>`).join("") + `<a href="tools.html" class="dd-tools"><span class="mi">🧰</span><span><b>Trading tools</b><small>Free calculators</small></span></a><a href="spin.html" class="dd-tools"><span class="mi">🎡</span><span><b>Spin & Win</b><small>Win a free account up to $100K</small></span></a>`;
+    </a>`).join("") + `<a href="tools.html" class="dd-tools"><span class="mi">🧰</span><span><b>Trading tools</b><small>Free calculators</small></span></a><a href="guides.html" class="dd-tools"><span class="mi">📘</span><span><b>Payout guides</b><small>Free PDF for every firm</small></span></a><a href="spin.html" class="dd-tools"><span class="mi">🎡</span><span><b>Spin & Win</b><small>Win a free account up to $100K</small></span></a>`;
   const nv = document.querySelector(".topnav .nav");
   if (nv && !nv.querySelector(".nav-spin")) { const t = nv.querySelector('a[href="tools.html"]'); const a2 = document.createElement("a"); a2.href = "spin.html"; a2.className = "nav-spin" + (/spin\.html$/.test(location.pathname) ? " on" : ""); a2.textContent = "🎡 Spin & Win"; t ? t.after(a2) : nv.appendChild(a2); }
   const dd = document.querySelector(".dd");

@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AJFX — Free Payout Guides for Every Prop Firm</title>
+<meta name="description" content="Free PDF guides: how to pass and get paid at Funded Next, Funding Pips, Funded Trader Markets, Blue Guardian, Next Level Funded and Earn2Trade. Use code AJFX at Funded Next, Funding Pips, Funded Trader Markets, Blue Guardian, Next Level Funded and Earn2Trade, and earn reward points.">
+<meta name="theme-color" content="#050507">
+<link rel="stylesheet" href="styles.css?v=71">
+<script id="themeBoot">(function(){var q=new URLSearchParams(location.search).get("theme"),t=q==="off"?"":(["emerald","violet","sunset"].indexOf(q)>-1?q:(localStorage.getItem("ajfx_theme_preview")||"violet"));if(t)document.documentElement.dataset.theme=t;})();</script>
+</head>
+<body class="tf">
+<div class="bg"><div class="orb a"></div><div class="orb b"></div><div class="orb c"></div></div>
+<div class="grain"></div>
+
+<header class="topnav">
+  <div class="topnav-in">
+    <a class="brand" href="index.html" style="text-decoration:none">AJ<span>FX</span></a>
+    <nav class="nav">
+      <div class="dd">
+        <button class="dd-btn">Prop firms <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2.5 4.5L6 8l3.5-3.5"/></svg></button>
+        <div class="dd-menu" id="firmMenu"></div>
+      </div>
+      <a href="tools.html">Tools</a>
+      <a href="index.html#how">How it works</a>
+      <a href="rewards.html">Rewards</a>
+      <a href="faq.html">FAQ</a>
+      <a href="guides.html" class="on">Guides</a>
+    </nav>
+    <div class="nav-r">
+      <button class="nav-link" onclick="copyCode()">Copy code</button>
+      <a class="btn sm" href="index.html#firms">Get funded</a>
+    </div>
+  </div>
+</header>
+
+<div class="wrap">
+
+  <section class="hero">
+    <span class="eyebrow rv" style="margin-top:0">Free PDF guides</span>
+    <h1 class="rv" style="font-size:clamp(40px,7vw,76px)">Payout <em>guides</em></h1>
+    <p class="tag rv">How to pass and take your payout at every prop firm I work with. Each guide covers the rules that fail most traders, a risk guide for every model, a money and backup plan, the mindset that keeps you funded, trading tips and the exact payout steps.</p>
+  </section>
+
+  <div class="gd-grid" id="guideGrid"></div>
+
+  <div class="glass rv gd-inside">
+    <h2>What's inside every guide</h2>
+    <div class="gd-list">
+      <div><b>01</b><span>Pick the right account</span></div>
+      <div><b>02</b><span>Rules that fail most traders</span></div>
+      <div><b>03</b><span>Risk guide for every model</span></div>
+      <div><b>04</b><span>Money &amp; backup plan</span></div>
+      <div><b>05</b><span>Mindset that keeps you funded</span></div>
+      <div><b>06</b><span>Simple trading tips</span></div>
+      <div><b>07</b><span>Step-by-step payout</span></div>
+      <div><b>08</b><span>Before-every-trade checklist</span></div>
+    </div>
+  </div>
+  <p class="disclaim">Educational only, not financial advice. Trading carries a high risk of loss. Rules checked Dec 2026; always confirm the current rules with the prop firm.</p>
+</div>
+
+<footer class="tfoot" id="siteFooter"></footer>
+
+<div class="toast" id="toast">Code <b>AJFX</b> copied ✓</div>
+<style>
+.gd-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:18px;margin:10px 0 34px}
+.gd-card{padding:24px;display:flex;flex-direction:column;gap:14px}
+.gd-top{display:flex;align-items:center;gap:14px}
+.gd-top h3{margin:0;font-size:20px}
+.gd-top p{margin:2px 0 0;font-size:13px;color:var(--muted)}
+.gd-card .desc{font-size:14px;line-height:1.55;color:rgba(245,242,236,.72);margin:0;flex:1}
+.gd-meta{display:flex;gap:8px;flex-wrap:wrap}
+.gd-meta span{font-size:12px;padding:4px 10px;border-radius:99px;border:1px solid rgba(255,255,255,.14);color:var(--muted)}
+.gd-btns{display:flex;gap:10px;flex-wrap:wrap}
+.gd-inside{padding:28px;margin-bottom:20px}
+.gd-inside h2{margin:0 0 16px;font-size:22px}
+.gd-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+.gd-list div{display:flex;gap:12px;align-items:center;font-size:15px}
+.gd-list b{color:rgb(var(--ac));font-size:13px;letter-spacing:.08em}
+</style>
+<script src="firebase-config.js?v=71"></script>
+<script src="auth.js?v=71"></script>
+<script src="firms.js?v=71"></script>
+<script>
+  document.getElementById("guideGrid").innerHTML = FIRMS.map(f => `
+    <div class="glass rv gd-card">
+      <div class="gd-top"><span class="mi lg">${logoTag(f, "", true)}</span><div><h3>${f.name}</h3><p>${f.challenges.length} account models covered</p></div></div>
+      <p class="desc">How to pass and get paid at ${f.short}: the rules that fail most traders, a risk guide for every model, and the full payout steps.</p>
+      <div class="gd-meta"><span>PDF · 9 pages</span><span>Free</span>${f.codeOff ? `<span>Code AJFX: ${f.codeOff}% off</span>` : ""}</div>
+      <div class="gd-btns"><a class="btn sm" href="guides/${f.id}-payout-guide.pdf" download="${f.short}-Payout-Guide-AJFX.pdf">Download PDF</a><a class="btn sm ghost" href="guides/${f.id}-payout-guide.pdf" target="_blank" rel="noopener">Read online</a></div>
+    </div>`).join("");
+  buildNav(); buildFooter(); initFx();
+</script>
+</body>
+</html>
