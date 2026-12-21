@@ -25,3 +25,5 @@ window.AJ_FIREBASE = {
    when a payout is requested/paid/declined, a receipt is approved/rejected,
    bonus points are given or they win a giveaway. Leave empty to turn emails off. */
 window.AJ_MAILER = "https://ajfx-mailer.ajfx.workers.dev";
+// Local testing only: on localhost, localStorage "ajfx_force_demo" = "1" runs the site in demo mode (nothing touches the real database).
+if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && localStorage.getItem("ajfx_force_demo") === "1") window.AJ_FIREBASE = null;

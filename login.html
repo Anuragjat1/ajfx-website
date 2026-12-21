@@ -7,7 +7,7 @@
 <meta name="description" content="Log in to your AJFX account to see and redeem your reward points.">
 
 <meta name="theme-color" content="#050507">
-<link rel="stylesheet" href="styles.css?v=60">
+<link rel="stylesheet" href="styles.css?v=62">
 <script id="themeBoot">(function(){var q=new URLSearchParams(location.search).get("theme"),t=q==="off"?"":(["emerald","violet","sunset"].indexOf(q)>-1?q:(localStorage.getItem("ajfx_theme_preview")||"violet"));if(t)document.documentElement.dataset.theme=t;})();</script>
 </head>
 <body class="tf acct-page login-page">
@@ -22,6 +22,7 @@
         <button class="dd-btn">Prop firms <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2.5 4.5L6 8l3.5-3.5"/></svg></button>
         <div class="dd-menu" id="firmMenu"></div>
       </div>
+      <a href="tools.html">Tools</a>
       <a href="index.html#how">How it works</a>
       <a href="rewards.html">Rewards</a>
       <a href="faq.html">FAQ</a>
@@ -65,9 +66,9 @@
 <footer class="tfoot" id="siteFooter"></footer>
 
 <div class="toast" id="toast">Code <b>AJFX</b> copied ✓</div>
-<script src="firebase-config.js?v=60"></script>
-<script src="auth.js?v=60"></script>
-<script src="firms.js?v=60"></script>
+<script src="firebase-config.js?v=62"></script>
+<script src="auth.js?v=62"></script>
+<script src="firms.js?v=62"></script>
 <script>
   buildNav(); buildFooter(); initFx();
   document.getElementById("demoNote").innerHTML = demoBanner();

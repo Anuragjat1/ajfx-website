@@ -21,7 +21,7 @@ const FROM = "AJFX Rewards <rewards@anuragjat.com>";
 const SITE = "https://ajfx.anuragjat.com";
 const DISCORD = "https://discord.gg/mJKdh3bvYn";
 const ORIGINS = ["https://ajfx.anuragjat.com", "http://localhost:5517", "http://127.0.0.1:5517"];
-const POINT_INR = 100, POINT_USD = 1;
+const POINT_INR = 1, POINT_USD = 0.01;
 
 export default {
   async fetch(req, env) {
@@ -37,11 +37,11 @@ export default {
     try {
       const token = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
       const me = await verifyFirebaseToken(token);
-      const { type, id } = await req.json();
+      const { type, id, cert } = await req.json();
       if (!/^[A-Za-z0-9_-]{4,64}$/.test(String(id || ""))) return reply(400, { error: "bad id" });
       const get = path => fsGet(path, token);
       const isAdmin = async () => !!(await get(`admins/${me.uid}`));
-      const send = (to, subject, html) => resend(env, to, subject, html);
+      const send = (to, subject, html, files) => resend(env, to, subject, html, files);
       const ago = ms => Date.now() - ms;
 
       if (type === "payout_requested") {
@@ -51,26 +51,22 @@ export default {
         return reply(200, { sent: 1 });
       }
 
+      if (type === "welcome") {
+        const u = await get(`users/${me.uid}`);
+        if (id !== me.uid || !u || !u.email || !u.joined || ago(u.joined) > 15 * 60e3) return reply(409, { error: "not sendable" });
+        await send(u.email, "Welcome to AJFX 👋", welcome(u));
+        return reply(200, { sent: 1 });
+      }
+
       if (!(await isAdmin())) return reply(403, { error: "admins only" });
 
       if (type === "payout_paid" || type === "payout_rejected") {
         const r = await get(`redemptions/${id}`);
         const want = type === "payout_paid" ? "paid" : "rejected";
         if (!r || r.status !== want) return reply(409, { error: "status mismatch" });
-        await send(r.email, want === "paid" ? `Payout sent ✅ ${money(r)}` : "Your payout request was declined", want === "paid" ? payoutPaid(r) : payoutRejected(r));
-        return reply(200, { sent: 1 });
-      }
-      if (type === "receipt_approved" || type === "receipt_rejected") {
-        const c = await get(`claims/${id}`);
-        const want = type === "receipt_approved" ? "approved" : "rejected";
-        if (!c || c.status !== want) return reply(409, { error: "status mismatch" });
-        await send(c.email, want === "approved" ? `+${c.points} points added ✅ ${c.firmName || c.firm}` : "We couldn't approve your receipt", want === "approved" ? receiptApproved(c) : receiptRejected(c));
-        return reply(200, { sent: 1 });
-      }
-      if (type === "bonus") {
-        const a = await get(`adjustments/${id}`), u = a && await get(`users/${a.uid}`);
-        if (!a || !u || !u.email) return reply(409, { error: "not found" });
-        await send(u.email, a.points > 0 ? `You got ${a.points} bonus points 🎁` : "Your AJFX points were updated", bonus(a, u));
+        const m = want === "paid" && typeof cert === "string" && cert.length < 4e6 && /^data:image\/(jpeg|png);base64,([A-Za-z0-9+/=]+)$/.exec(cert);
+        const files = m ? [{ filename: `AJFX-${id.slice(0, 6).toUpperCase()}-payout-certificate.${m[1] === "png" ? "png" : "jpg"}`, content: m[2] }] : null;
+        await send(r.email, want === "paid" ? `Payout sent ✅ ${money(r)}` : "Your payout request was declined", want === "paid" ? payoutPaid(r, !!files) : payoutRejected(r), files);
         return reply(200, { sent: 1 });
       }
       if (type === "giveaway_won") {
@@ -134,12 +130,12 @@ function decode(v) {
 }
 
 /* ---------- Resend ---------- */
-async function resend(env, to, subject, html) {
+async function resend(env, to, subject, html, files) {
   if (!env.RESEND_API_KEY) throw new Error("RESEND_API_KEY is not set");
   const r = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { authorization: "Bearer " + env.RESEND_API_KEY, "content-type": "application/json" },
-    body: JSON.stringify({ from: FROM, to: [to], subject, html }),
+    body: JSON.stringify({ from: FROM, to: [to], subject, html, ...(files ? { attachments: files } : {}) }),
   });
   if (!r.ok) throw new Error("email failed: " + (await r.text()).slice(0, 200));
 }
@@ -173,28 +169,21 @@ function layout({ tag, color = "#00dfff", title, intro, rows = [], note = "", ct
 </table></td></tr></table></body></html>`;
 }
 
+const welcome = u => layout({ tag: "Welcome", color: "#b79cff", title: `Welcome to AJFX, ${esc(first(u.name))} 👋`,
+  intro: "Your account is ready. Use code <b style=\"color:#fff\">AJFX</b> at checkout with any of our prop firms, send your receipt, and collect reward points you can cash out.",
+  rows: [["Your code", "AJFX"], ["Earn", "100 points for every $15 spent"], ["1 point", "₹1 by UPI or bank"], ["Cash out from", "1,000 points"]],
+  note: "Your points update live on your dashboard. We'll email you when you request a payout and when it's sent.", cta: { text: "Pick a prop firm", href: SITE + "/#firms" } });
 const payoutRequested = r => layout({ tag: "Payout requested", title: `We got your payout request for ${money(r)}`,
   intro: `Hi ${esc(first(r.name))}, your request is in. We check and send payouts by hand, usually within 3 working days.`,
   rows: [["Amount", money(r)], ["Points used", r.points], ["Paid to", esc(METHODS[r.method] || r.method)], ["Details", esc(mask(r.address))], ["Status", "Under review"]],
   note: "If any of these details are wrong, message us on Discord before it's paid: payments to a wrong account can't be reversed." });
-const payoutPaid = r => layout({ tag: "Paid", color: "#5cf0a8", title: `${money(r)} is on its way ✅`,
+const payoutPaid = (r, cert) => layout({ tag: "Paid", color: "#5cf0a8", title: `${money(r)} is on its way ✅`,
   intro: `Hi ${esc(first(r.name))}, your payout has been sent.`,
   rows: [["Amount", money(r)], ["Points", r.points], ["Paid to", esc(METHODS[r.method] || r.method)], ["Details", esc(mask(r.address))]],
-  note: isInr(r.method) ? "UPI arrives in minutes; bank transfers can take up to a working day." : "USDT is sent on BNB Smart Chain (BEP20). It can take a few minutes to show in your wallet." });
+  note: (cert ? "🏆 Your payout certificate is attached. You can also download it any time from your dashboard. " : "") + (isInr(r.method) ? "UPI arrives in minutes; bank transfers can take up to a working day." : "USDT is sent on BNB Smart Chain (BEP20). It can take a few minutes to show in your wallet.") });
 const payoutRejected = r => layout({ tag: "Payout declined", color: "#ff8a8a", title: "Your payout request was declined",
   intro: `Hi ${esc(first(r.name))}, we couldn't send this payout. <b style="color:#fff">Your ${r.points} points are back in your balance</b>, so you can request again.`,
   rows: [["Amount", money(r)], ["Reason", esc(r.note || "Not given")]] });
-const receiptApproved = c => layout({ tag: "Receipt approved", color: "#5cf0a8", title: `+${c.points} points added ✅`,
-  intro: `Hi ${esc(first(c.name))}, your receipt is approved and the points are in your account.`,
-  rows: [["Firm", esc(c.firmName || c.firm)], ["Challenge", esc(c.challenge)], ["Order", "#" + esc(c.order)], ["Points added", "+" + c.points], ["Worth", `${inr(c.points * POINT_INR)} · ${usd(c.points * POINT_USD)}`]],
-  note: "Good luck with the challenge! You can cash out points by UPI, bank transfer or USDT once you have 10 or more." });
-const receiptRejected = c => layout({ tag: "Receipt not approved", color: "#ff8a8a", title: "We couldn't approve your receipt",
-  intro: `Hi ${esc(first(c.name))}, we checked your receipt but couldn't add points for it.`,
-  rows: [["Firm", esc(c.firmName || c.firm)], ["Order", "#" + esc(c.order)], ["Reason", esc(c.note || "Not given")]],
-  note: "If you think this is a mistake, message us on Discord with your order number.", cta: { text: "Submit a new receipt", href: SITE + "/rewards.html#submit" } });
-const bonus = (a, u) => a.points > 0
-  ? layout({ tag: "Bonus points", color: "#5cf0a8", title: `You got ${a.points} bonus points 🎁`, intro: `Hi ${esc(first(u.name))}, we just added points to your account.`, rows: [["Points", "+" + a.points], ["Reason", esc(a.reason)], ["Worth", inr(a.points * POINT_INR)]] })
-  : layout({ tag: "Points updated", color: "#ffd84d", title: "Your points were updated", intro: `Hi ${esc(first(u.name))}, we made a change to your points.`, rows: [["Points", String(a.points)], ["Reason", esc(a.reason)]] });
 const giveawayWon = (g, u) => layout({ tag: "Giveaway winner", color: "#ff9ee0", title: `🎉 You won the ${esc(g.title)}!`,
   intro: `Congratulations ${esc(first(u.name))}! You were drawn as a winner.`,
   rows: [["Prize", esc(g.prize)]], note: "We'll contact you about your prize. You can also message us on Discord.", cta: { text: "See the giveaway", href: SITE + "/dashboard.html" } });

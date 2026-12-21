@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AJFX — Free Prop Firm Trading Tools & Calculators</title>
+<meta name="description" content="Free prop firm calculators: lot size, futures contracts, consistency rule, drawdown, profit target, risk/reward, pass chance and payout.">
+<meta name="theme-color" content="#050507">
+<link rel="stylesheet" href="styles.css?v=62">
+<script id="themeBoot">(function(){var q=new URLSearchParams(location.search).get("theme"),t=q==="off"?"":(["emerald","violet","sunset"].indexOf(q)>-1?q:(localStorage.getItem("ajfx_theme_preview")||"violet"));if(t)document.documentElement.dataset.theme=t;})();</script>
+</head>
+<body class="tf">
+<div class="bg"><div class="orb a"></div><div class="orb b"></div><div class="orb c"></div></div>
+<div class="grain"></div>
+
+<header class="topnav">
+  <div class="topnav-in">
+    <a class="brand" href="index.html" style="text-decoration:none">AJ<span>FX</span></a>
+    <nav class="nav">
+      <div class="dd">
+        <button class="dd-btn">Prop firms <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2.5 4.5L6 8l3.5-3.5"/></svg></button>
+        <div class="dd-menu" id="firmMenu"></div>
+      </div>
+      <a href="tools.html" class="on">Tools</a>
+      <a href="index.html#how">How it works</a>
+      <a href="rewards.html">Rewards</a>
+      <a href="faq.html">FAQ</a>
+    </nav>
+    <div class="nav-r">
+      <button class="nav-link" onclick="copyCode()">Copy code</button>
+      <a class="btn sm" href="index.html#firms">Get funded</a>
+    </div>
+  </div>
+</header>
+
+<div class="wrap">
+  <section class="hero">
+    <span class="eyebrow rv" style="margin-top:0">Free tools</span>
+    <h1 class="rv" style="font-size:clamp(40px,7vw,76px)">Prop trader <em>tools</em></h1>
+    <p class="tag rv">Calculators for passing and keeping a funded account: size your trades, check the consistency rule, track drawdown and see your payout.</p>
+  </section>
+
+  <nav class="faq-tabs tl-tabs rv" id="tlTabs"></nav>
+  <div class="tl-grid" id="tools"></div>
+  <p class="disclaim">These calculators are estimates to help you plan. Pip and contract values can differ by broker and platform, and every firm has its own exact rules, so always check them before trading. Not financial advice.</p>
+</div>
+
+<footer class="tfoot" id="siteFooter"></footer>
+<div class="toast" id="toast">Code <b>AJFX</b> copied ✓</div>
+<script src="firebase-config.js?v=62"></script>
+<script src="auth.js?v=62"></script>
+<script src="firms.js?v=62"></script>
+<script>
+const $ = (root, sel) => root.querySelector(sel);
+const usd = (n, d = 2) => (n < 0 ? "-$" : "$") + Math.abs(n).toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
+const num = (n, d = 2) => (+n).toLocaleString("en-US", { maximumFractionDigits: d });
+const pc = (n, d = 1) => (+n).toFixed(d).replace(/\.0$/, "") + "%";
+const fld = (id, label, val, attrs = "") => `<div class="fld"><label for="${id}">${label}</label><input id="${id}" type="number" step="any" value="${val}" ${attrs}></div>`;
+const sel = (id, label, opts) => `<div class="fld"><label for="${id}">${label}</label><select id="${id}">${opts.map(([v, t]) => `<option value="${v}">${t}</option>`).join("")}</select></div>`;
+const out = (k, v, cls = "") => `<div class="tl-o ${cls}"><span>${k}</span><b>${v}</b></div>`;
+
+/* Each tool: id, icon, name, what it does, inputs (html), calc(el) -> result html */
+const TOOLS = [
+  { id: "discount", ic: "🏷️", name: "AJFX discount & points", sub: "See what a challenge costs with code AJFX and the reward points you earn.",
+    form: () => sel("dFirm", "Prop firm", FIRMS.map(f => [f.id, f.name])) + `<div class="fld"><label for="dCh">Challenge</label><select id="dCh"></select></div><div class="fld"><label for="dSz">Account size</label><select id="dSz"></select></div>`,
+    init(el) {
+      const fill = () => { const f = FIRMS.find(x => x.id === $(el, "#dFirm").value); $(el, "#dCh").innerHTML = f.challenges.map((c, i) => `<option value="${i}">${c.type}</option>`).join(""); fillSz(); };
+      const fillSz = () => { const f = FIRMS.find(x => x.id === $(el, "#dFirm").value), c = f.challenges[+$(el, "#dCh").value]; $(el, "#dSz").innerHTML = c.sizes.map(([k], i) => `<option value="${i}">${fmtSize(k)}</option>`).join(""); };
+      $(el, "#dFirm").addEventListener("change", fill); $(el, "#dCh").addEventListener("change", fillSz); $(el, "#dFirm").value = "nextlevelfunded"; fill();
+    },
+    calc(el) {
+      const f = FIRMS.find(x => x.id === $(el, "#dFirm").value), c = f.challenges[+$(el, "#dCh").value], [k, list] = c.sizes[+$(el, "#dSz").value] || [];
+      if (list == null) return out("Price", "See firm's site") + `<a class="btn sm buy tl-buy" href="${buyUrl(f)}" target="_blank" rel="noopener sponsored">Open ${f.short} →</a>`;
+      const sale = codePrice(f, c, list) ?? list, p = rowPoints(f, list, sale);
+      return out("Normal price", usd(list)) + out("With code AJFX", usd(sale) + (c.fee ? " / month" : ""), "big") + out("You save", list > sale ? `${usd(list - sale)} (${pc(offFor(f, c), 0)})` : "Site offer applies")
+        + out("Reward points", `+${p.toLocaleString("en-IN")} pts`, "acc")
+        + `<a class="btn sm buy tl-buy" href="${buyUrl(f)}" target="_blank" rel="noopener sponsored">Buy ${f.short} ${fmtSize(k)} with AJFX →</a>`;
+    } },
+
+  { id: "lot", ic: "📐", name: "Lot size calculator", sub: "How many lots to trade so a stop loss only loses the risk you choose.",
+    form: () => sel("lAcc", "Account size", [["3000", "$3K"], ["5000", "$5K"], ["10000", "$10K"], ["25000", "$25K"], ["50000", "$50K"], ["100000", "$100K"], ["other", "Other"]]) + fld("lBal", "Your account size ($)", 200000) + fld("lRisk", "Risk per trade (%)", 0.5) + sel("lIns", "Instrument", [["10|pips", "Forex: EUR/USD, GBP/USD, AUD/USD (pip = $10/lot)"], ["6.5|pips", "Forex: USD/JPY, USD/CAD etc. (≈ $6.5–7.5/lot)"], ["100|$ move", "Gold XAU/USD ($1 move = $100/lot)"], ["1|points", "Indices NAS100 / US30 ($1 per point/lot)"], ["custom|units", "Custom value per lot"]]) + fld("lSl", "Stop loss distance", 20) + fld("lPv", "Custom: $ per 1 unit per lot", 10),
+    init(el) { $(el, "#lAcc").value = "100000"; },
+    calc(el) {
+      const acc = $(el, "#lAcc").value; $(el, "#lBal").closest(".fld").style.display = acc === "other" ? "" : "none";
+      const bal = acc === "other" ? +$(el, "#lBal").value : +acc, risk = +$(el, "#lRisk").value, sl = +$(el, "#lSl").value, [v, unit] = $(el, "#lIns").value.split("|");
+      const pv = v === "custom" ? +$(el, "#lPv").value : +v; $(el, "#lPv").closest(".fld").style.display = v === "custom" ? "" : "none";
+      $(el, "label[for=lSl]").textContent = `Stop loss (${unit})`;
+      const riskUsd = bal * risk / 100, lots = sl > 0 && pv > 0 ? riskUsd / (sl * pv) : 0;
+      return out("Lot size", num(Math.floor(lots * 100) / 100) + " lots", "big") + out("Money at risk", usd(riskUsd)) + out("Each " + unit.replace(/s$/, "") + " is worth", usd(pv * Math.floor(lots * 100) / 100)) + `<p class="fine">Rounded down to 0.01 lots. Check your broker's pip value for exotic pairs.</p>`;
+    } },
+
+  { id: "fut", ic: "📊", name: "Futures contract calculator", sub: "For Earn2Trade and other futures firms: contracts to trade for your stop and risk.",
+    form: () => sel("fC", "Contract", [["50|0.25", "ES (E-mini S&P) $50/pt"], ["5|0.25", "MES (Micro S&P) $5/pt"], ["20|0.25", "NQ (E-mini Nasdaq) $20/pt"], ["2|0.25", "MNQ (Micro Nasdaq) $2/pt"], ["5|1", "YM (E-mini Dow) $5/pt"], ["0.5|1", "MYM (Micro Dow) $0.50/pt"], ["50|0.1", "RTY (Russell) $50/pt"], ["1000|0.01", "CL (Crude oil) $1,000/pt"], ["100|0.01", "MCL (Micro crude) $100/pt"], ["100|0.1", "GC (Gold) $100/pt"], ["10|0.1", "MGC (Micro gold) $10/pt"]]) + fld("fSl", "Stop loss (points)", 10) + fld("fRisk", "Max risk per trade ($)", 500),
+    calc(el) {
+      const [pv, tick] = $(el, "#fC").value.split("|").map(Number), sl = +$(el, "#fSl").value, risk = +$(el, "#fRisk").value;
+      const per = sl * pv, n = per > 0 ? Math.floor(risk / per) : 0;
+      return out("Contracts", n, "big") + out("Risk per contract", usd(per)) + out("Total risk", usd(n * per)) + out("Tick", `${tick} = ${usd(tick * pv)} · ${num(sl / tick, 0)} ticks`) + (n === 0 ? `<p class="fine warn">Your stop is too wide for this risk. Use a micro contract or a smaller stop.</p>` : "");
+    } },
+
+  { id: "cons", ic: "⚖️", name: "Consistency rule checker", sub: "Is your best day too big? See how much more profit you need to pass the rule.",
+    form: () => fld("cRule", "Rule: best day max (% of total)", 30) + fld("cTot", "Total profit so far ($)", 4000) + fld("cBest", "Best single day profit ($)", 1500),
+    calc(el) {
+      const r = +$(el, "#cRule").value / 100, tot = +$(el, "#cTot").value, best = +$(el, "#cBest").value, share = tot > 0 ? best / tot : 0, ok = tot > 0 && share <= r;
+      const need = r > 0 ? best / r : 0, more = Math.max(0, need - tot);
+      return out("Best day is", pc(share * 100) + " of profit", ok ? "big good" : "big bad") + out("Status", ok ? "✓ Passes the rule" : "✗ Too much from one day")
+        + (ok ? out("Biggest day you can still have", usd(r * tot)) : out("Extra profit needed", usd(more)) + out("Total profit to reach", usd(need)))
+        + `<p class="fine">Spread the extra profit over other days, each smaller than your best day.</p>`;
+    } },
+
+  { id: "dd", ic: "🛡️", name: "Drawdown & daily loss", sub: "How much room you have left today and before the account breaches.",
+    form: () => fld("dStart", "Starting balance ($)", 100000) + fld("dDaily", "Daily loss limit (%)", 5) + fld("dMax", "Max loss (%)", 10) + sel("dType", "Max loss type", [["static", "Static (from starting balance)"], ["trail", "Trailing (from highest balance)"]]) + fld("dHigh", "Highest balance reached ($)", 102000) + fld("dDay", "Balance at start of today ($)", 101500) + fld("dNow", "Current equity ($)", 100800),
+    calc(el) {
+      const s = +$(el, "#dStart").value, dl = +$(el, "#dDaily").value / 100, ml = +$(el, "#dMax").value / 100, tr = $(el, "#dType").value === "trail";
+      const hi = Math.max(+$(el, "#dHigh").value, s), day = +$(el, "#dDay").value, now = +$(el, "#dNow").value;
+      $(el, "#dHigh").closest(".fld").style.display = tr ? "" : "none";
+      const dailyFloor = day - s * dl, maxFloor = tr ? Math.min(hi - s * ml, s) : s - s * ml, floor = Math.max(dailyFloor, maxFloor);
+      const today = now - dailyFloor, total = now - maxFloor, room = now - floor;
+      return out("You can still lose", usd(Math.max(0, room)), room <= 0 ? "big bad" : room < s * 0.01 ? "big warnc" : "big good")
+        + out("Room left today", usd(today)) + out("Room before max loss", usd(total)) + out("Account breaches at", usd(floor))
+        + `<p class="fine">${tr ? "Trailing max loss here stops trailing at your starting balance (most firms). " : ""}Some firms count daily loss from the higher of balance or equity, check yours.</p>`;
+    } },
+
+  { id: "target", ic: "🎯", name: "Profit target tracker", sub: "How far you are from passing and how many days it could take.",
+    form: () => fld("tAcc", "Account size ($)", 100000) + fld("tPct", "Profit target (%)", 8) + fld("tNow", "Profit so far ($)", 3200) + fld("tAvg", "Average profit per trading day ($)", 600),
+    calc(el) {
+      const acc = +$(el, "#tAcc").value, tgt = acc * +$(el, "#tPct").value / 100, now = +$(el, "#tNow").value, avg = +$(el, "#tAvg").value;
+      const left = Math.max(0, tgt - now), done = tgt > 0 ? Math.min(100, now / tgt * 100) : 0;
+      return `<div class="tl-bar"><i style="width:${Math.max(0, done)}%"></i></div>` + out("Progress", pc(done), "big") + out("Target", usd(tgt, 0)) + out("Still needed", left ? usd(left) : "✓ Target reached")
+        + out("Days at your average", left ? (avg > 0 ? Math.ceil(left / avg) + " trading days" : "—") : "0");
+    } },
+
+  { id: "rr", ic: "📈", name: "Risk / reward & win rate", sub: "The win rate you need to break even, and what your edge makes per trade.",
+    form: () => fld("rRR", "Reward : risk (e.g. 2 = 1:2)", 2) + fld("rWin", "Your win rate (%)", 45) + fld("rRisk", "Risk per trade ($)", 500) + fld("rN", "Trades per month", 40),
+    calc(el) {
+      const rr = +$(el, "#rRR").value, w = +$(el, "#rWin").value / 100, risk = +$(el, "#rRisk").value, n = +$(el, "#rN").value;
+      const be = rr > 0 ? 1 / (1 + rr) : 1, exp = w * rr - (1 - w);
+      return out("Break-even win rate", pc(be * 100), "big") + out("Your edge per trade", (exp >= 0 ? "+" : "") + num(exp, 2) + "R = " + usd(exp * risk), exp > 0 ? "good" : "bad")
+        + out("Expected per month", usd(exp * risk * n)) + `<p class="fine">Above ${pc(be * 100)} win rate you make money at 1:${num(rr)}. This assumes every trade hits stop or target.</p>`;
+    } },
+
+  { id: "sim", ic: "🎲", name: "Challenge pass chance", sub: "Simulates your challenge 5,000 times with your win rate and risk.",
+    form: () => fld("sTgt", "Profit target (%)", 8) + fld("sMax", "Max loss (%)", 10) + fld("sDaily", "Daily loss limit (%)", 5) + fld("sRisk", "Risk per trade (%)", 1) + fld("sWin", "Win rate (%)", 50) + fld("sRR", "Reward : risk", 1.5) + fld("sTpd", "Trades per day", 2),
+    calc(el) {
+      const T = +$(el, "#sTgt").value, M = +$(el, "#sMax").value, D = +$(el, "#sDaily").value, r = +$(el, "#sRisk").value, w = +$(el, "#sWin").value / 100, rr = +$(el, "#sRR").value, tpd = Math.max(1, Math.round(+$(el, "#sTpd").value));
+      if (!(T > 0 && M > 0 && r > 0 && rr > 0)) return out("Result", "Fill in every box");
+      let pass = 0, days = 0; const RUNS = 5000;
+      for (let i = 0; i < RUNS; i++) {
+        let bal = 0, d = 0, done = false;
+        while (!done && d < 365) { d++; let dayStart = bal;
+          for (let t = 0; t < tpd; t++) { bal += Math.random() < w ? r * rr : -r;
+            if (bal >= T) { pass++; days += d; done = true; break; }
+            if (bal <= -M || (D > 0 && bal - dayStart <= -D)) { done = true; break; } } }
+      }
+      const p = pass / RUNS * 100;
+      return out("Chance to pass", pc(p, 0), p >= 50 ? "big good" : p >= 30 ? "big warnc" : "big bad") + out("Chance to fail", pc(100 - p, 0)) + out("Average days to pass", pass ? Math.round(days / pass) : "—")
+        + `<p class="fine">Lower risk per trade usually raises the pass chance. Random results change slightly every time.</p>`;
+    } },
+
+  { id: "payout", ic: "💸", name: "Payout calculator", sub: "What you actually receive after the profit split and fees, in $ and ₹.",
+    form: () => fld("pP", "Profit on the funded account ($)", 5000) + fld("pS", "Your profit split (%)", 80) + fld("pF", "Payout / transfer fee (%)", 0) + fld("pFee", "Challenge fee refunded ($, if any)", 0) + fld("pR", "USD → INR rate (your bank's)", 88),
+    calc(el) {
+      const p = +$(el, "#pP").value, s = +$(el, "#pS").value / 100, f = +$(el, "#pF").value / 100, fee = +$(el, "#pFee").value, rate = +$(el, "#pR").value;
+      const gross = p * s + fee, net = gross * (1 - f);
+      return out("You receive", usd(net), "big good") + out("In rupees", "₹" + Math.round(net * rate).toLocaleString("en-IN")) + out("Firm keeps", usd(p * (1 - s))) + (f ? out("Fees", usd(gross * f)) : "");
+    } },
+];
+
+const wrap = document.getElementById("tools");
+document.getElementById("tlTabs").innerHTML = TOOLS.map(t => `<a href="#${t.id}" class="glass"><span class="tl-ic">${t.ic}</span>${t.name}</a>`).join("");
+wrap.innerHTML = TOOLS.map(t => `
+  <section class="tl glass rv" id="${t.id}">
+    <div class="tl-head"><span class="tl-ic lg">${t.ic}</span><div><h2>${t.name}</h2><p>${t.sub}</p></div></div>
+    <div class="tl-body"><div class="tl-in">${t.form()}</div><div class="tl-out" aria-live="polite"></div></div>
+  </section>`).join("");
+TOOLS.forEach(t => {
+  const el = document.getElementById(t.id), o = $(el, ".tl-out");
+  if (t.init) t.init(el);
+  const run = () => { try { o.innerHTML = t.calc(el); } catch (e) { o.innerHTML = out("Result", "Check the numbers"); } };
+  el.addEventListener("input", run); el.addEventListener("change", run); run();
+});
+buildNav(); buildFooter(); initFx();
+if (location.hash) document.querySelector(location.hash)?.scrollIntoView();
+</script>
+</body>
+</html>

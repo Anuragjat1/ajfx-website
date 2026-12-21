@@ -7,9 +7,9 @@
      this browser (for testing the look and the flow).
    ===================================================================== */
 
-const POINT_USD = 1;       // 1 point = $1
-const POINT_INR = 100;     // 1 point = ₹100 ($1 = ₹100)
-const MIN_REDEEM = 10;     // smallest redemption, in points
+const POINT_USD = 0.01;    // 1 point = $0.01 (100 points = $1)
+const POINT_INR = 1;       // 1 point = ₹1
+const MIN_REDEEM = 1000;   // smallest redemption, in points (₹1,000)
 const REF_RATE = 0.10;     // referrers earn 10% of the points their friends earn
 
 const PAYOUTS = [
@@ -143,13 +143,21 @@ const AJ = (() => {
     return { points: p, method: m.id, address: a, usd: +(p * POINT_USD).toFixed(2), inr: p * POINT_INR };
   }
 
+  function checkPropPayout(d) {
+    const firmName = String(d.firmName || "").trim().slice(0, 40), amount = Math.round((+d.amount || 0) * 100) / 100, paidOn = String(d.paidOn || "").slice(0, 10);
+    if (firmName.length < 2) throw new Error("Choose the prop firm that paid you.");
+    if (!(amount > 0 && amount < 10000000)) throw new Error("Enter the payout amount in $.");
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(paidOn)) throw new Error("Pick the date you were paid.");
+    if (!d.img) throw new Error("Add a screenshot or certificate of the payout.");
+    return { firm: String(d.firm || "other").slice(0, 30), firmName, amount, paidOn, img: d.img };
+  }
   /* =================================================================
      DEMO MODE (browser only)
      ================================================================= */
   const demo = (() => {
     const KEY = "ajfx_demo_v1";
     const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } };
-    const S = () => { const s = load(); s.users ||= {}; s.claims ||= []; s.reds ||= []; s.rcpt ||= {}; s.refs ||= []; s.adjs ||= []; s.gives ||= []; return s; };
+    const S = () => { const s = load(); s.users ||= {}; s.claims ||= []; s.reds ||= []; s.rcpt ||= {}; s.refs ||= []; s.adjs ||= []; s.gives ||= []; s.pp ||= []; return s; };
     const save = s => { localStorage.setItem(KEY, JSON.stringify(s)); dispatchEvent(new Event("ajfx-demo")); };
     const id = () => Math.random().toString(36).slice(2, 11);
     const hash = async t => { const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("ajfx:" + t)); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, "0")).join(""); };
@@ -188,6 +196,10 @@ const AJ = (() => {
       },
       async getReceipt(cid) { return S().rcpt[cid] || null; },
       async bioEvents() { return []; },
+      watchPropPayouts(cb) { return subs(() => cb(S().pp.filter(p => p.uid === user?.uid))); },
+      async addPropPayout(d) { const s = S(); s.pp.push({ ...d, id: id(), uid: user.uid, name: user.name, email: user.email, created: Date.now() }); save(s); },
+      async deletePropPayout(pid) { const s = S(); s.pp = s.pp.filter(p => p.id !== pid); save(s); },
+      async allPropPayouts() { return S().pp; },
       async redeem(d) {
         const s = S(); const t = totals(s.claims.filter(c => c.uid === user.uid), s.reds.filter(r => r.uid === user.uid), s.refs.filter(r => r.uid === user.uid), s.adjs.filter(r => r.uid === user.uid));
         const r = checkRedeem(d, t.available);
@@ -199,7 +211,7 @@ const AJ = (() => {
         if (credit && patch.status === "approved") s.refs.push({ ...credit, id: cid, created: Date.now() });
         save(s);
       },
-      async setRedeem(rid, patch) { const s = S(); const r = s.reds.find(x => x.id === rid); Object.assign(r, patch, { reviewed: Date.now() }); save(s); },
+      async setRedeem(rid, patch, cert) { const s = S(); const r = s.reds.find(x => x.id === rid); Object.assign(r, patch, { reviewed: Date.now() }); save(s); },
     };
   })();
 
@@ -220,9 +232,9 @@ const AJ = (() => {
     };
     const wrap = fn => async (...a) => { try { return await fn(...a); } catch (e) { throw nice(e); } };
     // Emails (see mailer/): fire-and-forget, a failed email never blocks the action itself.
-    const notify = (type, id) => {
+    const notify = (type, id, extra) => {
       const url = window.AJ_MAILER; if (!url || !auth.currentUser) return;
-      auth.currentUser.getIdToken().then(t => fetch(url.replace(/\/$/, "") + "/notify", { method: "POST", headers: { authorization: "Bearer " + t, "content-type": "application/json" }, body: JSON.stringify({ type, id }) }))
+      auth.currentUser.getIdToken().then(t => fetch(url.replace(/\/$/, "") + "/notify", { method: "POST", headers: { authorization: "Bearer " + t, "content-type": "application/json" }, body: JSON.stringify({ type, id, ...(extra || {}) }) }))
         .then(r => r && !r.ok && r.text().then(x => console.warn("email not sent:", x))).catch(e => console.warn("email not sent:", e));
     };
     const saveProfile = (u, isNew) => {
@@ -250,9 +262,10 @@ const AJ = (() => {
         await c.user.updateProfile({ displayName: name.trim() });
         await saveProfile(c.user, true);
         setUser({ uid: c.user.uid, email: c.user.email, name: name.trim() });
+        notify("welcome", c.user.uid);
       }),
       signIn: wrap(async (email, pw) => { await auth.signInWithEmailAndPassword(email.trim(), pw); }),
-      google: wrap(async () => { const c = await auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()); await saveProfile(c.user, !!(c.additionalUserInfo && c.additionalUserInfo.isNewUser)); }),
+      google: wrap(async () => { const c = await auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()), isNew = !!(c.additionalUserInfo && c.additionalUserInfo.isNewUser); await saveProfile(c.user, isNew); if (isNew) notify("welcome", c.user.uid); }),
       reset: wrap(async email => { await auth.sendPasswordResetEmail(email.trim()); }),
       signOut: wrap(async () => { await auth.signOut(); }),
       async isAdmin() { await whenUser(); return admin; },
@@ -276,7 +289,7 @@ const AJ = (() => {
         return () => { a(); b(); d(); x(); k(); };
       },
       watchGiveaways(cb) { return db.collection("giveaways").onSnapshot(s => cb(rows(s)), e => { console.warn(e); cb([]); }); },
-      adjust: wrap(async (uid, points, reason) => { const ref = await db.collection("adjustments").add({ uid, points, reason, by: user.email, created: FV.serverTimestamp() }); notify("bonus", ref.id); }),
+      adjust: wrap(async (uid, points, reason) => { await db.collection("adjustments").add({ uid, points, reason, by: user.email, created: FV.serverTimestamp() }); }),
       saveGiveaway: wrap(async (d, gid) => { if (gid) await db.collection("giveaways").doc(gid).update(d); else await db.collection("giveaways").add({ ...d, winners: [], created: FV.serverTimestamp() }); }),
       setGiveaway: wrap(async (gid, patch) => { await db.collection("giveaways").doc(gid).update(patch); if (patch.winners && patch.winners.length) notify("giveaway_won", gid); }),
       deleteGiveaway: wrap(async gid => { await db.collection("giveaways").doc(gid).delete(); }),
@@ -286,6 +299,10 @@ const AJ = (() => {
         b.set(db.collection("receipts").doc(ref.id), { uid: user.uid, data: receipt });
         await b.commit();
       }),
+      watchPropPayouts(cb) { return db.collection("propPayouts").where("uid", "==", user.uid).onSnapshot(s => cb(rows(s)), e => { console.warn(e); cb([]); }); },
+      addPropPayout: wrap(async d => { await db.collection("propPayouts").add({ ...d, uid: user.uid, name: user.name, email: user.email, created: FV.serverTimestamp() }); }),
+      deletePropPayout: wrap(async pid => { await db.collection("propPayouts").doc(pid).delete(); }),
+      allPropPayouts: wrap(async () => rows(await db.collection("propPayouts").orderBy("created", "desc").limit(200).get())),
       bioEvents: wrap(async since => { const s = await db.collection("bioEvents").where("at", ">=", new Date(since)).get(); return s.docs.map(d => { const x = d.data(); return { ...x, at: ms(x.at) }; }); }),
       getReceipt: wrap(async cid => { const d = await db.collection("receipts").doc(cid).get(); return d.exists ? d.data().data : null; }),
       redeem: wrap(async d => {
@@ -300,9 +317,8 @@ const AJ = (() => {
         b.update(db.collection("claims").doc(id), { ...patch, reviewed: FV.serverTimestamp() });
         if (credit && patch.status === "approved") b.set(rc, { ...credit, created: FV.serverTimestamp() }); else b.delete(rc);
         await b.commit();
-        if (patch.status === "approved" || patch.status === "rejected") notify("receipt_" + patch.status, id);
       }),
-      setRedeem: wrap(async (id, patch) => { await db.collection("redemptions").doc(id).update({ ...patch, reviewed: FV.serverTimestamp() }); if (patch.status === "paid" || patch.status === "rejected") notify("payout_" + patch.status, id); }),
+      setRedeem: wrap(async (id, patch, cert) => { await db.collection("redemptions").doc(id).update({ ...patch, reviewed: FV.serverTimestamp() }); if (patch.status === "paid" || patch.status === "rejected") notify("payout_" + patch.status, id, cert ? { cert } : null); }),
     };
   })();
 
@@ -318,9 +334,11 @@ const AJ = (() => {
     submitClaim: d => impl.submitClaim(d), getReceipt: i => impl.getReceipt(i), bioEvents: since => impl.bioEvents(since), redeem: d => impl.redeem(d),
     setClaim: (i, p, c) => impl.setClaim(i, p, c),
     watchGiveaways: cb => { let stop = null, dead = false; ready.then(() => { if (!dead) try { stop = impl.watchGiveaways(cb); } catch (e) { cb([]); } }); return () => { dead = true; stop && stop(); }; },
-    adjust: (uid, pts, why) => { const p = Math.trunc(+pts); if (!p || Math.abs(p) > 100000) return Promise.reject(new Error("Enter a number of points (use minus to remove).")); if (String(why || "").trim().length < 2) return Promise.reject(new Error("Add a short reason. The member sees it.")); return impl.adjust(uid, p, String(why).trim().slice(0, 140)); },
+    adjust: (uid, pts, why) => { const p = Math.trunc(+pts); if (!p || Math.abs(p) > 10000000) return Promise.reject(new Error("Enter a number of points (use minus to remove).")); if (String(why || "").trim().length < 2) return Promise.reject(new Error("Add a short reason. The member sees it.")); return impl.adjust(uid, p, String(why).trim().slice(0, 140)); },
     saveGiveaway: (d, gid) => { try { return impl.saveGiveaway(checkGiveaway(d), gid); } catch (e) { return Promise.reject(e); } },
-    setGiveaway: (gid, p) => impl.setGiveaway(gid, p), deleteGiveaway: gid => impl.deleteGiveaway(gid), setRedeem: (i, p) => impl.setRedeem(i, p),
+    setGiveaway: (gid, p) => impl.setGiveaway(gid, p), deleteGiveaway: gid => impl.deleteGiveaway(gid), setRedeem: (i, p, cert) => impl.setRedeem(i, p, cert),
+    watchPropPayouts: cb => impl.watchPropPayouts(cb), deletePropPayout: i => impl.deletePropPayout(i), allPropPayouts: () => impl.allPropPayouts(),
+    addPropPayout: d => { try { return impl.addPropPayout(checkPropPayout(d)); } catch (e) { return Promise.reject(e); } },
   };
 })();
 
