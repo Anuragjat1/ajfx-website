@@ -8,6 +8,10 @@ service cloud.firestore {
     function me() { return request.auth.uid; }
     function isAdmin() { return signedIn() && exists(/databases/$(database)/documents/admins/$(me())); }
     function str(v, lo, hi) { return v is string && v.size() >= lo && v.size() <= hi; }
+    // The sender picks the record's ID, so it may only be letters, digits, - and _ (never HTML).
+    function plainId(id) { return id.matches('^[A-Za-z0-9_-]{10,40}$'); }
+    // The login's own email, so nobody can put someone else's address on their records.
+    function myEmail() { return request.auth.token.email; }
 
     // Add a document here (ID = your user UID) in the Firebase console to become admin.
     match /admins/{uid} {
@@ -20,12 +24,12 @@ service cloud.firestore {
       // referredBy (the code of the link they joined from) can only be set when the account is created
       allow create: if signedIn() && me() == uid
         && request.resource.data.keys().hasOnly(['name', 'email', 'referredBy', 'joined'])
-        && str(request.resource.data.name, 1, 80)
+        && str(request.resource.data.name, 1, 80) && request.resource.data.email == myEmail()
         && (!('joined' in request.resource.data) || request.resource.data.joined == request.time)
         && (!('referredBy' in request.resource.data) || (str(request.resource.data.referredBy, 6, 12) && request.resource.data.referredBy != me()[0:8]));
       allow update: if signedIn() && me() == uid
         && request.resource.data.keys().hasOnly(['name', 'email', 'referredBy', 'joined'])
-        && str(request.resource.data.name, 1, 80)
+        && str(request.resource.data.name, 1, 80) && request.resource.data.email == myEmail()
         && request.resource.data.get('referredBy', null) == resource.data.get('referredBy', null)
         && request.resource.data.get('joined', null) == resource.data.get('joined', null);
       allow delete: if false;
@@ -33,7 +37,7 @@ service cloud.firestore {
 
     match /claims/{id} {
       allow read: if isAdmin() || (signedIn() && resource.data.uid == me());
-      allow create: if signedIn()
+      allow create: if signedIn() && plainId(id)
         && request.resource.data.keys().hasOnly(['uid','email','name','firm','firmName','challenge','order','amount','estPoints','instagram','hasReceipt','status','points','created'])
         && request.resource.data.uid == me()
         && request.resource.data.email == request.auth.token.email
@@ -41,7 +45,10 @@ service cloud.firestore {
         && request.resource.data.points == 0
         && request.resource.data.created == request.time
         && request.resource.data.amount is number && request.resource.data.amount > 0 && request.resource.data.amount < 20000
-        && request.resource.data.estPoints is int && request.resource.data.estPoints >= 0 && request.resource.data.estPoints <= 200000
+        // the best rate on the site is 100 points per $15 (6.67 per $1): nobody can ask for more than their purchase is worth
+        && request.resource.data.estPoints is int && request.resource.data.estPoints >= 0 && request.resource.data.estPoints <= request.resource.data.amount * 6.67 + 1
+        && str(request.resource.data.name, 1, 120) && str(request.resource.data.firm, 1, 30) && str(request.resource.data.firmName, 1, 60)
+        && str(request.resource.data.challenge, 1, 160) && str(request.resource.data.get('instagram', ''), 0, 40)
         && str(request.resource.data.order, 1, 60)
         && request.resource.data.hasReceipt == true;
       allow update: if isAdmin()
@@ -54,10 +61,12 @@ service cloud.firestore {
     // the admin page downloads one image only when you open it.
     match /receipts/{id} {
       allow read: if isAdmin() || (signedIn() && resource.data.uid == me());
-      allow create: if signedIn()
+      allow create: if signedIn() && plainId(id)
         && request.resource.data.keys().hasOnly(['uid', 'data'])
         && request.resource.data.uid == me()
         && str(request.resource.data.data, 20, 950000)
+        // a complete picture or PDF and nothing else (no quotes or HTML after it)
+        && request.resource.data.data.matches('^data:(image/(jpeg|png|webp)|application/pdf);base64,[A-Za-z0-9+/]+={0,2}$')
         && getAfter(/databases/$(database)/documents/claims/$(id)).data.uid == me();
       allow update: if false;
       allow delete: if isAdmin();
@@ -91,8 +100,9 @@ service cloud.firestore {
       allow read, delete: if isAdmin();
       allow create: if request.resource.data.keys().hasOnly(['e', 'k', 's', 'v', 'm', 'at'])
         && request.resource.data.e in ['view', 'story', 'slide', 'click']
-        && str(request.resource.data.k, 0, 24) && str(request.resource.data.s, 0, 12)
-        && str(request.resource.data.v, 6, 16) && request.resource.data.m is bool
+        && plainId(id) && request.resource.data.k is string && request.resource.data.k.matches('^[A-Za-z0-9 ._-]{0,24}$')
+        && request.resource.data.s in ['', 'chat', 'story', 'bar', 'tip', 'top']
+        && request.resource.data.v is string && request.resource.data.v.matches('^[A-Za-z0-9]{6,16}$') && request.resource.data.m is bool
         && request.resource.data.at == request.time;
       allow update: if false;
     }
@@ -100,7 +110,7 @@ service cloud.firestore {
     // Prop firm payouts members upload to show on their dashboard (a screenshot or certificate).
     match /propPayouts/{id} {
       allow read: if isAdmin() || (signedIn() && resource.data.uid == me());
-      allow create: if signedIn()
+      allow create: if signedIn() && plainId(id)
         && request.resource.data.keys().hasOnly(['uid','name','email','firm','firmName','amount','paidOn','kind','img','status','created'])
         && request.resource.data.get('kind', 'single') in ['single', 'lifetime']
         && request.resource.data.status == 'pending'
@@ -108,8 +118,9 @@ service cloud.firestore {
         && request.resource.data.email == request.auth.token.email
         && str(request.resource.data.firmName, 2, 40) && str(request.resource.data.firm, 1, 30)
         && request.resource.data.amount is number && request.resource.data.amount > 0 && request.resource.data.amount < 10000000
-        && str(request.resource.data.paidOn, 10, 10)
-        && str(request.resource.data.img, 20, 950000) && request.resource.data.img.matches('^data:image/.*')
+        && request.resource.data.paidOn is string && request.resource.data.paidOn.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && str(request.resource.data.name, 1, 120)
+        && str(request.resource.data.img, 20, 950000) && request.resource.data.img.matches('^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$')
         && request.resource.data.created == request.time;
       // only the admin reviews (approve or reject) and can correct the firm, amount and date
       allow update: if isAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'reviewed', 'firm', 'firmName', 'amount', 'paidOn', 'kind'])
@@ -121,7 +132,13 @@ service cloud.firestore {
     }
 
     // Public copies of approved prop firm payouts, for each member's "verified payouts" link.
-    // Written only by the admin on approval (no email in them). Anyone can view.
+    // Written only by the admin on approval (no email in them). Each member has their own list, so
+    // only someone who has that member's link can open it; there's no way to list every member.
+    match /verifiedBy/{uid}/items/{id} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+    // The old shared list. The admin panel moves what's left in it to verifiedBy and it stays empty after that.
     match /verified/{id} {
       allow read: if true;
       allow create, update, delete: if isAdmin();
@@ -139,8 +156,9 @@ service cloud.firestore {
       allow read, delete: if isAdmin();
       allow create: if request.resource.data.keys().hasOnly(['email', 'month', 'src', 'at'])
         && str(request.resource.data.email, 6, 100)
-        && request.resource.data.email.matches('^[^@ ]+@[^@ ]+[.][^@ ]+$')
-        && str(request.resource.data.month, 7, 7) && str(request.resource.data.src, 0, 40)
+        && request.resource.data.email.matches('^[^@ <>"=][^@ <>"]*@[^@ <>"]+[.][^@ <>"]+$')
+        && request.resource.data.month is string && request.resource.data.month.matches('^20[0-9]{2}-(0[1-9]|1[0-2])$')
+        && request.resource.data.src is string && request.resource.data.src.matches('^[A-Za-z0-9._-]{0,40}$')
         && id == request.resource.data.month + '_' + request.resource.data.email
         && request.resource.data.at == request.time;
       allow update: if false;
@@ -158,7 +176,7 @@ service cloud.firestore {
 
     match /redemptions/{id} {
       allow read: if isAdmin() || (signedIn() && resource.data.uid == me());
-      allow create: if signedIn()
+      allow create: if signedIn() && plainId(id)
         && request.resource.data.keys().hasOnly(['uid','email','name','points','method','address','usd','inr','status','created'])
         && request.resource.data.uid == me()
         && request.resource.data.email == request.auth.token.email
@@ -166,8 +184,12 @@ service cloud.firestore {
         && request.resource.data.created == request.time
         && request.resource.data.points is int && request.resource.data.points >= 1000
         && request.resource.data.method in ['upi', 'bank', 'bep20']
-        && str(request.resource.data.address, 3, 160)
-        && request.resource.data.inr == request.resource.data.points;
+        && str(request.resource.data.address, 3, 160) && str(request.resource.data.name, 1, 120)
+        && (request.resource.data.method != 'bep20' || request.resource.data.address.matches('^0x[a-fA-F0-9]{40}$'))
+        // the money has to match the points: 1 point = 1 rupee = $0.01
+        && request.resource.data.inr == request.resource.data.points
+        && request.resource.data.usd is number
+        && request.resource.data.usd * 100 > request.resource.data.points - 0.5 && request.resource.data.usd * 100 < request.resource.data.points + 0.5;
       allow update: if isAdmin() && request.resource.data.status in ['paid', 'rejected', 'pending'];
       allow delete: if isAdmin();
     }

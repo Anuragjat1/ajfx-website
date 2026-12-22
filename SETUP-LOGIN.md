@@ -47,6 +47,7 @@ Open your site → **Log in → Create account** (or Continue with Google).
 ## Settings you can change (in `auth.js`)
 - `POINT_INR = 1` and `POINT_USD = 0.01`: value of one point.
 - `MIN_REDEEM = 10`: smallest payout in points. If you change it, change `>= 10` in `firestore.rules` too.
+- If you make points easier to earn (`DOLLARS_PER_POINT` below 15 in `firms.js`) or change `POINT_USD`, also change the `6.67` and `usd` checks in `firestore.rules` and publish the rules, or new receipts and payouts will be refused.
 - `PAYOUTS`: the payout options shown to members. If you change `POINT_INR`, update `points` (1 point = ₹1) in `firestore.rules` as well.
 
 Receipts are stored as compressed images inside the database (no paid Storage needed). PDFs over 650 KB are refused, so members are asked to send a screenshot instead.

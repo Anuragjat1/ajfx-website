@@ -7,7 +7,8 @@
    The admin panel uses AJSupport.thread() for the inbox.
    ===================================================================== */
 (() => {
-  const API = () => (localStorage.getItem("ajfx_support_api") || window.AJ_MAILER || "").replace(/\/$/, "");
+  const LOCAL = /^(localhost|127\.0\.0\.1)$/.test(location.hostname); // local testing only
+  const API = () => (LOCAL && localStorage.getItem("ajfx_support_api") || window.AJ_MAILER || "").replace(/\/$/, "");
   const MAX = 30 * 1024 * 1024;
   const OK_TYPES = /^(image\/(jpeg|png|webp|gif)|application\/pdf|video\/(mp4|quicktime|webm)|audio\/(mpeg|mp4|x-m4a|ogg|wav|webm|aac))$/;
   const OK_EXT = /\.(jpe?g|png|webp|gif|pdf|mp4|mov|webm|mp3|m4a|ogg|wav)$/i;
@@ -16,7 +17,7 @@
   const linkify = t => esc(t).replace(/(https?:\/\/[^\s<]+[^\s<.,;:!?)])/g, '<a href="$1" target="_blank" rel="noopener nofollow">$1</a>').replace(/\n/g, "<br>");
   const size = n => n > 1048576 ? (n / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(n / 1024)) + " KB";
   const when = t => { const d = new Date(t), now = new Date(); return d.toDateString() === now.toDateString() ? d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : d.toLocaleDateString([], { day: "numeric", month: "short" }) + ", " + d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }); };
-  const devAdmin = () => localStorage.getItem("ajfx_support_dev_admin") || "";
+  const devAdmin = () => LOCAL && localStorage.getItem("ajfx_support_dev_admin") || "";
 
   async function token() { try { return typeof AJ !== "undefined" && AJ.idToken ? await AJ.idToken() : null; } catch (e) { return null; } }
   async function call(path, body, admin) {

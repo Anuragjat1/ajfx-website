@@ -505,7 +505,7 @@ const firmOfPayout = p => FIRMS.find(f => f.id === p.firm) || FIRMS.find(f => [f
 function firmMark(p) {
   const f = firmOfPayout(p); if (f) return `<span class="mi">${logoTag(f, "", true)}</span>`;
   const l = FIRM_LOGOS[firmSlug(p.firmName)];
-  if (l && l.logo) return `<span class="mi"><img class="tile" src="${l.logo}" alt="" loading="lazy"></span>`;
+  if (l && l.logo) return `<span class="mi"><img class="tile" src="${esc(l.logo)}" alt="" loading="lazy"></span>`;
   const ini = String(p.firmName || "?").trim().split(/\s+/).slice(0, 2).map(w => w[0] || "").join("").toUpperCase();
   return `<span class="mi"><span class="tile firm-ini">${ini.replace(/[<>&"]/g, "")}</span></span>`;
 }
@@ -552,7 +552,7 @@ function buildFooter() {
         <div class="tf-brand">
           <a class="brand" href="index.html" style="text-decoration:none">AJ<span>FX</span></a>
           <p>Get funded for less with code AJFX.</p>
-          <div class="tf-btns"><a class="btn sm" href="${DISCORD.url}" target="_blank" rel="noopener">${DISCORD.icon}Join Discord</a><button class="pill" onclick="copyCode()">Copy code ${CODE}</button></div>
+          <div class="tf-btns"><a class="btn sm" href="${DISCORD.url}" target="_blank" rel="noopener">${DISCORD.icon}Join Discord</a><button class="pill" data-copycode>Copy code ${CODE}</button></div>
         </div>
         <div><h5>Prop firms</h5>${FIRMS.map(f => `<a href="firm.html?f=${f.id}">${f.name}</a>`).join("")}</div>
         <div><h5>Site</h5><a href="index.html#how">How it works</a><a href="tools.html">Tools</a><a href="compare.html">Compare plans</a><a href="rewards.html">Rewards</a><a href="faq.html">FAQ</a><a href="guides.html">Guides</a></div>
@@ -706,7 +706,7 @@ function buildNav() {
   if (!document.querySelector(".annc")) {
     const bar = document.createElement("div");
     bar.className = "annc";
-    bar.innerHTML = `<span>${XMAS ? "🎄 MERRY CHRISTMAS! " : ""}UP TO 75% OFF PROP FIRM CHALLENGES WITH MY CODE</span><span class="sl">/</span><button onclick="copyCode()">USE CODE: <b>${CODE}</b></button>`;
+    bar.innerHTML = `<span>${XMAS ? "🎄 MERRY CHRISTMAS! " : ""}UP TO 75% OFF PROP FIRM CHALLENGES WITH MY CODE</span><span class="sl">/</span><button data-copycode>USE CODE: <b>${CODE}</b></button>`;
     document.body.prepend(bar);
   }
   addXmas();
@@ -735,6 +735,7 @@ document.addEventListener("click", e => {
   const t = document.getElementById("toast");
   if (t) { t.innerHTML = `Code <b>${CODE}</b> copied ✓ Paste it at checkout`; t.classList.add("show"); clearTimeout(t._h); t._h = setTimeout(() => { t.classList.remove("show"); t.innerHTML = `Code <b>${CODE}</b> copied ✓`; }, 2600); }
 });
+document.addEventListener("click", e => { if (e.target.closest && e.target.closest("[data-copycode]")) copyCode(); });
 function copyCode() {
   const done = () => {
     const t = document.getElementById("toast");

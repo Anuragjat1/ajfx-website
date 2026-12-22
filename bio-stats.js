@@ -10,6 +10,8 @@ const BIO_MEMES = ["Aaj tera bhi loss hua na saale?", "Aaj toh profit banaya hi 
 const bioDay = ms => new Date(ms + 5.5 * 3600e3).toISOString().slice(0, 10); // India date
 
 function bioStatsHtml(ev, days) {
+  // events come from anyone who opens the bio page: ignore any that aren't in the exact shape the page sends
+  ev = ev.filter(x => /^[A-Za-z0-9 ._-]{0,24}$/.test(x.k) && ["", "chat", "story", "bar", "tip", "top"].includes(x.s));
   const E = (e, f = () => true) => ev.filter(x => x.e === e && f(x));
   const uniq = a => new Set(a.map(x => x.v)).size;
   const n = v => Number(v).toLocaleString("en-IN");
@@ -19,7 +21,7 @@ function bioStatsHtml(ev, days) {
   if (!ev.length) return `<div class="empty"><b>No bio data yet</b><span>As soon as someone opens bio.anuragjat.com, their visit, story views and link clicks show up here.</span></div>`;
 
   // clicks per link, split by where on the page
-  const per = {};
+  const per = Object.create(null);
   clicks.forEach(c => { const p = per[c.k] || (per[c.k] = { t: 0, chat: 0, story: 0, bar: 0, v: new Set() }); p.t++; p[c.s] = (p[c.s] || 0) + 1; p.v.add(c.v); });
   const rows = Object.entries(per).sort((a, b) => b[1].t - a[1].t), top = rows.length ? rows[0][1].t : 1;
   const firmKeys = ["NLF", "FTM", "BG", "FP", "FN", "E2T"];
@@ -38,7 +40,7 @@ function bioStatsHtml(ev, days) {
   const phone = uniq(views.filter(x => x.m));
 
   const what = x => x.e === "view" ? "Opened the page" : x.e === "story" ? `Watched your story <small>(tapped ${x.s === "tip" ? "“Watch my story”" : "your photo"})</small>`
-    : x.e === "slide" ? (/^meme/.test(x.k) ? `Saw meme #${x.k.slice(4)}` : `Saw story slide ${x.k}`)
+    : x.e === "slide" ? (/^meme/.test(x.k) ? `Saw meme #${esc(x.k.slice(4))}` : `Saw story slide ${esc(x.k)}`)
     : `Clicked <b>${esc(BIO_LINKS[x.k] || x.k)}</b> <small>(${x.s === "story" ? "from the story" : x.s === "bar" ? "bottom bar" : "chat card"})</small>`;
   const recent = [...ev].sort((a, b) => b.at - a.at).slice(0, 40);
   const tm = ms => new Date(ms).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });

@@ -7,7 +7,7 @@
 <meta name="description" content="Your AJFX reward points, receipts and payouts.">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#050507">
-<link rel="stylesheet" href="styles.css?v=84">
+<link rel="stylesheet" href="styles.css?v=85">
 <script id="themeBoot">(function(){var q=new URLSearchParams(location.search).get("theme"),t=q==="off"?"":(["emerald","violet","sunset"].indexOf(q)>-1?q:(localStorage.getItem("ajfx_theme_preview")||"violet"));if(t)document.documentElement.dataset.theme=t;})();</script>
 </head>
 <body class="tf acct-page dashboard-page">
@@ -197,11 +197,11 @@
 <footer class="tfoot" id="siteFooter"></footer>
 
 <div class="toast" id="toast">Code <b>AJFX</b> copied ✓</div>
-<script src="firebase-config.js?v=84"></script>
-<script src="auth.js?v=84"></script>
-<script src="support.js?v=84"></script>
-<script src="firms.js?v=84"></script>
-<script src="cert.js?v=84"></script>
+<script src="firebase-config.js?v=85"></script>
+<script src="auth.js?v=85"></script>
+<script src="support.js?v=85"></script>
+<script src="firms.js?v=85"></script>
+<script src="cert.js?v=85"></script>
 <script>
   buildNav(); buildFooter(); initFx();
   document.getElementById("demoNote").innerHTML = demoBanner();
@@ -480,10 +480,10 @@
   }
   $("vfCopy").onclick = async () => { try { await navigator.clipboard.writeText($("vfUrl").value); $("vfCopy").textContent = "Copied ✓"; setTimeout(() => $("vfCopy").textContent = "Copy", 1800); } catch { $("vfUrl").select(); } };
   $("ppPend").onclick = async e => {
-    const v = e.target.closest("[data-view]"); if (v) { e.preventDefault(); const p = pps.find(x => x.id === v.dataset.view); const w = window.open(""); if (w) w.document.write(`<title>${esc(p.firmName)} payout</title><body style="margin:0;background:#000;display:grid;place-items:center;min-height:100vh"><img src="${p.img}" style="max-width:100%;max-height:100vh">`); return; }
+    const v = e.target.closest("[data-view]"); if (v) { e.preventDefault(); const p = pps.find(x => x.id === v.dataset.view); if (p) openImage(p.img, p.firmName + " payout"); return; }
     const d = e.target.closest("[data-del]"); if (!d || !confirm("Remove this upload?")) return; try { await AJ.deletePropPayout(d.dataset.del); } catch (err) { alert(err.message); } };
   $("ppGrid").onclick = async e => {
-    const v = e.target.closest("[data-view]"); if (v) { e.preventDefault(); const p = pps.find(x => x.id === v.dataset.view); const w = window.open(""); if (w) w.document.write(`<title>${esc(p.firmName)} payout</title><body style="margin:0;background:#000;display:grid;place-items:center;min-height:100vh"><img src="${p.img}" style="max-width:100%;max-height:100vh">`); return; }
+    const v = e.target.closest("[data-view]"); if (v) { e.preventDefault(); const p = pps.find(x => x.id === v.dataset.view); if (p) openImage(p.img, p.firmName + " payout"); return; }
   };
 
   /* ---------- pages: side menu ---------- */

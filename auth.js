@@ -7,6 +7,9 @@
      this browser (for testing the look and the flow).
    ===================================================================== */
 
+// Account pages never run inside another site's frame (stops "clickjacking": tricking you into clicking a hidden page).
+if (window.top !== window.self && /\/(admin|dashboard|login)(\.html)?$/.test(location.pathname)) { document.documentElement.style.display = "none"; throw new Error("This page can't be shown inside another site."); }
+
 const POINT_USD = 0.01;    // 1 point = $0.01 (100 points = $1)
 const POINT_INR = 1;       // 1 point = ₹1
 const MIN_REDEEM = 1000;   // smallest redemption, in points (₹1,000)
@@ -43,6 +46,19 @@ function pendingRef(uid) {
 const fmtUSD = n => "$" + (+n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const fmtINR = n => "₹" + Math.round(+n).toLocaleString("en-IN");
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+/* Pictures and receipts are text written by the member's browser, so they are never trusted: only a complete,
+   clean picture (or PDF) is shown, and always as an element, never pasted into the page as HTML. */
+const cleanData = (v, kinds) => { if (typeof v !== "string") return ""; const m = new RegExp("^data:(" + kinds + ");base64,").exec(v); return m && v.length > m[0].length && !/[^A-Za-z0-9+/=]/.test(v.slice(m[0].length)) ? v : ""; };
+const safeImg = v => cleanData(v, "image/(?:jpeg|png|webp)");
+const safePdf = v => cleanData(v, "application/pdf");
+function openImage(src, title) {
+  const w = window.open(""); if (!w) return;
+  const d = w.document, im = d.createElement("img"), ok = safeImg(src);
+  d.title = title || "Picture"; d.body.style.cssText = "margin:0;background:#000;color:#fff;font-family:sans-serif;display:grid;place-items:center;min-height:100vh";
+  if (!ok) { d.body.textContent = "This file isn't a real picture, so it was blocked."; return; }
+  im.src = ok; im.style.cssText = "max-width:100%;max-height:100vh"; d.body.replaceChildren(im);
+}
 
 const AJ = (() => {
   const LIVE = !!window.AJ_FIREBASE;
@@ -226,6 +242,7 @@ const AJ = (() => {
       async reviewPropPayout(p, status) { const s = S(); const q = s.pp.find(x => x.id === p.id); Object.assign(q, { status, reviewed: Date.now() }); s.ver ||= {};
         if (status === "approved") s.ver[p.id] = { id: p.id, uid: q.uid, name: q.name, firm: q.firm, firmName: q.firmName, amount: q.amount, paidOn: q.paidOn, kind: q.kind || "single", img: q.img, approved: Date.now() }; else delete s.ver[p.id]; save(s); },
       async verifiedPayouts(uid) { return Object.values(S().ver || {}).filter(v => v.uid === uid); },
+      async moveVerified() { return 0; },
       async allPropPayouts() { return S().pp; },
       async memberPropPayouts(uid) { return S().pp.filter(x => x.uid === uid); },
       async redeem(d) {
@@ -258,6 +275,7 @@ const AJ = (() => {
         "permission-denied": "You don't have permission to do that." };
       return new Error(m[e && e.code] || (e && e.message) || "Something went wrong.");
     };
+    const vdoc = (uid, id) => db.collection("verifiedBy").doc(uid).collection("items").doc(id);
     const wrap = fn => async (...a) => { try { return await fn(...a); } catch (e) { throw nice(e); } };
     // Emails (see mailer/): fire-and-forget, a failed email never blocks the action itself.
     const notify = (type, id, extra) => {
@@ -329,8 +347,11 @@ const AJ = (() => {
       }),
       watchPropPayouts(cb) { return db.collection("propPayouts").where("uid", "==", user.uid).onSnapshot(s => cb(rows(s)), e => { console.warn(e); cb([]); }); },
       addPropPayout: wrap(async d => { await db.collection("propPayouts").add({ ...d, uid: user.uid, name: user.name, email: user.email, status: "pending", created: FV.serverTimestamp() }); }),
-      deletePropPayout: wrap(async (pid, admin) => { const b = db.batch(); b.delete(db.collection("propPayouts").doc(pid)); if (admin) b.delete(db.collection("verified").doc(pid)); await b.commit(); }),
-      editPropPayout: wrap(async (p, d) => { const b = db.batch(); b.update(db.collection("propPayouts").doc(p.id), d); if (p.status === "approved") b.update(db.collection("verified").doc(p.id), d); await b.commit(); }),
+      deletePropPayout: wrap(async (pid, owner) => { const b = db.batch(); b.delete(db.collection("propPayouts").doc(pid)); if (owner) b.delete(vdoc(owner, pid)); await b.commit(); }),
+      editPropPayout: wrap(async (p, d) => { const b = db.batch(); b.update(db.collection("propPayouts").doc(p.id), d); if (p.status === "approved") b.update(vdoc(p.uid, p.id), d); await b.commit(); }),
+      // moves records from the old shared list to each member's own list (runs when the admin opens the panel; does nothing once empty)
+      moveVerified: wrap(async () => { const old = (await db.collection("verified").limit(500).get()).docs;
+        for (const x of old) { const b = db.batch(); b.set(vdoc(x.data().uid, x.id), x.data()); b.delete(x.ref); await b.commit(); } return old.length; }),
       firmLogos: wrap(async () => { const o = {}; (await db.collection("firmLogos").limit(500).get()).docs.forEach(d => { o[d.id] = d.data(); }); return o; }),
       saveFirmLogo: wrap(async (slug, d) => { const r = db.collection("firmLogos").doc(slug); if (d) await r.set({ ...d, updated: FV.serverTimestamp() }); else await r.delete(); }),
       findFirmLogo: wrap(async (name, domain) => live.spinCall("/firmlogo", { name, domain })),
@@ -338,11 +359,16 @@ const AJ = (() => {
       reviewPropPayout: wrap(async (p, status) => {
         const b = db.batch();
         b.update(db.collection("propPayouts").doc(p.id), { status, reviewed: FV.serverTimestamp() });
-        if (status === "approved") b.set(db.collection("verified").doc(p.id), { uid: p.uid, name: p.name || "", firm: p.firm, firmName: p.firmName, amount: +p.amount, paidOn: p.paidOn, kind: p.kind || "single", img: p.img, approved: FV.serverTimestamp() });
-        else b.delete(db.collection("verified").doc(p.id));
+        if (status === "approved") b.set(vdoc(p.uid, p.id), { uid: p.uid, name: p.name || "", firm: p.firm, firmName: p.firmName, amount: +p.amount, paidOn: p.paidOn, kind: p.kind || "single", img: p.img, approved: FV.serverTimestamp() });
+        else b.delete(vdoc(p.uid, p.id));
         await b.commit();
       }),
-      verifiedPayouts: wrap(async uid => rows(await db.collection("verified").where("uid", "==", uid).limit(500).get()).map(v => ({ ...v, approved: ms(v.approved) }))),
+      verifiedPayouts: wrap(async uid => {
+        const got = await Promise.all([db.collection("verifiedBy").doc(uid).collection("items").limit(500).get(), db.collection("verified").where("uid", "==", uid).limit(500).get()].map(q => q.then(rows, e => e)));
+        if (got.every(x => x instanceof Error)) throw got[0];
+        const by = new Map(); got.reverse().forEach(l => Array.isArray(l) && l.forEach(v => by.set(v.id, { ...v, approved: ms(v.approved) }))); // the member's own list wins
+        return [...by.values()];
+      }),
       allPropPayouts: wrap(async () => rows(await db.collection("propPayouts").orderBy("created", "desc").limit(200).get())),
       memberPropPayouts: wrap(async uid => rows(await db.collection("propPayouts").where("uid", "==", uid).limit(500).get())),
       allLeads: wrap(async () => rows(await db.collection("leads").orderBy("at", "desc").limit(5000).get()).map(x => ({ ...x, at: ms(x.at) }))),
@@ -391,7 +417,7 @@ const AJ = (() => {
     setGiveaway: (gid, p) => impl.setGiveaway(gid, p), deleteGiveaway: gid => impl.deleteGiveaway(gid), setRedeem: (i, p, cert) => impl.setRedeem(i, p, cert),
     idToken: () => impl.idToken ? impl.idToken() : Promise.resolve(null),
     allLeads: () => impl.allLeads(), spin: () => impl.spinCall("/spin"), mySpin: () => impl.spinCall("/spin/me"), allSpins: () => impl.spinCall("/spin/list"), creditSpin: key => impl.spinCall("/spin/credit", { key }),
-    watchPropPayouts: cb => impl.watchPropPayouts(cb), deletePropPayout: (i, admin) => impl.deletePropPayout(i, admin),
+    watchPropPayouts: cb => impl.watchPropPayouts(cb), deletePropPayout: (i, owner) => impl.deletePropPayout(i, owner), moveVerified: () => impl.moveVerified(),
     editPropPayout: (p, d) => { try { const c = checkPropPayout({ ...d, img: "x" }); delete c.img; return impl.editPropPayout(p, c); } catch (e) { return Promise.reject(e); } },
     firmLogos: () => impl.firmLogos(), saveFirmLogo: (slug, d) => impl.saveFirmLogo(slug, d), findFirmLogo: (n, d) => impl.findFirmLogo(n, d), readPayout: img => impl.readPayout(img), allPropPayouts: () => impl.allPropPayouts(), memberPropPayouts: u => impl.memberPropPayouts(u), reviewPropPayout: (p, st) => impl.reviewPropPayout(p, st), verifiedPayouts: u => impl.verifiedPayouts(u),
     addPropPayout: d => { try { return impl.addPropPayout(checkPropPayout(d)); } catch (e) { return Promise.reject(e); } },
@@ -407,7 +433,7 @@ function requireLogin() {
 }
 function statusChip(s) {
   const t = { pending: "Under review", approved: "Approved", rejected: "Rejected", paid: "Paid" }[s] || s;
-  return `<span class="chip st-${esc(s)}">${t}</span>`;
+  return `<span class="chip st-${esc(s)}">${esc(t)}</span>`;
 }
 function fmtDate(ms) { return ms ? new Date(ms).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "—"; }
 function demoBanner() {

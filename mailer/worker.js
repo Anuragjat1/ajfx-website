@@ -23,6 +23,9 @@ const DISCORD = "https://discord.gg/mJKdh3bvYn";
 const ORIGINS = ["https://ajfx.anuragjat.com", "http://localhost:5517", "http://127.0.0.1:5517"];
 const POINT_INR = 1, POINT_USD = 0.01;
 
+// People only see messages we wrote (they carry a status). Anything else is logged for us and shown as a plain "try again".
+const problem = e => { if (!e.status) console.error(e && e.stack || e); return { error: e.status ? e.message : "Something went wrong. Try again." }; };
+
 export default {
   async fetch(req, env) {
     const origin = req.headers.get("origin") || "";
@@ -36,7 +39,7 @@ export default {
       if (req.method !== "POST") return reply(404, { error: "not found" });
       if (!ORIGINS.includes(origin)) return reply(403, { error: "origin not allowed" });
       try { return reply(200, await supportRoute(url, req, env)); }
-      catch (e) { return reply(e.status || 500, { error: e.status ? e.message : "Something went wrong. Try again." }); }
+      catch (e) { return reply(e.status || 500, problem(e)); }
     }
     if (req.method !== "POST" || !["/notify", "/spin", "/spin/me", "/spin/list", "/spin/credit", "/firmlogo", "/readpayout"].includes(url.pathname)) return reply(404, { error: "not found" });
     if (!ORIGINS.includes(origin)) return reply(403, { error: "origin not allowed" });
@@ -49,7 +52,7 @@ export default {
         const b = await req.json().catch(() => ({})), img = String(b.img || "");
         if (!/^data:image\/(jpeg|png|webp);base64,/.test(img) || img.length > 1500000) return reply(400, { error: "bad image" });
         return reply(200, await readPayout(env, img));
-      } catch (e) { return reply(e.status || 500, { error: e.message || "failed" }); }
+      } catch (e) { return reply(e.status || 500, problem(e)); }
     }
     if (url.pathname === "/firmlogo") {
       try {
@@ -58,11 +61,11 @@ export default {
         if (!(await fsGet(`admins/${me.uid}`, token))) return reply(403, { error: "admins only" });
         const b = await req.json().catch(() => ({}));
         return reply(200, await findFirm(String(b.name || "").slice(0, 40), String(b.domain || "").slice(0, 80)));
-      } catch (e) { return reply(e.status || 500, { error: e.message || "failed" }); }
+      } catch (e) { return reply(e.status || 500, problem(e)); }
     }
     if (url.pathname.startsWith("/spin")) {
       try { return reply(200, await spinRoute(url.pathname, req, env)); }
-      catch (e) { return reply(e.status || 500, { error: e.message || "failed" }); }
+      catch (e) { return reply(e.status || 500, problem(e)); }
     }
 
     try {
@@ -78,14 +81,16 @@ export default {
       if (type === "payout_requested") {
         const r = await get(`redemptions/${id}`);
         if (!r || r.uid !== me.uid || r.status !== "pending" || ago(r.created) > 15 * 60e3) return reply(409, { error: "not sendable" });
-        await send(r.email, `Payout requested: ${money(r)}`, payoutRequested(r));
+        if (!me.email || !(await once(env, `payout_requested:${id}`, me.uid, 5))) return reply(200, { sent: 0 });
+        await send(me.email, `Payout requested: ${money(r)}`, payoutRequested(r));
         return reply(200, { sent: 1 });
       }
 
       if (type === "welcome") {
         const u = await get(`users/${me.uid}`);
-        if (id !== me.uid || !u || !u.email || !u.joined || ago(u.joined) > 15 * 60e3) return reply(409, { error: "not sendable" });
-        await send(u.email, "Welcome to AJFX 👋", welcome(u));
+        if (id !== me.uid || !u || !me.email || !u.joined || ago(u.joined) > 15 * 60e3) return reply(409, { error: "not sendable" });
+        if (!(await once(env, `welcome:${me.uid}`, me.uid, 5))) return reply(200, { sent: 0 });
+        await send(me.email, "Welcome to AJFX 👋", welcome(u));
         return reply(200, { sent: 1 });
       }
 
@@ -112,7 +117,7 @@ export default {
       }
       return reply(400, { error: "unknown type" });
     } catch (e) {
-      return reply(e.status || 500, { error: e.message || "failed" });
+      return reply(e.status || 500, problem(e));
     }
   },
 };
@@ -199,11 +204,12 @@ async function verifyFirebaseToken(token) {
   const fail = () => Object.assign(new Error("not logged in"), { status: 401 });
   const parts = String(token).split(".");
   if (parts.length !== 3) throw fail();
-  const head = JSON.parse(new TextDecoder().decode(b64u(parts[0]))), body = JSON.parse(new TextDecoder().decode(b64u(parts[1])));
+  let head, body, sig;
+  try { head = JSON.parse(new TextDecoder().decode(b64u(parts[0]))); body = JSON.parse(new TextDecoder().decode(b64u(parts[1]))); sig = b64u(parts[2]); } catch (e) { throw fail(); }
   const jwk = (await googleKeys()).find(k => k.kid === head.kid);
   if (!jwk || head.alg !== "RS256") throw fail();
   const key = await crypto.subtle.importKey("jwk", jwk, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"]);
-  const ok = await crypto.subtle.verify("RSASSA-PKCS1-v1_5", key, b64u(parts[2]), new TextEncoder().encode(parts[0] + "." + parts[1]));
+  const ok = await crypto.subtle.verify("RSASSA-PKCS1-v1_5", key, sig, new TextEncoder().encode(parts[0] + "." + parts[1]));
   const now = Date.now() / 1000;
   if (!ok || body.aud !== PROJECT || body.iss !== `https://securetoken.google.com/${PROJECT}` || body.exp < now || !body.sub) throw fail();
   return { uid: body.sub, email: body.email };
@@ -229,13 +235,23 @@ function decode(v) {
   return null;
 }
 
+/* Automatic emails go out once per event, at most `perDay` per member, and only to the email they log in with.
+   (Without this, one login could make us email the same address over and over.) */
+async function once(env, key, uid, perDay) {
+  const now = Date.now();
+  const n = await env.SUPPORT.prepare("SELECT COUNT(*) AS n FROM sent WHERE uid = ? AND at > ?").bind(uid, now - 86400e3).first();
+  if (n.n >= perDay) return false;
+  const r = await env.SUPPORT.prepare("INSERT OR IGNORE INTO sent (k, uid, at) VALUES (?,?,?)").bind(key, uid, now).run();
+  return r.meta.changes === 1;
+}
+
 /* ---------- Resend ---------- */
 async function resend(env, to, subject, html, files) {
   if (!env.RESEND_API_KEY) throw new Error("RESEND_API_KEY is not set");
   const r = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { authorization: "Bearer " + env.RESEND_API_KEY, "content-type": "application/json" },
-    body: JSON.stringify({ from: FROM, to: [to], subject, html, ...(files ? { attachments: files } : {}) }),
+    body: JSON.stringify({ from: FROM, to: [to], subject: String(subject).replace(/\s+/g, " ").slice(0, 200), html, ...(files ? { attachments: files } : {}) }),
   });
   if (!r.ok) throw new Error("email failed: " + (await r.text()).slice(0, 200));
 }
@@ -246,7 +262,7 @@ const inr = n => "₹" + Math.round(+n).toLocaleString("en-IN");
 const usd = n => "$" + (+n).toFixed(2);
 const METHODS = { upi: "UPI", bank: "Bank transfer", bep20: "USDT (BEP20)", usdt: "USDT (TRC20)", paypal: "PayPal" };
 const isInr = m => m === "upi" || m === "bank";
-const money = r => isInr(r.method) ? inr(r.inr) : usd(r.usd);
+const money = r => isInr(r.method) ? inr(r.points * POINT_INR) : usd(r.points * POINT_USD); // from the points, never from a number the member's browser sent
 const mask = a => { a = String(a || ""); return a.length > 16 ? a.slice(0, 8) + "…" + a.slice(-4) : a; };
 const first = n => String(n || "trader").trim().split(/\s+/)[0];
 
@@ -366,9 +382,19 @@ async function readPayout(env, img) {
    run them as a page or script.
    ===================================================================== */
 const MAX_FILE = 30 * 1024 * 1024, STORE_CAP = 8 * 1024 ** 3, KEEP_DAYS = 90;
+const DAY_PER_PERSON = 300 * 1024 * 1024; // files one person (one internet connection) can send per day
+const ALERTS_PER_DAY = 30;                // "new chat" emails to us per day; past that, chats still show in the inbox
 const bad = (m, status = 400) => Object.assign(new Error(m), { status });
 const rid = (n = 18) => { const b = crypto.getRandomValues(new Uint8Array(n)); return btoa(String.fromCharCode(...b)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); };
 const clip = (v, n) => String(v == null ? "" : v).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "").trim().slice(0, n);
+
+/* One home or phone connection owns a whole block of IPv6 addresses, so limits count the block (/64), not the single address. */
+function ipGroup(ip) {
+  if (!ip.includes(":") || /^::ffff:\d+\./i.test(ip)) return ip;
+  const [a, b] = ip.toLowerCase().split("::"), l = a ? a.split(":") : [], r = b ? b.split(":") : [];
+  const full = b === undefined ? l : [...l, ...Array(Math.max(0, 8 - l.length - r.length)).fill("0"), ...r];
+  return full.slice(0, 4).map(x => x.replace(/^0+(?=.)/, "")).join(":") + "::/64";
+}
 
 /* Work out what a file really is from its first bytes. Anything not on this list is refused. */
 function sniff(b) {
@@ -397,8 +423,9 @@ async function supportRoute(url, req, env) {
   const token = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
   const me = token ? await verifyFirebaseToken(token) : null;
   // DEV_ADMIN is only set in .dev.vars for local testing (never deployed), so the inbox can be tried without a real admin login.
-  const isAdmin = async () => !!(env.DEV_ADMIN && req.headers.get("x-dev-admin") === env.DEV_ADMIN) || !!(me && await fsGet(`admins/${me.uid}`, token));
-  const ip = req.headers.get("cf-connecting-ip") || "";
+  const local = /^(localhost|127\.0\.0\.1)$/.test(url.hostname);
+  const isAdmin = async () => !!(local && env.DEV_ADMIN && req.headers.get("x-dev-admin") === env.DEV_ADMIN) || !!(me && await fsGet(`admins/${me.uid}`, token));
+  const ip = ipGroup(req.headers.get("cf-connecting-ip") || "");
   const now = Date.now();
   const one = (q, ...a) => db.prepare(q).bind(...a).first();
   const all = async (q, ...a) => (await db.prepare(q).bind(...a).all()).results || [];
@@ -422,7 +449,9 @@ async function supportRoute(url, req, env) {
     const len = +req.headers.get("content-length") || 0;
     if (!len) throw bad("Empty file.");
     if (len > MAX_FILE) throw bad("Files can be up to 30 MB.", 413);
-    if (!admin) { const n = await one("SELECT COUNT(*) AS n FROM files WHERE ticket = ? AND created > ?", t.id, now - 3600e3); if (n.n >= 20) throw bad("Too many files in the last hour. Try again later.", 429); }
+    if (!admin) { const n = await one("SELECT COUNT(*) AS n FROM files WHERE ticket = ? AND created > ?", t.id, now - 3600e3); if (n.n >= 20) throw bad("Too many files in the last hour. Try again later.", 429);
+      const d = await one("SELECT COALESCE(SUM(f.size), 0) AS s FROM files f JOIN tickets t ON t.id = f.ticket WHERE f.created > ? AND (t.id = ? OR t.ip = ?)", now - 86400e3, t.id, t.ip || t.id);
+      if (d.s + len > DAY_PER_PERSON) throw bad("You've sent a lot of files today. Please try again tomorrow, or send a link.", 429); }
     // stay inside R2's free 10 GB: files are kept 90 days (bucket lifecycle rule), and uploads pause past 8 GB
     const used = await one("SELECT COALESCE(SUM(size), 0) AS s FROM files WHERE created > ?", now - KEEP_DAYS * 86400e3);
     if (used.s + len > STORE_CAP) throw bad("File storage is full right now. Please describe it in text, or send a link.", 507);
@@ -441,18 +470,19 @@ async function supportRoute(url, req, env) {
 
   /* ---- open a new chat ---- */
   if (path === "open") {
-    const name = clip(body.name, 60), email = clip(me && me.email || body.email, 120).toLowerCase(), subject = clip(body.subject, 120), text = clip(body.text, 4000);
+    const name = clip(body.name, 60), email = clip(me && me.email || body.email, 120).toLowerCase(), subject = clip(body.subject, 120).replace(/\s+/g, " "), text = clip(body.text, 4000);
     if (name.length < 2) throw bad("Enter your name.");
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) throw bad("Enter a valid email so we can reply.");
     if (text.length < 2) throw bad("Write your message.");
     const n = await one("SELECT COUNT(*) AS n FROM tickets WHERE ip = ? AND created > ?", ip, now - 86400e3);
     if (n.n >= 6) throw bad("You've opened a lot of chats today. Please continue in an existing one.", 429);
-    const t = { id: rid(9), key: rid(24), uid: me ? me.uid : null, name, email, subject: subject || text.slice(0, 60) };
+    const t = { id: rid(9), key: rid(24), uid: me ? me.uid : null, name, email, subject: subject || text.slice(0, 60).replace(/\s+/g, " ") };
     await db.batch([
       db.prepare("INSERT INTO tickets (id, key, uid, name, email, subject, status, created, updated, last_from, unread_admin, unread_user, ip) VALUES (?,?,?,?,?,?,'open',?,?,'user',1,0,?)").bind(t.id, t.key, t.uid, name, email, t.subject, now, now, ip),
       db.prepare("INSERT INTO messages (ticket, sender, text, created) VALUES (?, 'user', ?, ?)").bind(t.id, text, now),
     ]);
-    if (env.SUPPORT_TO) { try { await resend(env, env.SUPPORT_TO, `💬 New support chat: ${t.subject}`, layout({ tag: "SUPPORT", title: "New support chat", intro: `${esc(name)} (${esc(email)}) wrote:`, rows: [["Subject", esc(t.subject)], ["Message", esc(text.slice(0, 600))]], cta: { text: "Open the admin panel", href: SITE + "/admin.html#support" } })); } catch (e) {} }
+    const today = await one("SELECT COUNT(*) AS n FROM tickets WHERE created > ?", now - 86400e3);
+    if (env.SUPPORT_TO && today.n <= ALERTS_PER_DAY) { try { await resend(env, env.SUPPORT_TO, `💬 New support chat: ${t.subject}`, layout({ tag: "SUPPORT", title: "New support chat", intro: `${esc(name)} (${esc(email)}) wrote:`, rows: [["Subject", esc(t.subject)], ["Message", esc(text.slice(0, 600))]], cta: { text: "Open the admin panel", href: SITE + "/admin.html#support" } })); } catch (e) {} }
     return { ticket: pub(await one("SELECT * FROM tickets WHERE id = ?", t.id), true) };
   }
 
