@@ -46,7 +46,7 @@ Open your site → **Log in → Create account** (or Continue with Google).
 
 ## Settings you can change (in `auth.js`)
 - `POINT_INR = 1` and `POINT_USD = 0.01`: value of one point.
-- `MIN_REDEEM = 10`: smallest payout in points. If you change it, change `>= 10` in `firestore.rules` too.
+- `min` in `PAYOUTS`: smallest payout in points for each method (UPI 50, bank transfer and USDT 1,000). If you change one, change the same numbers under `redemptions` in `firestore.rules`, publish the rules, and update the FAQ in `firms.js` and the welcome email in `mailer/worker.js`.
 - If you make points easier to earn (`DOLLARS_PER_POINT` below 15 in `firms.js`) or change `POINT_USD`, also change the `6.67` and `usd` checks in `firestore.rules` and publish the rules, or new receipts and payouts will be refused.
 - `PAYOUTS`: the payout options shown to members. If you change `POINT_INR`, update `points` (1 point = ₹1) in `firestore.rules` as well.
 

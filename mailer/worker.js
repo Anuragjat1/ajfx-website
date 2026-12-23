@@ -8,7 +8,7 @@
      2. reads the record from Firestore *with that same login*, so the
         database rules decide what it may see (a member can only trigger
         emails about their own payout; only admins can trigger the
-        "approved / paid / rejected / won / bonus" emails),
+        "receipt approved / payout paid / payout rejected / won" emails),
      3. sends one email to the member it belongs to.
 
    Secrets (set with `wrangler secret put`, never in this file):
@@ -96,13 +96,21 @@ export default {
 
       if (!(await isAdmin())) return reply(403, { error: "admins only" });
 
+      // Only when a receipt is approved, once per receipt. Bonus, referral and other point changes send nothing.
+      if (type === "claim_approved") {
+        const c = await get(`claims/${id}`);
+        if (!c || c.status !== "approved" || !(c.points > 0) || !c.email) return reply(409, { error: "not sendable" });
+        if (!(await once(env, `claim_approved:${id}`, `receipts:${c.uid}`, 50))) return reply(200, { sent: 0 }); // counted apart from the member's own 5 a day
+        await send(c.email, `Your ${pts(c.points)} approved ✅`, claimApproved(c));
+        return reply(200, { sent: 1 });
+      }
       if (type === "payout_paid" || type === "payout_rejected") {
         const r = await get(`redemptions/${id}`);
         const want = type === "payout_paid" ? "paid" : "rejected";
         if (!r || r.status !== want) return reply(409, { error: "status mismatch" });
         const m = want === "paid" && typeof cert === "string" && cert.length < 4e6 && /^data:image\/(jpeg|png);base64,([A-Za-z0-9+/=]+)$/.exec(cert);
         const files = m ? [{ filename: `AJFX-${id.slice(0, 6).toUpperCase()}-payout-certificate.${m[1] === "png" ? "png" : "jpg"}`, content: m[2] }] : null;
-        await send(r.email, want === "paid" ? `Payout sent ✅ ${money(r)}` : "Your payout request was declined", want === "paid" ? payoutPaid(r, !!files) : payoutRejected(r), files);
+        await send(r.email, want === "paid" ? `Payout approved and paid ✅ ${money(r)}` : "Your payout request was declined", want === "paid" ? payoutPaid(r, !!files) : payoutRejected(r), files);
         return reply(200, { sent: 1 });
       }
       if (type === "giveaway_won") {
@@ -264,6 +272,7 @@ const METHODS = { upi: "UPI", bank: "Bank transfer", bep20: "USDT (BEP20)", usdt
 const isInr = m => m === "upi" || m === "bank";
 const money = r => isInr(r.method) ? inr(r.points * POINT_INR) : usd(r.points * POINT_USD); // from the points, never from a number the member's browser sent
 const mask = a => { a = String(a || ""); return a.length > 16 ? a.slice(0, 8) + "…" + a.slice(-4) : a; };
+const pts = n => `${(+n).toLocaleString("en-IN")} ${+n === 1 ? "point is" : "points are"}`;
 const first = n => String(n || "trader").trim().split(/\s+/)[0];
 
 function layout({ tag, color = "#00dfff", title, intro, rows = [], note = "", cta = { text: "Open my dashboard", href: SITE + "/dashboard.html" } }) {
@@ -287,15 +296,20 @@ function layout({ tag, color = "#00dfff", title, intro, rows = [], note = "", ct
 
 const welcome = u => layout({ tag: "Welcome", color: "#b79cff", title: `Welcome to AJFX, ${esc(first(u.name))} 👋`,
   intro: "Your account is ready. Use code <b style=\"color:#fff\">AJFX</b> at checkout with any of our prop firms, send your receipt, and collect reward points you can cash out.",
-  rows: [["Your code", "AJFX"], ["Earn", "100 points for every $15 spent"], ["1 point", "₹1 by UPI or bank"], ["Cash out from", "1,000 points"]],
-  note: "Your points update live on your dashboard. We'll email you when you request a payout and when it's sent.", cta: { text: "Pick a prop firm", href: SITE + "/#firms" } });
+  rows: [["Your code", "AJFX"], ["Earn", "100 points for every $15 spent"], ["1 point", "₹1 by UPI or bank"], ["Cash out from", "50 points by UPI, 1,000 by bank or USDT"]],
+  note: "Your points update live on your dashboard. We'll email you when a receipt is approved, when you request a payout and when it's paid.", cta: { text: "Pick a prop firm", href: SITE + "/#firms" } });
+const claimApproved = c => layout({ tag: "Receipt approved", color: "#5cf0a8", title: `Your ${pts(c.points)} approved ✅`,
+  intro: `Hi ${esc(first(c.name))}, we checked your receipt and added the points to your balance.`,
+  rows: [["Points added", "+" + (+c.points).toLocaleString("en-IN")], ["Worth", `${inr(c.points * POINT_INR)} by UPI or bank, or ${usd(c.points * POINT_USD)} in USDT`], ["Prop firm", esc(c.firmName || c.firm)], ["Challenge", esc(c.challenge)]].filter(r => r[1]),
+  note: "You can cash out from 50 points by UPI, or from 1,000 points by bank transfer or USDT. This receipt also gives you 1 free spin on the Spin & Win wheel.",
+  cta: { text: "See my points", href: SITE + "/dashboard.html" } });
 const payoutRequested = r => layout({ tag: "Payout requested", title: `We got your payout request for ${money(r)}`,
   intro: `Hi ${esc(first(r.name))}, your request is in. We check and send payouts by hand, usually within 3 working days.`,
   rows: [["Amount", money(r)], ["Points used", r.points], ["Paid to", esc(METHODS[r.method] || r.method)], ["Details", esc(mask(r.address))], ["Status", "Under review"]],
   note: "If any of these details are wrong, message us on Discord before it's paid: payments to a wrong account can't be reversed." });
-const payoutPaid = (r, cert) => layout({ tag: "Paid", color: "#5cf0a8", title: `${money(r)} is on its way ✅`,
-  intro: `Hi ${esc(first(r.name))}, your payout has been sent.`,
-  rows: [["Amount", money(r)], ["Points", r.points], ["Paid to", esc(METHODS[r.method] || r.method)], ["Details", esc(mask(r.address))]],
+const payoutPaid = (r, cert) => layout({ tag: "Approved and paid", color: "#5cf0a8", title: `Your ${money(r)} payout is approved and paid ✅`,
+  intro: `Hi ${esc(first(r.name))}, we approved your payout and sent the money.`,
+  rows: [["Amount", money(r)], ["Points used", r.points], ["Paid to", esc(METHODS[r.method] || r.method)], ["Details", esc(mask(r.address))], ["Status", "Approved and paid"]],
   note: (cert ? "🏆 Your payout certificate is attached. You can also download it any time from your dashboard. " : "") + (isInr(r.method) ? "UPI arrives in minutes; bank transfers can take up to a working day." : "USDT is sent on BNB Smart Chain (BEP20). It can take a few minutes to show in your wallet.") });
 const payoutRejected = r => layout({ tag: "Payout declined", color: "#ff8a8a", title: "Your payout request was declined",
   intro: `Hi ${esc(first(r.name))}, we couldn't send this payout. <b style="color:#fff">Your ${r.points} points are back in your balance</b>, so you can request again.`,

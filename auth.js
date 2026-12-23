@@ -12,14 +12,15 @@ if (window.top !== window.self && /\/(admin|dashboard|login)(\.html)?$/.test(loc
 
 const POINT_USD = 0.01;    // 1 point = $0.01 (100 points = $1)
 const POINT_INR = 1;       // 1 point = ₹1
-const MIN_REDEEM = 1000;   // smallest redemption, in points (₹1,000)
 const REF_RATE = 0.10;     // referrers earn 10% of the points their friends earn
 
+// min = smallest redemption in points for that method. firestore.rules has the same numbers: change both together.
 const PAYOUTS = [
-  { id: "upi",   name: "UPI",           label: "UPI ID",                    ph: "yourname@okaxis",   cur: "inr" },
-  { id: "bank",  name: "Bank transfer", label: "Bank account",              ph: "",                  cur: "inr" },
-  { id: "bep20", name: "USDT (BEP20)",  label: "USDT BEP20 wallet address", ph: "0x… (BNB Smart Chain)", cur: "usd" },
+  { id: "upi",   name: "UPI",           label: "UPI ID",                    ph: "yourname@okaxis",   cur: "inr", min: 50 },
+  { id: "bank",  name: "Bank transfer", label: "Bank account",              ph: "",                  cur: "inr", min: 1000 },
+  { id: "bep20", name: "USDT (BEP20)",  label: "USDT BEP20 wallet address", ph: "0x… (BNB Smart Chain)", cur: "usd", min: 1000 },
 ];
+const minRedeem = id => (PAYOUTS.find(p => p.id === id) || PAYOUTS[0]).min;
 // names for payout methods used before (old requests still show properly)
 const PAYOUT_NAMES = { usdt: "USDT (TRC20)", paypal: "PayPal" };
 const payoutName = id => (PAYOUTS.find(p => p.id === id) || {}).name || PAYOUT_NAMES[id] || id;
@@ -141,10 +142,10 @@ const AJ = (() => {
 
   function checkRedeem(d, available) {
     const p = Math.floor(+d.points);
-    if (!p || p < MIN_REDEEM) throw new Error(`The minimum is ${MIN_REDEEM} points.`);
-    if (p > available) throw new Error(`You only have ${available} points available.`);
     const m = PAYOUTS.find(x => x.id === d.method);
     if (!m) throw new Error("Choose how you want to be paid.");
+    if (!p || p < m.min) throw new Error(`The minimum for ${m.name} is ${m.min.toLocaleString("en-IN")} points.` + (m.id !== "upi" && p >= minRedeem("upi") ? ` You can redeem ${p.toLocaleString("en-IN")} points by UPI.` : ""));
+    if (p > available) throw new Error(`You only have ${available} points available.`);
     let a = String(d.address || "").trim();
     if (m.id === "upi" && !/^[\w.\-]{2,}@[a-zA-Z][a-zA-Z0-9]{1,}$/.test(a)) throw new Error("That doesn't look like a UPI ID (example: name@okaxis).");
     if (m.id === "bep20" && !/^0x[a-fA-F0-9]{40}$/.test(a)) throw new Error("That doesn't look like a BEP20 address (starts with 0x, 42 characters).");
@@ -395,6 +396,7 @@ const AJ = (() => {
         b.update(db.collection("claims").doc(id), { ...patch, reviewed: FV.serverTimestamp() });
         if (credit && patch.status === "approved") b.set(rc, { ...credit, created: FV.serverTimestamp() }); else b.delete(rc);
         await b.commit();
+        if (patch.status === "approved" && patch.points > 0) notify("claim_approved", id);
       }),
       setRedeem: wrap(async (id, patch, cert) => { await db.collection("redemptions").doc(id).update({ ...patch, reviewed: FV.serverTimestamp() }); if (patch.status === "paid" || patch.status === "rejected") notify("payout_" + patch.status, id, cert ? { cert } : null); }),
     };

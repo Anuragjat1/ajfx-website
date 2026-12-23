@@ -7,7 +7,7 @@
 <meta name="description" content="Your AJFX reward points, receipts and payouts.">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#050507">
-<link rel="stylesheet" href="styles.css?v=85">
+<link rel="stylesheet" href="styles.css?v=86">
 <script id="themeBoot">(function(){var q=new URLSearchParams(location.search).get("theme"),t=q==="off"?"":(["emerald","violet","sunset"].indexOf(q)>-1?q:(localStorage.getItem("ajfx_theme_preview")||"violet"));if(t)document.documentElement.dataset.theme=t;})();</script>
 </head>
 <body class="tf acct-page dashboard-page">
@@ -109,7 +109,7 @@
   <section class="pay-sec" data-v="payouts">
     <form class="glass redeem" id="rdForm" novalidate>
       <h2 class="card-h">Redeem points</h2>
-      <p class="rate"><b>1 point = ₹1</b> (UPI / bank) · <b>100 points = $1</b> (USDT BEP20) · minimum <span id="minPts"></span> points</p>
+      <p class="rate"><b>1 point = ₹1</b> (UPI / bank) · <b>100 points = $1</b> (USDT BEP20) <br>Minimum: <b id="minUpi"></b> by UPI · <b id="minOther"></b> by bank transfer or USDT</p>
       <div class="fld">
         <label for="rdPts">Points to redeem</label>
         <div class="inline">
@@ -197,21 +197,22 @@
 <footer class="tfoot" id="siteFooter"></footer>
 
 <div class="toast" id="toast">Code <b>AJFX</b> copied ✓</div>
-<script src="firebase-config.js?v=85"></script>
-<script src="auth.js?v=85"></script>
-<script src="support.js?v=85"></script>
-<script src="firms.js?v=85"></script>
-<script src="cert.js?v=85"></script>
+<script src="firebase-config.js?v=86"></script>
+<script src="auth.js?v=86"></script>
+<script src="support.js?v=86"></script>
+<script src="firms.js?v=86"></script>
+<script src="cert.js?v=86"></script>
 <script>
   buildNav(); buildFooter(); initFx();
   document.getElementById("demoNote").innerHTML = demoBanner();
   const $ = id => document.getElementById(id);
-  $("minPts").textContent = MIN_REDEEM.toLocaleString("en-IN");
+  const ptsText = n => n.toLocaleString("en-IN") + " points";
+  $("minUpi").textContent = ptsText(minRedeem("upi")); $("minOther").textContent = ptsText(minRedeem("bank"));
   $("refEx").textContent = refPointsFor(5000);
   let method = "upi", avail = 0, claims = [], reds = [], refs = [], adjs = [], gives = [], me = null, tab = "claims", accF = "all", stop = null;
 
   /* ---------- payout form ---------- */
-  $("payOpts").innerHTML = PAYOUTS.map(p => `<button type="button" data-p="${p.id}">${p.name}</button>`).join("");
+  $("payOpts").innerHTML = PAYOUTS.map(p => `<button type="button" data-p="${p.id}">${p.name}<small>min ${p.min.toLocaleString("en-IN")} pts</small></button>`).join("");
   function setMethod(m) {
     method = m; const p = PAYOUTS.find(x => x.id === m);
     document.querySelectorAll("#payOpts button").forEach(b => b.classList.toggle("on", b.dataset.p === m));
@@ -223,6 +224,7 @@
   function showGet() {
     const n = Math.max(0, Math.floor(+$("rdPts").value || 0));
     $("rdGet").textContent = payoutInr(method) ? fmtINR(n * POINT_INR) : fmtUSD(n * POINT_USD);
+    $("rdPts").min = minRedeem(method);
   }
   $("rdPts").oninput = showGet;
   $("rdAll").onclick = () => { $("rdPts").value = avail; showGet(); };
@@ -314,7 +316,7 @@
       $("payHist").innerHTML = reds.length ? `<div class="tbl"><div class="tr th"><span>Date</span><span>Paid to</span><span>Value</span><span>Points</span><span>Status</span></div>${byNew(reds).map(r => `
         <div class="tr"><span>${fmtDate(r.created)}</span><span><b>${esc(payoutName(r.method))}</b><small>${esc(mask(r.address))}</small></span>
         <span>${payoutInr(r.method) || r.method === "upi" ? fmtINR(r.inr) : fmtUSD(r.usd)}</span><span class="tpts">−${r.points}</span><span>${statusChip(r.status)}${r.note ? `<small>${esc(r.note)}</small>` : ""}</span></div>`).join("")}</div>`
-        : `<div class="empty"><b>No payouts yet</b><span>Once you have ${MIN_REDEEM}+ points you can redeem them above.</span></div>`;
+        : `<div class="empty"><b>No payouts yet</b><span>You can redeem from ${ptsText(minRedeem("upi"))} by UPI, or from ${ptsText(minRedeem("bank"))} by bank transfer or USDT.</span></div>`;
     }
   }
   document.querySelectorAll(".hist-tabs button").forEach(b => b.onclick = () => { tab = b.dataset.t; document.querySelectorAll(".hist-tabs button").forEach(x => x.classList.toggle("on", x === b)); paint(); });
