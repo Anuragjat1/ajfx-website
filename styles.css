@@ -1300,6 +1300,17 @@ form.redeem { display: flex !important; flex-direction: column !important; text-
 .ref-lead { margin: 0; font-size: 14.5px; line-height: 1.55; } .ref-lead b { color: #fff; }
 .ref-link { display: flex; gap: 8px; }
 .ref-link input { flex: 1; min-width: 0; padding: 11px 13px; border-radius: 12px; border: 1px solid rgba(255,255,255,.16); background: rgba(0,0,0,.3); color: #d9f7ff; font: 500 13px/1.2 var(--mono, monospace); }
+.code-box { padding: 16px; border-radius: 14px; background: rgba(0,0,0,.25); border: 1px solid rgba(92,240,168,.28); }
+.code-box form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; } .code-box label, .ref-lbl { font-size: 13px; color: var(--muted); } .code-box small { font-size: 12.5px; line-height: 1.5; color: var(--muted); }
+.code-box .code-have + form:not([hidden]) { margin-top: 0; } .code-box .code-have:not([hidden]) + form { margin-top: 14px; }
+.code-box input { text-transform: uppercase; font-size: 15px; } .code-box input::placeholder { text-transform: none; }
+.code-have { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; } .code-have > div { flex: 1; min-width: 150px; } .code-have[hidden], .code-box form[hidden] { display: none; }
+.code-have strong { display: block; margin-top: 2px; font: 800 24px/1.2 var(--mono, monospace); color: #5cf0a8; letter-spacing: .5px; overflow-wrap: anywhere; }
+.code-box .formmsg { margin: 8px 0 0; text-align: left; min-height: 0; } .code-box .formmsg:empty { display: none; }
+.ref-lbl { margin-bottom: -8px; }
+.code-in { text-transform: uppercase; } .code-in::placeholder { text-transform: none; }
+.ref-how { margin: 0; padding-left: 18px; display: grid; gap: 7px; font-size: 13.5px; line-height: 1.5; color: var(--muted); } .ref-how b { color: #fff; }
+.ref-hint { font-size: 12.5px; line-height: 1.5; color: var(--muted); } .ref-hint.ok { color: #5cf0a8; } .ref-hint.err { color: #ff8a8a; }
 .ref-share { display: flex; gap: 8px; flex-wrap: wrap; }
 .ref-share a { flex: 1; text-align: center; padding: 9px 10px; border-radius: 11px; font-size: 13px; font-weight: 600; color: #fff; text-decoration: none; border: 1px solid rgba(255,255,255,.14); background: rgba(255,255,255,.04); transition: border-color .2s, background .2s; }
 .ref-share a:hover { border-color: rgba(92,240,168,.5); background: rgba(92,240,168,.08); }

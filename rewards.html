@@ -6,7 +6,7 @@
 <title>AJFX — Rewards</title>
 <meta name="description" content="Use code AJFX at Funded Next, Funding Pips, Funded Trader Markets, Blue Guardian, Blue Guardian Futures, Funded Next Futures, FTM Perps, Next Level Funded and Earn2Trade, and earn reward points.">
 <meta name="theme-color" content="#050507">
-<link rel="stylesheet" href="styles.css?v=86">
+<link rel="stylesheet" href="styles.css?v=87">
 <script id="themeBoot">(function(){var q=new URLSearchParams(location.search).get("theme"),t=q==="off"?"":(["emerald","violet","sunset"].indexOf(q)>-1?q:(localStorage.getItem("ajfx_theme_preview")||"violet"));if(t)document.documentElement.dataset.theme=t;})();</script>
 </head>
 <body class="tf">
@@ -67,7 +67,7 @@
     <div class="fld"><label>Full name</label><input name="name" id="fNameIn" required placeholder="Your name"></div>
     <div class="fld"><label>Email</label><input name="email" id="fEmailIn" type="email" required placeholder="you@email.com" readonly></div>
     <div class="fld"><label>Instagram handle</label><input name="instagram" placeholder="@yourhandle"></div>
-    <div class="fld"><label>Order / receipt number</label><input name="order" required placeholder="e.g. 123456"></div>
+    <div class="fld"><label for="fPhone">Phone number (optional)</label><input id="fPhone" type="tel" autocomplete="tel" maxlength="24" placeholder="98765 43210"><small class="ref-hint">Only the AJFX team can see it. Outside India, add your country code.</small></div>
     <div class="fld"><label>Prop firm</label><select name="firm" id="fFirm" required></select></div>
     <div class="fld"><label>Challenge</label><select name="challenge" id="fChal" required></select></div>
     <label class="drop fld full">
@@ -75,7 +75,9 @@
       <b id="fName">Upload receipt</b>
       <span>Screenshot or PDF of your order confirmation</span>
     </label>
-    <div class="fld full"><label>Amount paid (USD, after discount)</label><input name="amount" id="fAmt" type="number" min="0" step="0.01" required placeholder="e.g. 424.00"></div>
+    <div class="fld"><label>Order / receipt number</label><input name="order" required placeholder="e.g. 123456"></div>
+    <div class="fld"><label>Amount paid (USD, after discount)</label><input name="amount" id="fAmt" type="number" min="0" step="0.01" required placeholder="e.g. 424.00"></div>
+    <div class="fld full"><label for="fRef">Friend's coupon code (optional)</label><input id="fRef" maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="e.g. RAHUL" class="code-in"><small class="ref-hint" id="fRefMsg"></small></div>
     <div class="est"><span>Points you'll earn <small id="fRate" style="color:var(--muted)"></small></span><strong id="fPts">0 pts</strong></div>
     <button class="btn full" type="submit" style="grid-column:1/-1">Submit receipt</button>
     <p class="formmsg" id="fMsg"></p>
@@ -86,10 +88,10 @@
 <footer class="tfoot" id="siteFooter"></footer>
 
 <div class="toast" id="toast">Code <b>AJFX</b> copied ✓</div>
-<script src="firebase-config.js?v=86"></script>
-<script src="auth.js?v=86"></script>
-<script src="support.js?v=86"></script>
-<script src="firms.js?v=86"></script>
+<script src="firebase-config.js?v=87"></script>
+<script src="auth.js?v=87"></script>
+<script src="support.js?v=87"></script>
+<script src="firms.js?v=87"></script>
 <script>
   const STAR = `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.9 6.6 7.1.6-5.4 4.7 1.6 7-6.2-3.7-6.2 3.7 1.6-7L2 9.2l7.1-.6z"/></svg>`;
 
@@ -117,10 +119,29 @@
   document.getElementById("fFile").onchange = e => { document.getElementById("fName").textContent = e.target.files[0]?.name || "Upload receipt"; };
 
   const rform = document.getElementById("rform");
+  // coupon code: a typed code beats a link opened in the last 15 days
+  const fRef = document.getElementById("fRef"), fRefMsg = document.getElementById("fRefMsg");
+  let refTry = 0;
+  async function showRef() {
+    const n = ++refTry, set = (t, c = "") => { if (n === refTry) { fRefMsg.textContent = t; fRefMsg.className = "ref-hint " + c; } };
+    if (!AJ.user) return set("Did a friend send you? Enter their code so they get a bonus. Your points stay the same.");
+    try {
+      const r = await AJ.refFor(fRef.value), typed = cleanCode(fRef.value);
+      if (r.refVia === "code") return set(`✓ ${r.refCode} found. That member gets a bonus. Your points stay the same.`, "ok");
+      const ajfx = typed === "AJFX" ? "AJFX is the discount code for the firm's checkout, so it isn't needed here. " : "";
+      set(ajfx + (r.refCode ? `You opened ${/^[A-Z0-9]+$/.test(r.refCode) ? r.refCode + "'s" : "a friend's"} link in the last ${REF_DAYS} days, so they get a bonus. Enter a code here to credit someone else instead.`
+        : "Did a friend send you? Enter their code so they get a bonus. Your points stay the same."));
+    } catch (err) { set(err.message, "err"); }
+  }
+  // phone number: filled in from the account; only saved again when it was changed here
+  const fPhone = document.getElementById("fPhone"); let savedPhone = "";
+  const loadPhone = () => AJ.myPhone().then(p => { savedPhone = p; fPhone.value ||= p; }).catch(() => {});
+  fRef.onchange = showRef; fRef.oninput = () => { refTry++; fRefMsg.textContent = ""; };
   AJ.onUser(u => {
     document.getElementById("gate").hidden = !!u;
     rform.classList.toggle("locked", !u);
-    if (u) { document.getElementById("fNameIn").value ||= u.name; document.getElementById("fEmailIn").value = u.email; }
+    if (u) { document.getElementById("fNameIn").value ||= u.name; document.getElementById("fEmailIn").value = u.email; loadPhone(); }
+    showRef();
   });
   rform.onsubmit = async e => {
     e.preventDefault();
@@ -130,12 +151,14 @@
     if (!fd.get("order") || !(amount > 0)) { msg.className = "formmsg err"; msg.textContent = "Please fill in the order number and the amount you paid."; return; }
     btn.disabled = true; msg.className = "formmsg"; msg.textContent = "Uploading…";
     try {
+      const phone = cleanPhone(fPhone.value), credit = await AJ.refFor(fRef.value);
       const receipt = await AJ.packReceipt(document.getElementById("fFile").files[0]);
       await AJ.submitClaim({ firm: f.id, firmName: f.name, challenge: fd.get("challenge"), order: String(fd.get("order")).slice(0, 60),
-        amount: Math.round(amount * 100) / 100, estPoints: pts(amount, f), instagram: String(fd.get("instagram") || "").slice(0, 40), receipt });
+        amount: Math.round(amount * 100) / 100, estPoints: pts(amount, f), instagram: String(fd.get("instagram") || "").slice(0, 40), ...credit, receipt });
+      if (phone !== savedPhone) await AJ.savePhone(phone).then(() => { savedPhone = phone; }, e => console.warn("phone not saved:", e.message)); // the receipt is already in, so never fail here
       msg.className = "formmsg ok"; msg.innerHTML = 'Receipt received ✓ Track it on <a href="dashboard.html">your dashboard</a>.';
       const keep = document.getElementById("fNameIn").value; rform.reset(); document.getElementById("fNameIn").value = keep; document.getElementById("fEmailIn").value = AJ.user.email;
-      fillChal(); showPts(); document.getElementById("fName").textContent = "Upload receipt";
+      fPhone.value = savedPhone; fillChal(); showPts(); showRef(); document.getElementById("fName").textContent = "Upload receipt";
     } catch (err) { msg.className = "formmsg err"; msg.textContent = err.message; }
     btn.disabled = false;
   };

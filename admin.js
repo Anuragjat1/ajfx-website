@@ -17,6 +17,14 @@
   const orderKey = c => String(c.order || "").toLowerCase().replace(/[^a-z0-9]/g, "");
   const sameOrder = c => orderKey(c).length > 2 ? C.filter(x => x.id !== c.id && x.status !== "rejected" && x.firm === c.firm && orderKey(x) === orderKey(c)) : [];
   const overdrawn = r => { const b = balOf(r.uid); return b.earned - b.spent < 0; };
+  const codeOwner = code => code ? U.find(u => refCodeOf(u.uid) === code) || U.find(u => (u.codes || []).includes(String(code).toUpperCase())) || null : null;
+  /* Who gets the 10% for this receipt: typed code, else link opened in the last 15 days, else whoever invited them under the old rules. */
+  function creditFor(c) {
+    const o = codeOwner(c.refCode);
+    if (o && o.uid !== c.uid) return { u: o, how: c.refVia === "code" ? `Coupon code <b>${esc(c.refCode)}</b> used · it belongs to` : `Opened a link in the last ${REF_DAYS} days · it belongs to` };
+    const r = referrerOf(c.uid); return r ? { u: r, how: "Joined through an older invite from" } : null;
+  }
+  const invitedBy = u => new Set([...U.filter(x => x.referredBy && x.referredBy === refCodeOf(u.uid)).map(x => x.uid), ...C.filter(c => c.refCode && c.status !== "rejected" && (codeOwner(c.refCode) || {}).uid === u.uid).map(c => c.uid)].filter(x => x !== u.uid)).size;
   function referrerOf(uid) {
     const me = U.find(u => u.uid === uid), code = me && me.referredBy;
     if (!code || refCodeOf(uid) === code) return null;
@@ -28,7 +36,7 @@
     C.forEach(c => { if (!m.has(c.uid)) m.set(c.uid, { uid: c.uid, name: c.name, email: c.email }); });
     return [...m.values()].map(u => { const b = balOf(u.uid), acc = of(C, u.uid).filter(c => c.status !== "rejected");
       const firstSeen = u.joined || Math.min(...[...of(C, u.uid), ...of(R, u.uid)].map(x => x.created || Infinity));
-      return { ...u, b, accounts: acc.length, spent: acc.reduce((a, c) => a + (+c.amount || 0), 0), refBy: referrerOf(u.uid), invited: U.filter(x => x.referredBy && x.referredBy === refCodeOf(u.uid) && x.uid !== u.uid).length, seen: isFinite(firstSeen) ? firstSeen : null }; });
+      return { ...u, b, accounts: acc.length, spent: acc.reduce((a, c) => a + (+c.amount || 0), 0), refBy: referrerOf(u.uid), invited: invitedBy(u), seen: isFinite(firstSeen) ? firstSeen : null }; });
   }
   function exportCsv() {
     const cell = v => { let t = v == null ? "" : String(v); if (/^[=+\-@\t\r]/.test(t)) t = "'" + t; return /[",\n\r]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
@@ -36,9 +44,9 @@
     const seen = new Set(), rows = [];
     members().sort((a, b) => (b.seen || 0) - (a.seen || 0)).forEach(m => {
       const e = (m.email || "").trim().toLowerCase(); if (!e || seen.has(e)) return; seen.add(e);
-      rows.push([e, m.name || "", day(m.seen), m.accounts, Math.round(m.spent * 100) / 100, m.b ? m.b.available : ""]);
+      rows.push([e, m.name || "", day(m.seen), m.accounts, Math.round(m.spent * 100) / 100, m.b ? m.b.available : "", m.phone || ""]);
     });
-    const csv = "\ufeff" + [["email", "name", "joined", "accounts_bought", "total_spent_usd", "points"], ...rows].map(r => r.map(cell).join(",")).join("\r\n");
+    const csv = "\ufeff" + [["email", "name", "joined", "accounts_bought", "total_spent_usd", "points", "phone"], ...rows].map(r => r.map(cell).join(",")).join("\r\n");
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
     a.download = `ajfx-members-${new Date().toLocaleDateString("en-CA")}.csv`;
@@ -63,7 +71,7 @@
     $("aGiveV").textContent = live.length ? `ends ${dtl(Math.min(...live.map(g => g.end)))}` : G.filter(g => AJ.gwState(g) === "closed").length ? "one is ready to draw" : "start one anytime";
     $("tC").textContent = pc.length; $("tR").textContent = pr.length; $("tM").textContent = M.length; $("tG").textContent = G.length;
     $("adTools").innerHTML = tab === "members"
-      ? `<div class="ad-tools"><input id="mSearch" placeholder="Search name or email" value="${esc(q)}"><select id="mSort"><option value="new">Newest first</option><option value="pts">Most points</option><option value="acc">Most accounts</option><option value="spent">Most spent</option></select><button class="btn sm" id="mExport" title="Download every member's email as a CSV file">⬇ Export emails (CSV)</button></div>`
+      ? `<div class="ad-tools"><input id="mSearch" placeholder="Search name, email or phone" value="${esc(q)}"><select id="mSort"><option value="new">Newest first</option><option value="pts">Most points</option><option value="acc">Most accounts</option><option value="spent">Most spent</option></select><button class="btn sm" id="mExport" title="Download every member's email as a CSV file">⬇ Export emails (CSV)</button></div>`
       : tab === "bio" ? `<div class="ad-tools"><select id="bioRange">${[[1, "Today"], [7, "Last 7 days"], [30, "Last 30 days"], [90, "Last 90 days"]].map(([d, l]) => `<option value="${d}"${d === bioDays ? " selected" : ""}>${l}</option>`).join("")}</select><button class="btn ghost sm" id="bioRefresh">↻ Refresh</button><span class="fine">bio.anuragjat.com · anonymous (no names or emails) · times in your timezone</span></div>`
       : tab === "gives" ? `<div class="ad-tools"><button class="btn sm" id="gwNewBtn">${showNewGw ? "Close" : "+ New giveaway"}</button><span class="fine">Every challenge bought with code AJFX (receipt approved) during the giveaway = 1 entry.</span></div>${showNewGw ? gwForm() : ""}` : "";
     if (tab === "members") { $("mSort").value = sort; $("mSearch").oninput = e => { q = e.target.value; const pos = e.target.selectionStart; paintBody(); }; $("mSort").onchange = e => { sort = e.target.value; paintBody(); }; $("mExport").onclick = exportCsv; }
@@ -79,7 +87,7 @@
     const pc = C.filter(c => c.status === "pending"), pr = R.filter(r => r.status === "pending");
     let h = "";
     if (tab === "claims") {
-      h = pc.length ? newest(pc).map(c => { const ref = referrerOf(c.uid), rp = rightPoints(c), dup = sameOrder(c); return `
+      h = pc.length ? newest(pc).map(c => { const cr = creditFor(c), ref = cr && cr.u, rp = rightPoints(c), dup = sameOrder(c); return `
         <div class="arow" data-id="${esc(c.id)}">
           <div class="who"><b class="mlink" data-uid="${esc(c.uid)}">${esc(c.name)}</b><small>${esc(c.email)}</small><small>${fmtDate(c.created)}</small></div>
           <div class="what"><b>${esc((firmOfClaim(c) || {}).name || c.firmName || c.firm)}</b><small>${esc(c.challenge)}</small><small>Order #${esc(c.order)} · paid ${fmtUSD(c.amount)}</small>${c.instagram ? `<small>IG ${esc(c.instagram)}</small>` : ""}
@@ -89,7 +97,7 @@
           <div class="act"><label>Points<input type="number" min="0" step="1" class="pts-in" value="${rp}"></label>
             ${ref ? `<label title="10% of this member's points, for the member who referred them">Referrer<input type="number" min="0" step="1" class="pts-in ref-in" value="${refPointsFor(rp)}"></label>` : ""}
             <button class="btn sm ok-c">Approve</button><button class="btn ghost sm no-c">Reject</button></div>
-          ${ref ? `<div class="ref-note">Referred by <b>${esc(ref.name)}</b> (${esc(ref.email)}) · they get 10% of the points (<span class="ref-calc">${refPointsFor(rp)}</span> pts) when you approve</div>` : ""}
+          ${ref ? `<div class="ref-note">${cr.how} <b>${esc(ref.name)}</b> (${esc(ref.email)}) · they get 10% of the points (<span class="ref-calc">${refPointsFor(rp)}</span> pts) when you approve</div>` : ""}
         </div>`; }).join("") : `<div class="empty"><b>All caught up</b><span>No receipts waiting.</span></div>`;
     } else if (tab === "reds") {
       h = pr.length ? newest(pr).map(r => { const b = balOf(r.uid), over = overdrawn(r); return `
@@ -103,7 +111,7 @@
         </div>`; }).join("") : `<div class="empty"><b>No payouts waiting</b><span>New requests show up here instantly.</span></div>`;
     } else if (tab === "members") {
       const t = q.trim().toLowerCase();
-      let M = members().filter(m => !t || (m.name || "").toLowerCase().includes(t) || (m.email || "").toLowerCase().includes(t));
+      let M = members().filter(m => !t || (m.name || "").toLowerCase().includes(t) || (m.email || "").toLowerCase().includes(t) || (/\d{3}/.test(t) && (m.phone || "").includes(t.replace(/\D/g, ""))));
       const key = { new: m => m.seen || 0, pts: m => m.b.available, acc: m => m.accounts, spent: m => m.spent }[sort];
       M.sort((a, b) => key(b) - key(a));
       h = M.length ? `<div class="tbl mtbl"><div class="tr th"><span>Member</span><span>Joined</span><span>Accounts</span><span>Points</span><span>Referrals</span><span></span></div>${M.map(m => `
@@ -191,12 +199,12 @@
     ).map(x => ({ ...x, created: x.t })));
     const keep = $("mbPts") ? { p: $("mbPts").value, r: $("mbWhy").value } : { p: "", r: "" };
     $("mbView").innerHTML = `
-      <div class="mb-head"><i class="av big">${esc((m.name || "?")[0].toUpperCase())}</i><div><h3>${esc(m.name || "—")}</h3><small>${esc(m.email || "")}${m.seen ? " · joined " + fmtDate(m.seen) : ""}${m.refBy ? " · referred by " + esc(m.refBy.name) : ""}</small></div></div>
+      <div class="mb-head"><i class="av big">${esc((m.name || "?")[0].toUpperCase())}</i><div><h3>${esc(m.name || "—")}</h3><small>${esc(m.email || "")}${m.phone ? " · " + esc(m.phone) : ""}${m.seen ? " · joined " + fmtDate(m.seen) : ""}${m.refBy ? " · referred by " + esc(m.refBy.name) : ""}</small></div></div>
       <div class="mb-stats">
         <div><small>Available</small><b class="acc">${m.b.available}</b><small>${fmtINR(m.b.available * POINT_INR)}</small></div>
         <div><small>Earned</small><b>${m.b.earned}</b><small>${m.b.own} buys · ${m.b.ref} refs · ${m.b.bonus} bonus</small></div>
         <div><small>Accounts</small><b>${m.accounts}</b><small>${fmtUSD(m.spent)} spent</small></div>
-        <div><small>Invited</small><b>${m.invited}</b><small>code ${esc(refCodeOf(m.uid))}</small></div>
+        <div><small>Invited</small><b>${m.invited}</b><small>code ${esc((m.codes || []).join(", ") || refCodeOf(m.uid))}</small></div>
       </div>
       <div class="mb-adjust">
         <b>Give or remove points</b>
@@ -469,7 +477,7 @@
       return;
     }
     if (e.target.classList.contains("ok-c")) {
-      const p = Math.max(0, Math.floor(+row.querySelector(".pts-in").value || 0)), c = C.find(x => x.id === id), ref = referrerOf(c.uid), ri = row.querySelector(".ref-in");
+      const p = Math.max(0, Math.floor(+row.querySelector(".pts-in").value || 0)), c = C.find(x => x.id === id), ref = (creditFor(c) || {}).u, ri = row.querySelector(".ref-in");
       const rp = ri ? Math.max(0, Math.floor(+ri.value || 0)) : 0;
       const credit = ref && rp ? { uid: ref.uid, fromUid: c.uid, fromName: String(c.name || "").split(" ")[0].slice(0, 30), firm: c.firm, firmName: c.firmName || c.firm, challenge: c.challenge, amount: c.amount, points: rp } : null;
       return act(() => AJ.setClaim(id, { status: "approved", points: p }, credit), e.target);

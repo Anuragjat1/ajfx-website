@@ -7,7 +7,7 @@
 <meta name="description" content="Your AJFX reward points, receipts and payouts.">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#050507">
-<link rel="stylesheet" href="styles.css?v=86">
+<link rel="stylesheet" href="styles.css?v=87">
 <script id="themeBoot">(function(){var q=new URLSearchParams(location.search).get("theme"),t=q==="off"?"":(["emerald","violet","sunset"].indexOf(q)>-1?q:(localStorage.getItem("ajfx_theme_preview")||"violet"));if(t)document.documentElement.dataset.theme=t;})();</script>
 </head>
 <body class="tf acct-page dashboard-page">
@@ -57,7 +57,7 @@
     <div>
       <span class="mono-pill"><i class="live-dot"></i>Live</span>
       <h1 class="dash-h"><span data-v="overview">Hi, <span id="uName">trader</span></span><span data-v="accounts">My accounts</span><span data-v="points">Points</span><span data-v="payouts">Payouts</span><span data-v="certificates">Certificates</span><span data-v="wall">Prop firm payouts</span><span data-v="refer">Refer &amp; earn</span></h1>
-      <p class="sub"><span data-v="overview" id="uEmail"></span><span data-v="accounts">Every challenge you bought with code AJFX.</span><span data-v="points">Your balance and where every point came from. 1 point = ₹1.</span><span data-v="payouts">Cash out your points by UPI, bank transfer or USDT.</span><span data-v="certificates">A certificate for every payout we send you. Download and share your win.</span><span data-v="wall">Your verified wall of wins: payouts from prop firms, checked by AJFX.</span><span data-v="refer">Share your link and get 10% of your friends' points.</span></p>
+      <p class="sub"><span data-v="overview" id="uEmail"></span><span data-v="accounts">Every challenge you bought with code AJFX.</span><span data-v="points">Your balance and where every point came from. 1 point = ₹1.</span><span data-v="payouts">Cash out your points by UPI, bank transfer or USDT.</span><span data-v="certificates">A certificate for every payout we send you. Download and share your win.</span><span data-v="wall">Your verified wall of wins: payouts from prop firms, checked by AJFX.</span><span data-v="refer">Share your code or link and get 10% of your friends' points.</span></p>
     </div>
     <div class="dash-actions">
       <a class="btn ghost sm" href="rewards.html#submit">Submit a receipt</a>
@@ -175,7 +175,17 @@
   <section class="refer-sec" data-v="refer">
     <div class="glass refer" id="referCard">
       <div class="ref-top"><h2 class="card-h">Refer &amp; earn</h2><span class="ref-badge">10%</span></div>
-      <p class="ref-lead">Share your link. When a friend joins through it and earns reward points, <b>you get 10% of their points</b> too, on top of yours.</p>
+      <p class="ref-lead">Share your code or link. When a friend buys a challenge and their receipt is approved, <b>you get 10% of their points</b> too. Their points stay the same.</p>
+      <div class="code-box">
+        <div class="code-have" id="codeHave" hidden><div><small>Your coupon code</small><strong id="myCode"></strong></div><button type="button" class="btn sm" id="codeCopy">Copy code</button><button type="button" class="btn ghost sm" id="codeEdit">Change</button></div>
+        <form id="codeForm" hidden novalidate>
+          <label for="codeIn">Choose your own coupon code</label>
+          <div class="ref-link"><input id="codeIn" maxlength="15" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="e.g. RAHUL"><button class="btn sm" type="submit" id="codeGo">Save code</button></div>
+          <small id="codeNote"></small>
+        </form>
+        <p class="formmsg" id="codeMsg" role="status"></p>
+      </div>
+      <label class="ref-lbl" for="refLink">Your link</label>
       <div class="ref-link"><input id="refLink" readonly><button type="button" class="btn sm" id="refCopy">Copy</button></div>
       <div class="ref-share">
         <a id="shWa" target="_blank" rel="noopener">WhatsApp</a>
@@ -187,7 +197,12 @@
         <div><strong id="rfPts">0</strong><span>points earned</span></div>
         <div><strong id="rfVal">₹0</strong><span>worth</span></div>
       </div>
-      <p class="fine">Example: a friend earns 5,000 points → you get <b id="refEx">500</b> points (₹500). Your friend needs to sign up from your link and submit their receipt; you're credited when it's approved.</p>
+      <ul class="ref-how">
+        <li><b>Your link</b> counts for 15 days after a friend opens it. If they open another member's link later, that one counts instead.</li>
+        <li><b>Your code</b> goes in the "Friend's coupon code" box when they send their receipt. A code always beats a link.</li>
+        <li><b>At the prop firm's checkout they still use AJFX.</b> Your own code only works on this site.</li>
+      </ul>
+      <p class="fine">Example: a friend earns 5,000 points → you get <b id="refEx">500</b> points (₹500).</p>
     </div>
   </section>
     </main>
@@ -197,11 +212,11 @@
 <footer class="tfoot" id="siteFooter"></footer>
 
 <div class="toast" id="toast">Code <b>AJFX</b> copied ✓</div>
-<script src="firebase-config.js?v=86"></script>
-<script src="auth.js?v=86"></script>
-<script src="support.js?v=86"></script>
-<script src="firms.js?v=86"></script>
-<script src="cert.js?v=86"></script>
+<script src="firebase-config.js?v=87"></script>
+<script src="auth.js?v=87"></script>
+<script src="support.js?v=87"></script>
+<script src="firms.js?v=87"></script>
+<script src="cert.js?v=87"></script>
 <script>
   buildNav(); buildFooter(); initFx();
   document.getElementById("demoNote").innerHTML = demoBanner();
@@ -309,7 +324,7 @@
       $("histBody").innerHTML = refs.length ? `<div class="tbl"><div class="tr th"><span>Date</span><span>Friend</span><span>They bought</span><span>Points</span><span>Status</span></div>${byNew(refs).map(r => `
         <div class="tr"><span>${fmtDate(r.created)}</span><span><b>${esc(r.fromName || "A friend")}</b></span><span><b>${esc(r.firmName || r.firm)}</b><small>${esc(r.challenge)} · ${fmtUSD(r.amount)}</small></span>
         <span class="tpts">+${r.points}</span><span>${statusChip("approved")}</span></div>`).join("")}</div>`
-        : `<div class="empty"><b>No referrals yet</b><span>Share your link above. When a friend earns points, you get 10% of them.</span></div>`;
+        : `<div class="empty"><b>No referrals yet</b><span>Share your link above. When a friend uses your code or link and earns points, you get 10% of them.</span></div>`;
     }
     {
       const mask = a => a.length > 22 ? a.slice(0, 10) + "…" + a.slice(-6) : a;
@@ -344,13 +359,30 @@
   }
 
   /* ---------- referral link ---------- */
+  let myCodes = null; // null = not loaded yet: the form stays hidden, so nobody picks a second code by mistake
+  function loadCodes(u) {
+    $("codeMsg").className = "formmsg"; $("codeMsg").textContent = "Loading your code…";
+    AJ.myCodes().then(c => { myCodes = c; $("codeMsg").textContent = ""; setupRefer(u); }).catch(() => { $("codeMsg").textContent = "Couldn't load your code. Refresh the page to try again."; });
+  }
   function setupRefer(u) {
-    const link = location.origin + "/?ref=" + refCodeOf(u.uid), txt = `Get up to 75% off prop firm challenges with code AJFX: ${link}`;
+    const ready = !!myCodes, list = myCodes || [], code = list[list.length - 1] || "", link = location.origin + "/?ref=" + (code || refCodeOf(u.uid));
+    const more = code ? `\nWhen you send your receipt there, add my code ${code}.` : "", txt = `Get up to 75% off prop firm challenges with code AJFX: ${link}${more}`;
+    $("codeHave").hidden = !code; $("codeForm").hidden = !ready || !!code; $("myCode").textContent = code;
+    const left = MAX_CODES - list.length; $("codeEdit").hidden = left < 1;
+    $("codeNote").textContent = "3 to 15 letters or numbers." + (code ? ` You can change it ${left} more time${left === 1 ? "" : "s"}. Your old code${list.length > 1 ? "s keep" : " keeps"} working.` : "");
     $("refLink").value = link;
     $("shWa").href = "https://wa.me/?text=" + encodeURIComponent(txt);
-    $("shTg").href = "https://t.me/share/url?url=" + encodeURIComponent(link) + "&text=" + encodeURIComponent("Get up to 75% off prop firm challenges with code AJFX");
+    $("shTg").href = "https://t.me/share/url?url=" + encodeURIComponent(link) + "&text=" + encodeURIComponent("Get up to 75% off prop firm challenges with code AJFX." + more);
     $("shX").href = "https://x.com/intent/post?text=" + encodeURIComponent(txt);
     $("refCopy").onclick = () => { navigator.clipboard?.writeText(link); $("refCopy").textContent = "Copied ✓"; setTimeout(() => $("refCopy").textContent = "Copy", 1800); };
+    $("codeCopy").onclick = () => { navigator.clipboard?.writeText(code); $("codeCopy").textContent = "Copied ✓"; setTimeout(() => $("codeCopy").textContent = "Copy code", 1800); };
+    $("codeEdit").onclick = () => { $("codeForm").hidden = !$("codeForm").hidden; $("codeMsg").textContent = ""; if (!$("codeForm").hidden) $("codeIn").focus(); };
+    $("codeForm").onsubmit = async e => {
+      e.preventDefault(); const msg = $("codeMsg"), btn = $("codeGo"); btn.disabled = true; msg.className = "formmsg"; msg.textContent = "Saving…";
+      try { myCodes = await AJ.setCode($("codeIn").value); $("codeIn").value = ""; setupRefer(u); msg.className = "formmsg ok"; msg.textContent = `${myCodes[myCodes.length - 1]} is yours ✓ Your link uses it now.`; }
+      catch (err) { msg.className = "formmsg err"; msg.textContent = err.message; }
+      btn.disabled = false;
+    };
   }
 
   /* ---------- payout certificates (one per paid payout) ---------- */
@@ -502,7 +534,7 @@
 
   requireLogin().then(u => {
     $("uName").textContent = u.name; $("uEmail").textContent = u.email; $("sbName").textContent = u.name; $("sbDot").textContent = (u.name || "?")[0].toUpperCase();
-    setupRefer(u);
+    setupRefer(u); loadCodes(u);
     me = u;
     stop = AJ.watchMine((c, r, f, j) => { claims = c; reds = r; refs = f || []; adjs = j || []; paint(); paintGives(); paintCerts(); });
     AJ.watchPropPayouts(p => { pps = p; paintPP(); });

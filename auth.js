@@ -13,6 +13,8 @@ if (window.top !== window.self && /\/(admin|dashboard|login)(\.html)?$/.test(loc
 const POINT_USD = 0.01;    // 1 point = $0.01 (100 points = $1)
 const POINT_INR = 1;       // 1 point = ₹1
 const REF_RATE = 0.10;     // referrers earn 10% of the points their friends earn
+const REF_DAYS = 15;       // a referral link counts for this many days after it was opened
+const MAX_CODES = 3;       // coupon codes one member can have in total (firestore.rules has the same number)
 
 // min = smallest redemption in points for that method. firestore.rules has the same numbers: change both together.
 const PAYOUTS = [
@@ -28,20 +30,42 @@ const payoutInr = id => (PAYOUTS.find(p => p.id === id) || {}).cur === "inr";
 const refPointsFor = pts => { const p = Math.max(0, +pts || 0); return p ? Math.max(1, Math.round(p * REF_RATE)) : 0; }; // at least 1 point when the friend earns any
 const refCodeOf = uid => String(uid || "").slice(0, 8);
 
-/* Referral links: ?ref=CODE on any page is remembered for 60 days,
-   and saved on the account when someone signs up. */
+/* Who gets the 10% for a receipt:
+     1. the member whose coupon code is typed on the receipt,
+     2. else the member whose link was opened last, if that was in the past 15 days,
+     3. else the member who invited them under the old rules (referredBy, no longer saved for new accounts).
+   ?ref=CODE on any page is remembered on this device, and on the account once they log in. */
 (() => {
   try {
     const r = new URLSearchParams(location.search).get("ref");
-    if (r && /^[A-Za-z0-9]{6,12}$/.test(r)) localStorage.setItem("ajfx_ref", JSON.stringify({ code: r, t: Date.now() }));
+    if (r && /^[A-Za-z0-9]{3,15}$/.test(r)) localStorage.setItem("ajfx_ref", JSON.stringify({ code: r, t: Date.now() }));
   } catch {}
 })();
+const freshRef = r => !!(r && /^[A-Za-z0-9]{3,15}$/.test(r.code || "") && r.t > 0 && Date.now() - r.t <= REF_DAYS * 864e5);
 function pendingRef(uid) {
-  try {
-    const r = JSON.parse(localStorage.getItem("ajfx_ref") || "null");
-    if (!r || Date.now() - r.t > 60 * 864e5 || r.code === refCodeOf(uid)) return null;
-    return r.code;
-  } catch { return null; }
+  try { const r = JSON.parse(localStorage.getItem("ajfx_ref") || "null"); return freshRef(r) && r.code !== refCodeOf(uid) ? r : null; } catch { return null; }
+}
+const linkFields = uid => { const r = pendingRef(uid); return r ? { link: r.code, linkAt: Math.floor(r.t) } : {}; };
+
+/* Optional phone number: "" when empty, else the full number with its country code (+919876543210). 10-digit Indian numbers get +91. */
+function cleanPhone(v) {
+  let p = String(v || "").replace(/[\s().\-]/g, ""); if (!p) return "";
+  if (p.startsWith("00")) p = "+" + p.slice(2);
+  if (/^0?[6-9]\d{9}$/.test(p)) p = "+91" + p.slice(-10); else if (/^91[6-9]\d{9}$/.test(p)) p = "+" + p;
+  if (!/^\+[1-9]\d{7,14}$/.test(p) || (p.startsWith("+91") && !/^\+91[6-9]\d{9}$/.test(p))) throw new Error("That phone number doesn't look right. Outside India, start with your country code (like +44), or leave it empty.");
+  return p;
+}
+
+/* Members' own coupon codes. The same checks are in firestore.rules (codeOk). */
+const cleanCode = c => String(c || "").replace(/\s+/g, "").toUpperCase();
+const RESERVED_CODES = ["ADMIN", "SUPPORT", "OFFICIAL", "OWNER", "ANURAG", "ANURAGJAT", "ANURAGLIVE", "ANURAGXLIVE", "FUNDEDNEXT", "FUNDINGPIPS", "FTM", "FTMPERPS", "BLUEGUARDIAN", "NEXTLEVELFUNDED", "NEXTLEVEL", "EARN2TRADE"];
+function checkCode(c, isAdmin) {
+  c = cleanCode(c);
+  if (c.length < 3 || c.length > 15) throw new Error("Use 3 to 15 letters or numbers.");
+  if (!/^[A-Z0-9]+$/.test(c)) throw new Error("Use only letters (A to Z) and numbers.");
+  if (c.includes("AJFX")) throw new Error("Your code can't contain AJFX, so nobody mixes it up with the discount code.");
+  if (!isAdmin && RESERVED_CODES.includes(c)) throw new Error("That code is reserved. Try another one.");
+  return c;
 }
 
 const fmtUSD = n => "$" + (+n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -178,16 +202,16 @@ const AJ = (() => {
     const save = s => { localStorage.setItem(KEY, JSON.stringify(s)); dispatchEvent(new Event("ajfx-demo")); };
     const id = () => Math.random().toString(36).slice(2, 11);
     const hash = async t => { const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("ajfx:" + t)); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, "0")).join(""); };
-    const pub = u => u && { uid: u.uid, email: u.email, name: u.name, referredBy: u.referredBy || null, joined: u.joined || null };
+    const pub = u => u && { uid: u.uid, email: u.email, name: u.name, referredBy: u.referredBy || null, codes: u.codes || [], phone: u.phone || "", joined: u.joined || null };
     const subs = fn => { const h = () => fn(); addEventListener("ajfx-demo", h); addEventListener("storage", h); h(); return () => { removeEventListener("ajfx-demo", h); removeEventListener("storage", h); }; };
 
     return {
       start() { const s = S(); setUser(pub(Object.values(s.users).find(u => u.uid === s.session))); addEventListener("storage", e => { if (e.key === KEY) { const t = S(); const u = pub(Object.values(t.users).find(x => x.uid === t.session)); if ((u && u.uid) !== (user && user.uid)) setUser(u); } }); },
-      async signUp(name, email, pw) {
+      async signUp(name, email, pw, phone) {
         const s = S(); email = email.trim().toLowerCase();
         if (s.users[email]) throw new Error("An account with this email already exists. Log in instead.");
         const u = { uid: id(), name: name.trim(), email, pw: await hash(pw), joined: Date.now() };
-        const ref = pendingRef(u.uid); if (ref) u.referredBy = ref;
+        Object.assign(u, linkFields(u.uid), phone ? { phone } : {});
         s.users[email] = u; s.session = u.uid; save(s); setUser(pub(u));
       },
       async signIn(email, pw) {
@@ -210,6 +234,15 @@ const AJ = (() => {
         const s = S(), { receipt, ...rest } = d, cid = id();
         s.rcpt[cid] = receipt;
         s.claims.push({ ...rest, hasReceipt: true, id: cid, uid: user.uid, email: user.email, name: user.name, status: "pending", points: 0, created: Date.now() }); save(s);
+      },
+      async profile() { return Object.values(S().users).find(u => u.uid === user.uid) || {}; },
+      async savePhone(phone) { const s = S(); Object.values(s.users).find(u => u.uid === user.uid).phone = phone; save(s); },
+      async codeExists(code) { return Object.values(S().users).some(u => (u.codes || []).includes(code)); },
+      async setCode(code) {
+        const s = S(), u = Object.values(s.users).find(x => x.uid === user.uid), codes = u.codes || [];
+        if (Object.values(s.users).some(x => (x.codes || []).includes(code))) throw new Error(codes.includes(code) ? "That's already your code." : "Someone already has that code. Try another one.");
+        if (codes.length >= MAX_CODES) throw new Error("You can't change your code any more. Ask us in the support chat.");
+        u.codes = [...codes, code]; save(s); return u.codes;
       },
       async getReceipt(cid) { return S().rcpt[cid] || null; },
       async bioEvents() { return []; },
@@ -284,11 +317,19 @@ const AJ = (() => {
       auth.currentUser.getIdToken().then(t => fetch(url.replace(/\/$/, "") + "/notify", { method: "POST", headers: { authorization: "Bearer " + t, "content-type": "application/json" }, body: JSON.stringify({ type, id, ...(extra || {}) }) }))
         .then(r => r && !r.ok && r.text().then(x => console.warn("email not sent:", x))).catch(e => console.warn("email not sent:", e));
     };
-    const saveProfile = (u, isNew) => {
+    const saveProfile = (u, isNew, phone) => {
       const d = { name: u.displayName || u.email.split("@")[0], email: u.email };
-      const ref = isNew && pendingRef(u.uid); if (ref) d.referredBy = ref;
-      if (isNew) d.joined = FV.serverTimestamp();
+      if (isNew) Object.assign(d, linkFields(u.uid), { joined: FV.serverTimestamp() });
+      if (phone) d.phone = phone;
       return db.collection("users").doc(u.uid).set(d, { merge: true });
+    };
+
+    // A link opened on this device also counts on the member's other devices: the newest one is kept on the account.
+    const saveLink = async uid => {
+      const l = linkFields(uid), k = "ajfx_ref_saved", tag = uid + l.linkAt; if (!l.link || localStorage.getItem(k) === tag) return;
+      const ref = db.collection("users").doc(uid), d = await ref.get(); if (!d.exists) return;
+      if (!((+d.data().linkAt || 0) >= l.linkAt)) await ref.update(l);
+      localStorage.setItem(k, tag);
     };
 
     return {
@@ -302,12 +343,13 @@ const AJ = (() => {
           admin = false;
           if (u) { try { admin = (await db.collection("admins").doc(u.uid).get()).exists; } catch {} }
           setUser(u ? { uid: u.uid, email: u.email, name: u.displayName || u.email.split("@")[0] } : null);
+          if (u) saveLink(u.uid).catch(e => console.warn("link not saved:", e.message));
         });
       },
-      signUp: wrap(async (name, email, pw) => {
+      signUp: wrap(async (name, email, pw, phone) => {
         const c = await auth.createUserWithEmailAndPassword(email.trim(), pw);
         await c.user.updateProfile({ displayName: name.trim() });
-        await saveProfile(c.user, true);
+        await saveProfile(c.user, true, phone);
         setUser({ uid: c.user.uid, email: c.user.email, name: name.trim() });
         notify("welcome", c.user.uid);
       }),
@@ -340,6 +382,20 @@ const AJ = (() => {
       saveGiveaway: wrap(async (d, gid) => { if (gid) await db.collection("giveaways").doc(gid).update(d); else await db.collection("giveaways").add({ ...d, winners: [], created: FV.serverTimestamp() }); }),
       setGiveaway: wrap(async (gid, patch) => { await db.collection("giveaways").doc(gid).update(patch); if (patch.winners && patch.winners.length) notify("giveaway_won", gid); }),
       deleteGiveaway: wrap(async gid => { await db.collection("giveaways").doc(gid).delete(); }),
+      profile: wrap(async () => { const d = await db.collection("users").doc(user.uid).get(); return d.exists ? d.data() : {}; }),
+      savePhone: wrap(async phone => { const r = db.collection("users").doc(user.uid); if ((await r.get()).exists) await r.update({ phone }); else if (phone) await saveProfile(auth.currentUser, false, phone); }),
+      codeExists: wrap(async code => (await db.collection("codes").doc(code).get()).exists),
+      setCode: wrap(async code => {
+        const mine = db.collection("users").doc(user.uid), doc = db.collection("codes").doc(code);
+        if (!(await mine.get()).exists) await saveProfile(auth.currentUser, false);
+        return db.runTransaction(async t => {
+          const u = await t.get(mine), k = await t.get(doc), codes = u.data().codes || [];
+          if (k.exists) throw new Error(codes.includes(code) ? "That's already your code." : "Someone already has that code. Try another one.");
+          if (codes.length >= MAX_CODES) throw new Error("You can't change your code any more. Ask us in the support chat.");
+          t.set(doc, { created: FV.serverTimestamp() }); t.update(mine, { codes: [...codes, code] });
+          return [...codes, code];
+        });
+      }),
       submitClaim: wrap(async d => {
         const { receipt, ...rest } = d, ref = db.collection("claims").doc(), b = db.batch();
         b.set(ref, { ...rest, hasReceipt: true, uid: user.uid, email: user.email, name: user.name, status: "pending", points: 0, created: FV.serverTimestamp() });
@@ -403,14 +459,27 @@ const AJ = (() => {
   })();
 
   const impl = LIVE ? live : demo;
+  /* Who should be credited for this member's next receipt: { refCode, refVia } or {} (see "Who gets the 10%" at the top). */
+  async function refFor(typed) {
+    const p = await impl.profile(), t = cleanCode(typed), mine = c => c === refCodeOf(user.uid) || (p.codes || []).includes(c.toUpperCase());
+    if (t && t !== "AJFX") {
+      if (mine(t)) throw new Error("You can't use your own coupon code.");
+      if (!/^[A-Z0-9]{3,15}$/.test(t) || !(await impl.codeExists(t))) throw new Error(`We can't find the coupon code "${t}". Check the spelling, or leave it empty.`);
+      return { refCode: t, refVia: "code" };
+    }
+    const r = [pendingRef(user.uid), { code: p.link, t: +p.linkAt || 0 }].filter(x => freshRef(x) && !mine(x.code)).sort((a, b) => b.t - a.t)[0];
+    return r ? { refCode: r.code, refVia: "link" } : {};
+  }
+
   const ready = Promise.resolve().then(() => impl.start()).catch(e => { console.error(e); setUser(null); });
 
   return {
     LIVE, ready, onUser, whenUser, totals, packReceipt, paintNav, gwState, gwEntries, checkGiveaway, shortName,
     get user() { return user; },
-    signUp: (...a) => impl.signUp(...a), signIn: (...a) => impl.signIn(...a), google: () => impl.google(),
+    signUp: async (name, email, pw, phone) => impl.signUp(name, email, pw, cleanPhone(phone)), myPhone: async () => (await impl.profile()).phone || "", savePhone: async v => impl.savePhone(cleanPhone(v)), signIn: (...a) => impl.signIn(...a), google: () => impl.google(),
     reset: e => impl.reset(e), signOut: () => impl.signOut(), isAdmin: () => impl.isAdmin(),
     watchMine: cb => impl.watchMine(cb), watchAll: cb => impl.watchAll(cb),
+    refFor, myCodes: async () => (await impl.profile()).codes || [], setCode: async c => impl.setCode(checkCode(c, await impl.isAdmin())),
     submitClaim: d => impl.submitClaim(d), getReceipt: i => impl.getReceipt(i), bioEvents: since => impl.bioEvents(since), redeem: d => impl.redeem(d),
     setClaim: (i, p, c) => impl.setClaim(i, p, c),
     watchGiveaways: cb => { let stop = null, dead = false; ready.then(() => { if (!dead) try { stop = impl.watchGiveaways(cb); } catch (e) { cb([]); } }); return () => { dead = true; stop && stop(); }; },

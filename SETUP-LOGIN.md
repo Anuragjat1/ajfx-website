@@ -48,6 +48,8 @@ Open your site → **Log in → Create account** (or Continue with Google).
 - `POINT_INR = 1` and `POINT_USD = 0.01`: value of one point.
 - `min` in `PAYOUTS`: smallest payout in points for each method (UPI 50, bank transfer and USDT 1,000). If you change one, change the same numbers under `redemptions` in `firestore.rules`, publish the rules, and update the FAQ in `firms.js` and the welcome email in `mailer/worker.js`.
 - If you make points easier to earn (`DOLLARS_PER_POINT` below 15 in `firms.js`) or change `POINT_USD`, also change the `6.67` and `usd` checks in `firestore.rules` and publish the rules, or new receipts and payouts will be refused.
+- `REF_DAYS = 15`: how many days a referral link counts. `REF_RATE = 0.10`: the referrer's share.
+- `MAX_CODES = 3` and `RESERVED_CODES`: how many coupon codes a member can have, and names only the admin can take. Change `codesOk` and `codeOk` in `firestore.rules` too.
 - `PAYOUTS`: the payout options shown to members. If you change `POINT_INR`, update `points` (1 point = ₹1) in `firestore.rules` as well.
 
 Receipts are stored as compressed images inside the database (no paid Storage needed). PDFs over 650 KB are refused, so members are asked to send a screenshot instead.

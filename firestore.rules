@@ -13,6 +13,44 @@ service cloud.firestore {
     // The login's own email, so nobody can put someone else's address on their records.
     function myEmail() { return request.auth.token.email; }
 
+    // ---- members' own coupon codes ----
+    // 3 to 15 letters or numbers, never containing AJFX. Some names are kept for the admin. Same checks as checkCode in auth.js.
+    function codeOk(c) {
+      return c is string && c.matches('^[A-Z0-9]{3,15}$') && !c.matches('.*AJFX.*')
+        && (!(c in ['ADMIN', 'SUPPORT', 'OFFICIAL', 'OWNER', 'ANURAG', 'ANURAGJAT', 'ANURAGLIVE', 'ANURAGXLIVE', 'FUNDEDNEXT', 'FUNDINGPIPS', 'FTM', 'FTMPERPS', 'BLUEGUARDIAN', 'NEXTLEVELFUNDED', 'NEXTLEVEL', 'EARN2TRADE']) || isAdmin());
+    }
+    // A member's list of codes can only grow, one at a time, up to 3. The new code must be free now and get reserved in the same save.
+    function newCodeOk(c) {
+      return codeOk(c) && !exists(/databases/$(database)/documents/codes/$(c)) && existsAfter(/databases/$(database)/documents/codes/$(c));
+    }
+    function codesOk(before, after) {
+      return after == before || (after is list && after.size() == before.size() + 1 && after.size() <= 3
+        && (before.size() == 0 || after[0:before.size()] == before) && newCodeOk(after[before.size()]));
+    }
+    function refText(c) { return c is string && c.matches('^[A-Za-z0-9]{3,15}$'); }
+    // the last referral link this member opened, and when
+    function linkOk(d) { return (!('link' in d) || refText(d.link)) && (!('linkAt' in d) || d.linkAt is int); }
+    // optional phone number, with its country code. Only the member and the admin can read it.
+    function phoneOk(d) { return !('phone' in d) || d.phone == '' || (d.phone is string && d.phone.matches('^[+][1-9][0-9]{7,14}$')); }
+    function myCodes() { return exists(/databases/$(database)/documents/users/$(me())) ? get(/databases/$(database)/documents/users/$(me())).data.get('codes', []) : []; }
+    // Who gets credit for a receipt: a code that exists, or a link. Never the member's own.
+    function creditOk(d) {
+      return (!('refCode' in d) && !('refVia' in d))
+        || (refText(d.refCode) && d.refVia in ['code', 'link'] && d.refCode != me()[0:8] && !(d.refCode.upper() in myCodes())
+            && (d.refVia == 'link' || exists(/databases/$(database)/documents/codes/$(d.refCode))));
+    }
+
+    // Reserved codes. The owner is not written here, so a code never tells other members who is behind it.
+    match /codes/{code} {
+      allow get: if signedIn();
+      allow list: if isAdmin();
+      allow create: if signedIn() && codeOk(code)
+        && request.resource.data.keys().hasOnly(['created']) && request.resource.data.created == request.time
+        && code in getAfter(/databases/$(database)/documents/users/$(me())).data.get('codes', []) && !(code in myCodes());
+      allow update: if false;
+      allow delete: if isAdmin();
+    }
+
     // Add a document here (ID = your user UID) in the Firebase console to become admin.
     match /admins/{uid} {
       allow read: if signedIn() && me() == uid;
@@ -23,12 +61,13 @@ service cloud.firestore {
       allow read: if isAdmin() || (signedIn() && me() == uid);
       // referredBy (the code of the link they joined from) can only be set when the account is created
       allow create: if signedIn() && me() == uid
-        && request.resource.data.keys().hasOnly(['name', 'email', 'referredBy', 'joined'])
+        && request.resource.data.keys().hasOnly(['name', 'email', 'referredBy', 'joined', 'link', 'linkAt', 'phone']) && linkOk(request.resource.data) && phoneOk(request.resource.data)
         && str(request.resource.data.name, 1, 80) && request.resource.data.email == myEmail()
         && (!('joined' in request.resource.data) || request.resource.data.joined == request.time)
         && (!('referredBy' in request.resource.data) || (str(request.resource.data.referredBy, 6, 12) && request.resource.data.referredBy != me()[0:8]));
       allow update: if signedIn() && me() == uid
-        && request.resource.data.keys().hasOnly(['name', 'email', 'referredBy', 'joined'])
+        && request.resource.data.keys().hasOnly(['name', 'email', 'referredBy', 'joined', 'link', 'linkAt', 'codes', 'phone']) && linkOk(request.resource.data) && phoneOk(request.resource.data)
+        && codesOk(resource.data.get('codes', []), request.resource.data.get('codes', []))
         && str(request.resource.data.name, 1, 80) && request.resource.data.email == myEmail()
         && request.resource.data.get('referredBy', null) == resource.data.get('referredBy', null)
         && request.resource.data.get('joined', null) == resource.data.get('joined', null);
@@ -38,7 +77,8 @@ service cloud.firestore {
     match /claims/{id} {
       allow read: if isAdmin() || (signedIn() && resource.data.uid == me());
       allow create: if signedIn() && plainId(id)
-        && request.resource.data.keys().hasOnly(['uid','email','name','firm','firmName','challenge','order','amount','estPoints','instagram','hasReceipt','status','points','created'])
+        && request.resource.data.keys().hasOnly(['uid','email','name','firm','firmName','challenge','order','amount','estPoints','instagram','hasReceipt','status','points','created','refCode','refVia'])
+        && creditOk(request.resource.data)
         && request.resource.data.uid == me()
         && request.resource.data.email == request.auth.token.email
         && request.resource.data.status == 'pending'

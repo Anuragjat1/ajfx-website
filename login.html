@@ -7,7 +7,7 @@
 <meta name="description" content="Log in to your AJFX account to see and redeem your reward points.">
 
 <meta name="theme-color" content="#050507">
-<link rel="stylesheet" href="styles.css?v=86">
+<link rel="stylesheet" href="styles.css?v=87">
 <script id="themeBoot">(function(){var q=new URLSearchParams(location.search).get("theme"),t=q==="off"?"":(["emerald","violet","sunset"].indexOf(q)>-1?q:(localStorage.getItem("ajfx_theme_preview")||"violet"));if(t)document.documentElement.dataset.theme=t;})();</script>
 </head>
 <body class="tf acct-page login-page">
@@ -56,6 +56,7 @@
     <form id="authForm" novalidate>
       <div class="fld up-only"><label for="aName">Your name</label><input id="aName" autocomplete="name" placeholder="Your name"></div>
       <div class="fld"><label for="aEmail">Email</label><input id="aEmail" type="email" autocomplete="email" placeholder="you@email.com" required></div>
+      <div class="fld up-only"><label for="aPhone">Phone number (optional)</label><input id="aPhone" type="tel" autocomplete="tel" maxlength="24" placeholder="98765 43210"><small class="ref-hint">Only the AJFX team can see it. Outside India, add your country code.</small></div>
       <div class="fld"><label for="aPw">Password</label><input id="aPw" type="password" autocomplete="current-password" placeholder="At least 6 characters" required minlength="6"></div>
       <button type="button" class="linkbtn in-only" id="forgot">Forgot password?</button>
       <button class="btn full" type="submit" id="aGo">Log in</button>
@@ -68,10 +69,10 @@
 <footer class="tfoot" id="siteFooter"></footer>
 
 <div class="toast" id="toast">Code <b>AJFX</b> copied ✓</div>
-<script src="firebase-config.js?v=86"></script>
-<script src="auth.js?v=86"></script>
-<script src="support.js?v=86"></script>
-<script src="firms.js?v=86"></script>
+<script src="firebase-config.js?v=87"></script>
+<script src="auth.js?v=87"></script>
+<script src="support.js?v=87"></script>
+<script src="firms.js?v=87"></script>
 <script>
   buildNav(); buildFooter(); initFx();
   document.getElementById("demoNote").innerHTML = demoBanner();
@@ -106,8 +107,9 @@
     const name = $("aName").value.trim(), email = $("aEmail").value.trim(), pw = $("aPw").value;
     if (mode === "up" && name.length < 2) return say("Please enter your name.");
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return say("Please enter a valid email.");
+    if (mode === "up") try { cleanPhone($("aPhone").value); } catch (err) { return say(err.message); }
     if (pw.length < 6) return say("Password must be at least 6 characters.");
-    run(() => mode === "up" ? AJ.signUp(name, email, pw) : AJ.signIn(email, pw), $("aGo"));
+    run(() => mode === "up" ? AJ.signUp(name, email, pw, $("aPhone").value) : AJ.signIn(email, pw), $("aGo"));
   };
   $("gBtn").onclick = () => run(() => AJ.google(), $("gBtn"));
   $("forgot").onclick = () => {
