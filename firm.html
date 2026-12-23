@@ -3,10 +3,23 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>AJFX — Prop Firm Challenges</title>
-<meta name="description" content="Use code AJFX at Funded Next, Funding Pips, Funded Trader Markets, Blue Guardian, Blue Guardian Futures, Funded Next Futures, FTM Perps, Next Level Funded and Earn2Trade, and earn reward points.">
+<!-- seo -->
+<title>Prop Firm Challenges | AJFX</title>
+<meta name="description" content="Prop firm plans, prices and rules with code AJFX.">
+<meta name="robots" content="noindex">
+<link rel="icon" type="image/png" sizes="192x192" href="/images/favicon.png">
+<link rel="apple-touch-icon" href="/images/favicon.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="AJFX">
+<meta property="og:title" content="Prop Firm Challenges | AJFX">
+<meta property="og:description" content="Prop firm plans, prices and rules with code AJFX.">
+<meta property="og:image" content="https://ajfx.anuragjat.com/images/share.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<!-- /seo -->
 <meta name="theme-color" content="#050507">
-<link rel="stylesheet" href="styles.css?v=87">
+<link rel="stylesheet" href="styles.css?v=88">
 <script id="themeBoot">(function(){var q=new URLSearchParams(location.search).get("theme"),t=q==="off"?"":(["emerald","violet","sunset"].indexOf(q)>-1?q:(localStorage.getItem("ajfx_theme_preview")||"violet"));if(t)document.documentElement.dataset.theme=t;})();</script>
 </head>
 <body class="tf">
@@ -51,6 +64,8 @@
   </section>
   <p class="disclaim">Plans and rules from <a id="srcLink" target="_blank" rel="noopener">the firm's website</a>, checked <span id="chk"></span>. <a id="faqLink">Read ${'{'}f.name{'}'} rules & FAQ →</a><br>Prices shown include the AJFX discount. Points are based on what you actually pay.</p>
 
+  <section class="firm-info" id="firmInfo"></section>
+
   <div class="strip glass rv">
     <div>
       <h3>Bought one? Claim your points</h3>
@@ -64,15 +79,17 @@
 <footer class="tfoot" id="siteFooter"></footer>
 
 <div class="toast" id="toast">Code <b>AJFX</b> copied ✓</div>
-<script src="firebase-config.js?v=87"></script>
-<script src="auth.js?v=87"></script>
-<script src="support.js?v=87"></script>
-<script src="firms.js?v=87"></script>
+<script>window.FIRM_ID = "";</script>
+<script src="firebase-config.js?v=88"></script>
+<script src="auth.js?v=88"></script>
+<script src="support.js?v=88"></script>
+<script src="firms.js?v=88"></script>
 <script>
   const STAR = `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.9 6.6 7.1.6-5.4 4.7 1.6 7-6.2-3.7-6.2 3.7 1.6-7L2 9.2l7.1-.6z"/></svg>`;
-  const id = new URLSearchParams(location.search).get("f");
+  const id = window.FIRM_ID || new URLSearchParams(location.search).get("f");
   const f = FIRMS.find(x => x.id === id) || FIRMS[0];
-  document.title = "AJFX — " + f.name + " Challenges";
+  // old links (firm.html?f=...) go to the firm's own page
+  if (!window.FIRM_ID) location.replace(firmUrl(f) + location.hash);
   document.getElementById("srcLink").href = f.site;
   document.getElementById("chk").textContent = CHECKED;
   const fl = document.getElementById("faqLink"); fl.href = "faq.html#" + f.id; fl.textContent = f.name + " rules & FAQ →";
@@ -93,6 +110,7 @@
       </div>
     </div>`;
 
+  document.getElementById("firmInfo").innerHTML = firmInfoHtml(f);
   (() => { const r = ratingOf(f), el = document.getElementById("rating"); if (!r) { el.remove(); return; }
     el.innerHTML = `<div class="rt-head"><div><span class="mono-pill">AJFX rating</span><h2>${f.short} scores <em>${r.score.toFixed(1)}</em> / 5</h2>
       <p class="sub">My rating from the firm's rules, prices, profit split and payouts. Weighted: ${RATING_AREAS.map(a => a[1] + " " + a[2] + "%").join(" · ")}.</p></div>

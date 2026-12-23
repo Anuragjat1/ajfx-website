@@ -3,10 +3,25 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>AJFX — Compare Prop Firm Plans Side by Side</title>
-<meta name="description" content="Compare prop firm plans side by side: prices with code AJFX, profit target, daily loss, max loss, consistency, profit split, payouts and the AJFX rating for Funded Next, Funding Pips, FTM, Blue Guardian, Next Level Funded, Earn2Trade and more.">
+<!-- seo -->
+<title>Compare Prop Firms Side by Side: Prices, Rules, Payouts | AJFX</title>
+<meta name="description" content="Compare prop firm plans side by side: price with code AJFX, profit target, daily loss, max loss, consistency rule, profit split and payouts.">
+<link rel="canonical" href="https://ajfx.anuragjat.com/compare.html">
+<link rel="icon" type="image/png" sizes="192x192" href="/images/favicon.png">
+<link rel="apple-touch-icon" href="/images/favicon.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="AJFX">
+<meta property="og:title" content="Compare Prop Firms Side by Side: Prices, Rules, Payouts | AJFX">
+<meta property="og:description" content="Compare prop firm plans side by side: price with code AJFX, profit target, daily loss, max loss, consistency rule, profit split and payouts.">
+<meta property="og:url" content="https://ajfx.anuragjat.com/compare.html">
+<meta property="og:image" content="https://ajfx.anuragjat.com/images/share.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"AJFX","item":"https://ajfx.anuragjat.com/"},{"@type":"ListItem","position":2,"name":"Compare Prop Firms Side by Side","item":"https://ajfx.anuragjat.com/compare.html"}]}]}</script>
+<!-- /seo -->
 <meta name="theme-color" content="#050507">
-<link rel="stylesheet" href="styles.css?v=87">
+<link rel="stylesheet" href="styles.css?v=88">
 <script id="themeBoot">(function(){var q=new URLSearchParams(location.search).get("theme"),t=q==="off"?"":(["emerald","violet","sunset"].indexOf(q)>-1?q:(localStorage.getItem("ajfx_theme_preview")||"violet"));if(t)document.documentElement.dataset.theme=t;})();</script>
 </head>
 <body class="tf">
@@ -83,10 +98,10 @@
 .cmp .stars{font-size:14px;margin-right:6px}
 .cmp td .btn{width:100%}
 </style>
-<script src="firebase-config.js?v=87"></script>
-<script src="auth.js?v=87"></script>
-<script src="support.js?v=87"></script>
-<script src="firms.js?v=87"></script>
+<script src="firebase-config.js?v=88"></script>
+<script src="auth.js?v=88"></script>
+<script src="support.js?v=88"></script>
+<script src="firms.js?v=88"></script>
 <script>
   document.getElementById("chk").textContent = CHECKED;
   const MKT = { blueguardianfutures: "futures", fundednextfutures: "futures", earn2trade: "futures", ftmperps: "perps" };
@@ -160,7 +175,7 @@
       html += row(L, vals, b);
     });
     html += grp("Buy");
-    html += `<tr><td></td>${S.map(x => `<td><a class="btn sm buy" href="${buyUrl(x.f)}" target="_blank" rel="noopener sponsored">Buy ${x.f.short}</a><a class="btn sm ghost" style="margin-top:8px" href="firm.html?f=${x.f.id}">All ${x.f.short} plans</a></td>`).join("")}</tr>`;
+    html += `<tr><td></td>${S.map(x => `<td><a class="btn sm buy" href="${buyUrl(x.f)}" target="_blank" rel="noopener sponsored">Buy ${x.f.short}</a><a class="btn sm ghost" style="margin-top:8px" href="${firmUrl(x.f)}">All ${x.f.short} plans</a></td>`).join("")}</tr>`;
     html += "</tbody>";
     document.getElementById("cmp").innerHTML = html;
     document.getElementById("addBtn").style.display = slots.length >= 4 ? "none" : "";

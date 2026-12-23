@@ -422,6 +422,23 @@ const GENERAL_FAQ = [
 ];
 
 /* ---------- helpers (no need to edit below) ---------- */
+/* Every firm has its own page (blue-guardian-code.html), made from firm.html by build-seo.cjs. */
+// true when every plan of a firm gets the same discount (if not, say "up to")
+function sameOff(f) { return f.challenges.every(c => offFor(f, c) === maxOff(f)); }
+function firmUrl(f) { return f.name.toLowerCase().replace(/[^a-z0-9]+/g, "-") + "-code.html"; }
+/* Plans, rules and questions for one firm: shown on its page, and also written into the page file so Google can read it. */
+function firmInfoHtml(f) {
+  const o = maxOff(f), get = (c, ...k) => { const r = Object.fromEntries(c.rules || []), v = k.map(x => r[x]).find(Boolean); return !v ? "—" : typeof v === "object" ? [...new Set(Object.values(v))].join(" / ") : v; };
+  const from = c => { const ps = c.sizes.map(([k, l]) => [k, codePrice(f, c, l) ?? l]).filter(x => x[1] != null).sort((a, b) => a[1] - b[1])[0]; return ps ? `${fmtPrice(ps[1])}${ps[0] == null ? "" : ` (${fmtSize(ps[0])})`}` : "See price"; };
+  const faq = [[`What is the ${f.name} discount code?`, o ? `Use code ${CODE} at checkout. The current ${f.name} discount with ${CODE} is ${sameOff(f) ? "" : "up to "}${o}% off, and you earn ${rateText(f).replace("pts per", "reward points for every")} you pay.`
+    : `Use code ${CODE} at checkout. You get the same offer as ${f.name}'s own website, and you also earn ${rateText(f).replace("pts per", "reward points for every")} you pay.`], ...f.faq];
+  return `<h2>${f.name} code <em>${CODE}</em>: plans and rules</h2>
+    <p class="sub">${f.challenges.length} account types compared. Prices ${o ? `include the ${CODE} discount` : "are the firm's current prices"}, checked ${CHECKED}.</p>
+    <div class="glass sumtable"><div class="srow shead"><span>Plan</span><span>From</span><span>Target</span><span>Max loss</span><span>Split</span></div>
+      ${f.challenges.map(c => `<div class="srow"><span><b>${c.type}</b></span><span>${from(c)}</span><span>${get(c, "Profit target")}</span><span>${get(c, "Max loss", "Max drawdown")}</span><span>${get(c, "Profit split")}</span></div>`).join("")}</div>
+    <h2>${f.name} <em>questions</em></h2>
+    <div class="faq-list">${faq.map(([q, a]) => `<details class="faq glass"><summary>${q}<span class="pm"></span></summary><p>${a}</p></details>`).join("")}</div>`;
+}
 function firmMaxPoints(f) {
   let m = 0;
   f.challenges.forEach(c => c.sizes.forEach(([, list]) => { m = Math.max(m, rowPoints(f, list, codePrice(f, c, list)) ?? 0); }));
@@ -554,7 +571,7 @@ function buildFooter() {
           <p>Get funded for less with code AJFX.</p>
           <div class="tf-btns"><a class="btn sm" href="${DISCORD.url}" target="_blank" rel="noopener">${DISCORD.icon}Join Discord</a><button class="pill" data-copycode>Copy code ${CODE}</button></div>
         </div>
-        <div><h5>Prop firms</h5>${FIRMS.map(f => `<a href="firm.html?f=${f.id}">${f.name}</a>`).join("")}</div>
+        <div><h5>Prop firms</h5>${FIRMS.map(f => `<a href="${firmUrl(f)}">${f.name}</a>`).join("")}</div>
         <div><h5>Site</h5><a href="index.html#how">How it works</a><a href="tools.html">Tools</a><a href="compare.html">Compare plans</a><a href="rewards.html">Rewards</a><a href="faq.html">FAQ</a><a href="guides.html">Guides</a></div>
         <div><h5>Follow</h5>${SOCIALS.map(s => `<a href="${s.url}" target="_blank" rel="noopener">${s.name}</a>`).join("")}<a href="${DISCORD.url}" target="_blank" rel="noopener">Discord (support)</a></div>
       </div>
@@ -713,7 +730,7 @@ function buildNav() {
   if (typeof AJ !== "undefined") AJ.paintNav();
   const menu = document.getElementById("firmMenu");
   if (menu) menu.innerHTML = FIRMS.map(f => `
-    <a href="firm.html?f=${f.id}">
+    <a href="${firmUrl(f)}">
       <span class="mi">${logoTag(f, "", true)}</span>
       <span><b>${f.name}</b><small>Up to ${firmMaxPoints(f).toLocaleString("en-IN")} pts</small></span>
     </a>`).join("") + `<a href="tools.html" class="dd-tools"><span class="mi">🧰</span><span><b>Trading tools</b><small>Free calculators</small></span></a><a href="compare.html" class="dd-tools"><span class="mi">⚖️</span><span><b>Compare plans</b><small>Any firms, side by side</small></span></a><a href="guides.html" class="dd-tools"><span class="mi">📘</span><span><b>Payout guides</b><small>Free PDF for every firm</small></span></a><a href="spin.html" class="dd-tools"><span class="mi">🎡</span><span><b>Spin & Win</b><small>Win a free account up to $100K</small></span></a>`;

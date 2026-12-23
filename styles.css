@@ -365,6 +365,7 @@
   .sumtable { padding: 6px; margin-bottom: 14px; overflow-x: auto; }
   .srow { display: grid; grid-template-columns: 1.4fr 1fr 1fr 1.3fr 1.5fr; gap: 12px; padding: 12px 14px; font-size: 14px; min-width: 640px; }
   .srow + .srow { border-top: 1px solid rgba(255,255,255,.05); }
+  .firm-info { margin: 44px 0; } .firm-info h2 { margin: 34px 0 10px; } .firm-info .sub { margin-bottom: 16px; }
   .srow.shead { font-size: 11px; text-transform: uppercase; letter-spacing: 1.4px; color: var(--gold2); }
   .faq-list { display: grid; gap: 10px; }
   .faq { border-radius: 18px; padding: 0; }
