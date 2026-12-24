@@ -23,7 +23,7 @@
 <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"AJFX","item":"https://ajfx.anuragjat.com/"},{"@type":"ListItem","position":2,"name":"Prop Firm Cashback","item":"https://ajfx.anuragjat.com/rewards.html"}]}]}</script>
 <!-- /seo -->
 <meta name="theme-color" content="#050507">
-<link rel="stylesheet" href="styles.css?v=92">
+<link rel="stylesheet" href="styles.css?v=93">
 <script id="themeBoot">(function(){var q=new URLSearchParams(location.search).get("theme"),t=q==="off"?"":(["emerald","violet","sunset"].indexOf(q)>-1?q:(localStorage.getItem("ajfx_theme_preview")||"violet"));if(t)document.documentElement.dataset.theme=t;})();</script>
 </head>
 <body class="tf">
@@ -93,7 +93,8 @@
       <span>Screenshot or PDF of your order confirmation</span>
     </label>
     <div class="fld"><label>Order / receipt number</label><input name="order" required placeholder="e.g. 123456"></div>
-    <div class="fld"><label>Amount paid (USD, after discount)</label><input name="amount" id="fAmt" type="number" min="0" step="0.01" required placeholder="e.g. 424.00"></div>
+    <div class="fld"><label>Amount paid (USD, after discount)</label><input name="amount" id="fAmt" type="number" min="0" step="0.01" required placeholder="e.g. 424.00"><small class="ref-hint" id="fAmtHint"></small></div>
+    <div class="amt-warn full" id="fAmtWarn" hidden><b id="fAmtWarnT"></b><label><input type="checkbox" id="fAmtOk"> <span id="fAmtOkT"></span></label></div>
     <div class="fld full"><label for="fRef">Friend's coupon code (optional)</label><input id="fRef" maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="e.g. RAHUL" class="code-in"><small class="ref-hint" id="fRefMsg"></small></div>
     <div class="est"><span>Points you'll earn <small id="fRate" style="color:var(--muted)"></small></span><strong id="fPts">0 pts</strong></div>
     <button class="btn full" type="submit" style="grid-column:1/-1">Submit receipt</button>
@@ -105,10 +106,10 @@
 <footer class="tfoot" id="siteFooter"></footer>
 
 <div class="toast" id="toast">Code <b>AJFX</b> copied ✓</div>
-<script src="firebase-config.js?v=92"></script>
-<script src="auth.js?v=92"></script>
-<script src="support.js?v=92"></script>
-<script src="firms.js?v=92"></script>
+<script src="firebase-config.js?v=93"></script>
+<script src="auth.js?v=93"></script>
+<script src="support.js?v=93"></script>
+<script src="firms.js?v=93"></script>
 <script>
   const STAR = `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.9 6.6 7.1.6-5.4 4.7 1.6 7-6.2-3.7-6.2 3.7 1.6-7L2 9.2l7.1-.6z"/></svg>`;
 
@@ -131,8 +132,23 @@
       `<option>${c.type} · ${fmtSize(k)}</option>`)).join("");
   }
   const fAmt = document.getElementById("fAmt");
-  function showPts() { const f = FIRMS.find(x => x.id === fFirm.value); fPts.textContent = pts(+fAmt.value || 0, f) + " pts"; document.getElementById("fRate").textContent = rateText(f); }
-  fFirm.onchange = () => { fillChal(); showPts(); }; fAmt.oninput = showPts; fillChal(); showPts();
+  function showPts() { const f = FIRMS.find(x => x.id === fFirm.value); fPts.textContent = pts(+fAmt.value || 0, f) + " pts"; document.getElementById("fRate").textContent = rateText(f); checkAmt(); }
+  // the amount has to be in dollars: say what the plan costs, and stop when the number is far above that (usually rupees)
+  const fAmtOk = document.getElementById("fAmtOk"), fAmtWarn = document.getElementById("fAmtWarn");
+  let amtWas = "";
+  function checkAmt() {
+    const f = FIRMS.find(x => x.id === fFirm.value), usd = +fAmt.value || 0, p = planPrice(f, fChal.value), high = amountTooHigh(f, fChal.value, usd), key = fChal.value + "|" + fAmt.value;
+    if (key !== amtWas) { amtWas = key; fAmtOk.checked = false; }
+    document.getElementById("fAmtHint").textContent = p ? `In dollars, not rupees. This plan is about ${fmtPrice(p.code)} with code AJFX.` : "In dollars, not rupees.";
+    fAmtWarn.hidden = !high;
+    if (high) {
+      document.getElementById("fAmtWarnT").textContent = `${fmtPrice(usd)} looks too high. ${fChal.value} costs about ${fmtPrice(high.code)} with code AJFX. Did you type the amount in rupees?`;
+      document.getElementById("fAmtOkT").textContent = `No, I paid ${fmtPrice(usd)} in US dollars`;
+    }
+    if (high && !fAmtOk.checked) { fPts.textContent = "—"; return false; }
+    return true;
+  }
+  fFirm.onchange = () => { fillChal(); showPts(); }; fChal.onchange = fAmtOk.onchange = showPts; fAmt.oninput = showPts; fillChal(); showPts();
   document.getElementById("fFile").onchange = e => { document.getElementById("fName").textContent = e.target.files[0]?.name || "Upload receipt"; };
 
   const rform = document.getElementById("rform");
@@ -166,6 +182,7 @@
     if (!AJ.user) { msg.className = "formmsg err"; msg.textContent = "Please log in first so the points go to your account."; document.getElementById("gate").scrollIntoView({ behavior: "smooth", block: "center" }); return; }
     const fd = new FormData(rform), f = FIRMS.find(x => x.id === fd.get("firm")), amount = +fd.get("amount");
     if (!fd.get("order") || !(amount > 0)) { msg.className = "formmsg err"; msg.textContent = "Please fill in the order number and the amount you paid."; return; }
+    if (!checkAmt()) { msg.className = "formmsg err"; msg.textContent = "Check the amount first. It has to be in US dollars."; fAmtWarn.scrollIntoView({ behavior: "smooth", block: "center" }); return; }
     btn.disabled = true; msg.className = "formmsg"; msg.textContent = "Uploading…";
     try {
       const phone = cleanPhone(fPhone.value), credit = await AJ.refFor(fRef.value);

@@ -446,6 +446,18 @@ function firmMaxPoints(f) {
 function dealOf(f) { const p = f.promo; return p && Date.now() < Date.parse(p.until) ? p.text : f.deal; }
 function offFor(f, c) { return (c && c.codeOff != null) ? c.codeOff : (f.codeOff || 0); }
 function codePrice(f, c, list) { const o = offFor(f, c); return list == null || !o ? null : Math.round(list * (100 - o)) / 100; }
+/* What a plan costs, from its label on a receipt ("Instant Flex · $10K"): { list, code } in dollars, or null when the price isn't listed. */
+function planPrice(f, label) {
+  let best = null;
+  (f ? f.challenges : []).forEach(c => c.sizes.forEach(([k, base]) => {
+    if (`${c.type} · ${fmtSize(k)}` !== label) return;
+    const list = Math.max(+base || 0, ...Object.values((c.prices && c.prices[k]) || {}).map(v => +v || 0)); // plans with options: the dearest one
+    if (list && (!best || list > best.list)) best = { list, code: codePrice(f, c, list) ?? list };
+  }));
+  return best;
+}
+/* An amount far above the plan's full price is usually typed in rupees. Leaves room for add-ons and fees. */
+function amountTooHigh(f, label, usd) { const p = planPrice(f, label); return p && usd > p.list * 1.5 + 5 ? p : null; }
 function maxOff(f) { return Math.max(f.codeOff || 0, ...f.challenges.map(c => c.codeOff || 0)); }
 function rowPoints(f, list, sale) { const p = sale ?? list; return p != null ? pts(p, f) : null; }
 function fmtPoints(n, f) { return n == null ? "100 pts / $" + perPoint(f) : "+" + n.toLocaleString("en-IN") + " pts"; }

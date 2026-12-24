@@ -14,8 +14,11 @@
   const dueInr = r => Math.round((+r.points || 0) * POINT_INR), dueUsd = r => Math.round((+r.points || 0) * POINT_USD * 100) / 100;
   const due = r => isInr(r.method) ? fmtINR(dueInr(r)) : fmtUSD(dueUsd(r));
   const wrongSum = r => Math.abs(+r.inr - dueInr(r)) > 0.5 || !(Math.abs(+r.usd - dueUsd(r)) < 0.011);
-  const orderKey = c => String(c.order || "").toLowerCase().replace(/[^a-z0-9]/g, "");
-  const sameOrder = c => orderKey(c).length > 2 ? C.filter(x => x.id !== c.id && x.status !== "rejected" && x.firm === c.firm && orderKey(x) === orderKey(c)) : [];
+  const sameOrder = c => sameOrderAs(c, C);
+  /* What the admin has typed on a waiting receipt (amount, points, referrer points), kept while the list repaints. */
+  const edits = {};
+  const draftOf = c => { const d = edits[c.id] || {}, amt = d.amt ?? String(+c.amount || 0), rp = d.pts ?? String(pts(+amt || 0, firmOfClaim(c))); return { amt, pts: rp, ref: d.ref ?? String(refPointsFor(rp)), force: !!d.force }; };
+  const highNote = (c, usd) => { const p = amountTooHigh(firmOfClaim(c), c.challenge, usd); return p ? `${fmtUSD(usd)} looks too high, maybe rupees. ${c.challenge} is ${fmtUSD(p.code)} with code AJFX. Check the receipt and correct the amount.` : ""; };
   const overdrawn = r => { const b = balOf(r.uid); return b.earned - b.spent < 0; };
   const codeOwner = code => code ? U.find(u => refCodeOf(u.uid) === code) || U.find(u => (u.codes || []).includes(String(code).toUpperCase())) || null : null;
   /* Who gets the 10% for this receipt: typed code, else link opened in the last 15 days, else whoever invited them under the old rules. */
@@ -87,17 +90,19 @@
     const pc = C.filter(c => c.status === "pending"), pr = R.filter(r => r.status === "pending");
     let h = "";
     if (tab === "claims") {
-      h = pc.length ? newest(pc).map(c => { const cr = creditFor(c), ref = cr && cr.u, rp = rightPoints(c), dup = sameOrder(c); return `
+      h = pc.length ? newest(pc).map(c => { const cr = creditFor(c), ref = cr && cr.u, rp = rightPoints(c), dup = sameOrder(c), done = dup.find(x => x.status === "approved"), d = draftOf(c), high = highNote(c, +d.amt || 0); return `
         <div class="arow" data-id="${esc(c.id)}">
           <div class="who"><b class="mlink" data-uid="${esc(c.uid)}">${esc(c.name)}</b><small>${esc(c.email)}</small><small>${fmtDate(c.created)}</small></div>
-          <div class="what"><b>${esc((firmOfClaim(c) || {}).name || c.firmName || c.firm)}</b><small>${esc(c.challenge)}</small><small>Order #${esc(c.order)} · paid ${fmtUSD(c.amount)}</small>${c.instagram ? `<small>IG ${esc(c.instagram)}</small>` : ""}
+          <div class="what"><b>${esc((firmOfClaim(c) || {}).name || c.firmName || c.firm)}</b><small>${esc(c.challenge)}</small><small>Order #${esc(String(c.order).replace(/^#+/, ""))} · member entered ${fmtUSD(c.amount)}</small>${c.instagram ? `<small>IG ${esc(c.instagram)}</small>` : ""}
             ${(+c.estPoints || 0) > rp ? `<small class="warn">⚠ The form asked for ${(+c.estPoints).toLocaleString("en-IN")} points. ${fmtUSD(c.amount)} is worth ${rp.toLocaleString("en-IN")}.</small>` : ""}
-            ${dup.length ? `<small class="warn">⚠ Order #${esc(c.order)} was already sent by ${esc([...new Set(dup.map(x => x.name || x.email))].join(", "))}</small>` : ""}</div>
+            <small class="warn amt-note"${high ? "" : " hidden"}>⚠ <span>${esc(high)}</span></small>
+            ${dup.length ? `<small class="warn">⚠ Order #${esc(String(c.order).replace(/^#+/, ""))} was already ${done ? "approved for" : "sent by"} ${esc([...new Set((done ? [done] : dup).map(x => x.name || x.email))].join(", "))}${done ? ` on ${fmtDate(done.reviewed || done.created)} (${fmtUSD(done.amount)}, ${done.points} pts). Reject this one.` : ". Approve only one of them."}</small>` : ""}</div>
           <button class="btn ghost sm view-rc">View receipt</button>
-          <div class="act"><label>Points<input type="number" min="0" step="1" class="pts-in" value="${rp}"></label>
-            ${ref ? `<label title="10% of this member's points, for the member who referred them">Referrer<input type="number" min="0" step="1" class="pts-in ref-in" value="${refPointsFor(rp)}"></label>` : ""}
-            <button class="btn sm ok-c">Approve</button><button class="btn ghost sm no-c">Reject</button></div>
-          ${ref ? `<div class="ref-note">${cr.how} <b>${esc(ref.name)}</b> (${esc(ref.email)}) · they get 10% of the points (<span class="ref-calc">${refPointsFor(rp)}</span> pts) when you approve</div>` : ""}
+          <div class="act"><label title="Correct this if the member typed it wrong">Paid $<input type="number" min="0.01" step="0.01" class="pts-in amt-in" value="${esc(d.amt)}"></label><label>Points<input type="number" min="0" step="1" class="pts-in" value="${esc(d.pts)}"></label>
+            ${ref ? `<label title="10% of this member's points, for the member who referred them">Referrer<input type="number" min="0" step="1" class="pts-in ref-in" value="${esc(d.ref)}"></label>` : ""}
+            ${done && !d.force ? `<button class="btn sm" disabled title="This order is already approved">Already approved</button>` : `<button class="btn sm ok-c">Approve</button>`}<button class="btn ghost sm no-c">Reject</button></div>
+          ${done && !d.force ? `<div class="dup-note">Bought two accounts in one order, or is it a different order? <button type="button" class="linkbtn force-c">Unlock approval</button></div>` : ""}
+          ${ref ? `<div class="ref-note">${cr.how} <b>${esc(ref.name)}</b> (${esc(ref.email)}) · they get 10% of the points (<span class="ref-calc">${esc(d.ref)}</span> pts) when you approve</div>` : ""}
         </div>`; }).join("") : `<div class="empty"><b>All caught up</b><span>No receipts waiting.</span></div>`;
     } else if (tab === "reds") {
       h = pr.length ? newest(pr).map(r => { const b = balOf(r.uid), over = overdrawn(r); return `
@@ -455,9 +460,15 @@
 
   /* ---------- clicks ---------- */
   $("adBody").addEventListener("input", e => {
-    if (!e.target.classList.contains("pts-in") || e.target.classList.contains("ref-in")) return;
-    const row = e.target.closest(".arow"), ri = row.querySelector(".ref-in"), rc = row.querySelector(".ref-calc");
-    if (ri) { ri.value = refPointsFor(e.target.value); if (rc) rc.textContent = ri.value; }
+    if (!e.target.classList.contains("pts-in")) return;
+    const row = e.target.closest(".arow"), c = C.find(x => x.id === row.dataset.id); if (!c) return;
+    const t = e.target, k = t.classList.contains("amt-in") ? "amt" : t.classList.contains("ref-in") ? "ref" : "pts", ed = edits[c.id] ||= {};
+    ed[k] = t.value; if (k !== "ref") delete ed.ref; if (k === "amt") delete ed.pts; // a new amount works the points out again
+    const d = draftOf(c), pi = row.querySelector(".pts-in:not(.amt-in):not(.ref-in)"), ri = row.querySelector(".ref-in"), rc = row.querySelector(".ref-calc"), note = row.querySelector(".amt-note"), high = highNote(c, +d.amt || 0);
+    if (k === "amt") pi.value = d.pts;
+    if (ri && k !== "ref") ri.value = d.ref;
+    if (rc) rc.textContent = d.ref;
+    note.hidden = !high; note.querySelector("span").textContent = high;
   });
   $("adBody").addEventListener("click", async e => {
     const ml = e.target.closest(".mlink"); if (ml) return openMember(ml.dataset.uid);
@@ -483,11 +494,19 @@
       return;
     }
     if (e.target.classList.contains("ok-c")) {
-      const p = Math.max(0, Math.floor(+row.querySelector(".pts-in").value || 0)), c = C.find(x => x.id === id), ref = (creditFor(c) || {}).u, ri = row.querySelector(".ref-in");
+      const c = C.find(x => x.id === id), d = draftOf(c), p = Math.max(0, Math.floor(+d.pts || 0)), amount = Math.round((+d.amt || 0) * 100) / 100;
+      if (!(amount > 0 && amount < 20000)) return alert("Enter the amount paid in dollars, like 7.92.");
+      const done = sameOrder(c).find(x => x.status === "approved");
+      if (done && !d.force) { alert(`Order #${String(c.order).replace(/^#+/, "")} is already approved for ${done.name || done.email}. Reject this one.`); return paintBody(); }
+      const high = highNote(c, amount); if (high && !confirm(`⚠ ${high}\n\nApprove it with ${fmtUSD(amount)} anyway?`)) return;
+      const ref = (creditFor(c) || {}).u, ri = row.querySelector(".ref-in");
       const rp = ri ? Math.max(0, Math.floor(+ri.value || 0)) : 0;
-      const credit = ref && rp ? { uid: ref.uid, fromUid: c.uid, fromName: String(c.name || "").split(" ")[0].slice(0, 30), firm: c.firm, firmName: c.firmName || c.firm, challenge: c.challenge, amount: c.amount, points: rp } : null;
-      return act(() => AJ.setClaim(id, { status: "approved", points: p }, credit), e.target);
+      const credit = ref && rp ? { uid: ref.uid, fromUid: c.uid, fromName: String(c.name || "").split(" ")[0].slice(0, 30), firm: c.firm, firmName: c.firmName || c.firm, challenge: c.challenge, amount, points: rp } : null;
+      return act(() => AJ.setClaim(id, { status: "approved", points: p, amount }, credit), e.target);
     }
+    if (e.target.classList.contains("force-c")) { const c = C.find(x => x.id === id);
+      if (!confirm(`Order #${String(c.order).replace(/^#+/, "")} was already approved.\n\nApproving it again adds another purchase, another giveaway entry and another spin. Only unlock it if this really is a second account.`)) return;
+      (edits[id] ||= {}).force = true; return paintBody(); }
     if (e.target.classList.contains("no-c")) { const n = prompt("Reason (the member will see this):", "Receipt couldn't be verified"); if (n === null) return; return act(() => AJ.setClaim(id, { status: "rejected", points: 0, note: n }), e.target); }
     if (e.target.classList.contains("ok-r")) { const rq = R.find(x => x.id === id);
       if (rq && overdrawn(rq) && !confirm(`⚠ STOP: ${rq.name || rq.email} has not earned enough points for this payout. Don't send money unless you're sure.\n\nMark it as paid anyway?`)) return;

@@ -57,6 +57,9 @@ function cleanPhone(v) {
 }
 
 /* Members' own coupon codes. The same checks are in firestore.rules (codeOk). */
+/* The same order number written differently (#89809, 89809 ) counts as the same order. */
+const orderKey = c => String((c && c.order) || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+const sameOrderAs = (c, list) => orderKey(c).length > 2 ? list.filter(x => x.id !== c.id && x.status !== "rejected" && x.firm === c.firm && orderKey(x) === orderKey(c)) : [];
 const cleanCode = c => String(c || "").replace(/\s+/g, "").toUpperCase();
 const RESERVED_CODES = ["ADMIN", "SUPPORT", "OFFICIAL", "OWNER", "ANURAG", "ANURAGJAT", "ANURAGLIVE", "ANURAGXLIVE", "FUNDEDNEXT", "FUNDINGPIPS", "FTM", "FTMPERPS", "BLUEGUARDIAN", "NEXTLEVELFUNDED", "NEXTLEVEL", "EARN2TRADE"];
 function checkCode(c, isAdmin) {
@@ -259,6 +262,7 @@ const AJ = (() => {
       async saveGiveaway(d, gid) { const s = S(); if (gid) Object.assign(s.gives.find(g => g.id === gid), d); else s.gives.push({ ...d, id: id(), winners: [], created: Date.now() }); save(s); },
       async setGiveaway(gid, patch) { const s = S(); Object.assign(s.gives.find(g => g.id === gid), patch); save(s); },
       async deleteGiveaway(gid) { const s = S(); s.gives = s.gives.filter(g => g.id !== gid); save(s); },
+      async myClaims() { return S().claims.filter(c => c.uid === user?.uid); },
       async submitClaim(d) {
         const s = S(), { receipt, ...rest } = d, cid = id();
         s.rcpt[cid] = receipt;
@@ -434,6 +438,7 @@ const AJ = (() => {
           return [...codes, code];
         });
       }),
+      myClaims: wrap(async () => rows(await db.collection("claims").where("uid", "==", user.uid).get())),
       submitClaim: wrap(async d => {
         const { receipt, ...rest } = d, ref = db.collection("claims").doc(), b = db.batch();
         b.set(ref, { ...rest, hasReceipt: true, uid: user.uid, email: user.email, name: user.name, status: "pending", points: 0, created: FV.serverTimestamp() });
@@ -520,7 +525,11 @@ const AJ = (() => {
     reset: e => impl.reset(e), signOut: () => impl.signOut(), isAdmin: () => impl.isAdmin(),
     watchMine: cb => impl.watchMine(cb), watchAll: cb => impl.watchAll(cb),
     refFor, myCodes: async () => (await impl.profile()).codes || [], setCode: async c => impl.setCode(checkCode(c, await impl.isAdmin())),
-    submitClaim: d => impl.submitClaim(d), getReceipt: i => impl.getReceipt(i), bioEvents: since => impl.bioEvents(since), redeem: d => impl.redeem(d),
+    submitClaim: async d => { // one receipt per order: a rejected one can be sent again
+      const old = sameOrderAs(d, await impl.myClaims())[0];
+      if (old) throw new Error(`You already sent order #${String(d.order).trim().replace(/^#+/, "")}. ${old.status === "approved" ? "It's approved, so there's nothing more to do." : "We're checking it now, so there's no need to send it again."} Bought more than one account in this order, or made a mistake? Tell us in the support chat.`);
+      return impl.submitClaim(d);
+    }, getReceipt: i => impl.getReceipt(i), bioEvents: since => impl.bioEvents(since), redeem: d => impl.redeem(d),
     setClaim: (i, p, c) => impl.setClaim(i, p, c),
     watchGiveaways: cb => { let stop = null, dead = false; ready.then(() => { if (!dead) try { stop = impl.watchGiveaways(cb); } catch (e) { cb([]); } }); return () => { dead = true; stop && stop(); }; },
     adjust: (uid, pts, why) => { const p = Math.trunc(+pts); if (!p || Math.abs(p) > 10000000) return Promise.reject(new Error("Enter a number of points (use minus to remove).")); if (String(why || "").trim().length < 2) return Promise.reject(new Error("Add a short reason. The member sees it.")); return impl.adjust(uid, p, String(why).trim().slice(0, 140)); },
