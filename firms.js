@@ -355,7 +355,7 @@ const FIRMS = [
         rules: [["Profit target","6% → 6%"],["Daily drawdown","3% trailing"],["Max drawdown","6% static"],["Min days","None"],["Max risk","1% per trade when funded"],["Consistency","None"],["Profit split","100%"],["Payouts","On-demand after 10 trades, capped by size"],["Fee refund","With 3rd reward"]],
         sizes: [[50,98],[100,198],[200,398],[400,798],[500,998]] },
       { type: "Instant Flex", note: "No evaluation · most popular",
-        rules: [["Profit target","None"],["Daily drawdown","3% trailing"],["Max drawdown","4% static"],["Min trades","10"],["Max risk","1% per trade"],["Consistency","15%"],["Profit split","100%"],["Payouts","On-demand, daily cap by size"]],
+        rules: [["Profit target","None"],["Daily drawdown","3% trailing"],["Max drawdown","4% static"],["Min trades","10"],["Max risk","1% per trade"],["Consistency","15%"],["Profit split","100%"],["Payouts","On-demand after 10 trades, capped by size"]],
         sizes: [[10,19.80],[50,98],[100,194],[200,374],[400,734],[500,894]] },
       { type: "Instant Crown", note: "No evaluation, no consistency rule",
         rules: [["Profit target","None"],["Daily drawdown","2% trailing"],["Max drawdown","4% static"],["Min trades","10"],["Max risk","1% per trade"],["Consistency","None"],["Profit split","80% (100% with add-on)"],["Payouts","Every 14 days (on-demand with add-on)"],["Inactivity","21 days"]],
