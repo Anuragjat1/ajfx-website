@@ -21,7 +21,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <!-- /seo -->
 <meta name="theme-color" content="#050507">
-<link rel="stylesheet" href="styles.css?v=89">
+<link rel="stylesheet" href="styles.css?v=90">
 <script id="themeBoot">(function(){var q=new URLSearchParams(location.search).get("theme"),t=q==="off"?"":(["emerald","violet","sunset"].indexOf(q)>-1?q:(localStorage.getItem("ajfx_theme_preview")||"violet"));if(t)document.documentElement.dataset.theme=t;})();</script>
 </head>
 <body class="tf acct-page dashboard-page">
@@ -54,7 +54,7 @@
   <div id="demoNote"></div>
   <div class="dash-app">
     <aside class="dash-side glass">
-      <div class="ds-user"><span class="acct-dot ds-dot" id="sbDot">A</span><div><b id="sbName">Trader</b><small><span id="sbPts">0</span> points</small></div></div>
+      <a class="ds-user" href="#profile" title="Edit your profile"><span id="sbDot"><span class="acct-dot ds-dot">A</span></span><div><b id="sbName">Trader</b><small><span id="sbPts">0</span> points</small></div></a>
       <nav class="ds-nav" id="dsNav">
         <a href="#overview" data-go="overview"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 13h8V3H3zM13 21h8V11h-8zM3 21h8v-6H3zM13 3v6h8V3z"/></svg><span>Overview</span></a>
         <a href="#accounts" data-go="accounts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18"/></svg><span>My accounts</span></a>
@@ -63,6 +63,7 @@
         <a href="#certificates" data-go="certificates"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="9" r="6"/><path d="M8.5 14L7 22l5-3 5 3-1.5-8"/></svg><span>Certificates</span><em id="certCount">0</em></a>
         <a href="#wall" data-go="wall"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/></svg><span>Prop firm payouts</span><em id="ppCount">0</em></a>
         <a href="#refer" data-go="refer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0M19 8v6M16 11h6"/></svg><span>Refer &amp; earn</span></a>
+        <a href="#profile" data-go="profile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><span>Profile</span></a>
       </nav>
       <div class="ds-foot"><a class="btn sm full" href="rewards.html#submit">+ Submit a receipt</a></div>
     </aside>
@@ -70,10 +71,11 @@
   <section class="dash-head">
     <div>
       <span class="mono-pill"><i class="live-dot"></i>Live</span>
-      <h1 class="dash-h"><span data-v="overview">Hi, <span id="uName">trader</span></span><span data-v="accounts">My accounts</span><span data-v="points">Points</span><span data-v="payouts">Payouts</span><span data-v="certificates">Certificates</span><span data-v="wall">Prop firm payouts</span><span data-v="refer">Refer &amp; earn</span></h1>
-      <p class="sub"><span data-v="overview" id="uEmail"></span><span data-v="accounts">Every challenge you bought with code AJFX.</span><span data-v="points">Your balance and where every point came from. 1 point = ₹1.</span><span data-v="payouts">Cash out your points by UPI, bank transfer or USDT.</span><span data-v="certificates">A certificate for every payout we send you. Download and share your win.</span><span data-v="wall">Your verified wall of wins: payouts from prop firms, checked by AJFX.</span><span data-v="refer">Share your code or link and get 10% of your friends' points.</span></p>
+      <h1 class="dash-h"><span data-v="overview">Hi, <span id="uName">trader</span></span><span data-v="accounts">My accounts</span><span data-v="points">Points</span><span data-v="payouts">Payouts</span><span data-v="certificates">Certificates</span><span data-v="wall">Prop firm payouts</span><span data-v="refer">Refer &amp; earn</span><span data-v="profile">Profile</span></h1>
+      <p class="sub"><span data-v="overview" id="uEmail"></span><span data-v="accounts">Every challenge you bought with code AJFX.</span><span data-v="points">Your balance and where every point came from. 1 point = ₹1.</span><span data-v="payouts">Cash out your points by UPI, bank transfer or USDT.</span><span data-v="certificates">A certificate for every payout we send you. Download and share your win.</span><span data-v="wall">Your verified wall of wins: payouts from prop firms, checked by AJFX.</span><span data-v="refer">Share your code or link and get 10% of your friends' points.</span><span data-v="profile">Your picture and personal details.</span></p>
     </div>
     <div class="dash-actions">
+      <a class="btn ghost sm" href="#profile" data-v="overview">Edit profile</a>
       <a class="btn ghost sm" href="rewards.html#submit">Submit a receipt</a>
       <a class="btn sm" href="admin.html" id="adminBtn" hidden>Admin panel</a>
       <button class="btn ghost sm" id="outBtn">Log out</button>
@@ -219,18 +221,57 @@
       <p class="fine">Example: a friend earns 5,000 points → you get <b id="refEx">500</b> points (₹500).</p>
     </div>
   </section>
+  <section class="prof-sec" data-v="profile">
+    <form class="pf-form pf-wait" id="pfForm" novalidate>
+      <div class="glass pf-pic">
+        <div id="pfFace"></div>
+        <div class="pf-btns"><button class="btn sm" type="button" id="pfPick">Add a picture</button><button class="btn ghost sm" type="button" id="pfRemove" hidden>Remove</button></div>
+        <input type="file" id="pfFile" accept="image/jpeg,image/png,image/webp,image/*" hidden>
+        <div class="pf-opt"><span class="pf-lbl">Frame</span><div class="pf-sw" id="pfFrames"></div></div>
+        <div class="pf-opt" id="pfColorBox"><span class="pf-lbl">Background colour</span><div class="pf-sw" id="pfColors"></div></div>
+      </div>
+      <div class="glass pf-det">
+        <h2 class="card-h">Your details</h2>
+        <p class="sub sm">Only you and the AJFX team can see these. Everything except your name is optional.</p>
+        <div class="pf-grid">
+          <div class="fld"><label for="pfName">Name</label><input id="pfName" maxlength="60" autocomplete="name"></div>
+          <div class="fld"><label for="pfEmail">Email (can't be changed)</label><input id="pfEmail" readonly tabindex="-1"></div>
+          <div class="fld"><label for="pfPhone">Phone</label><input id="pfPhone" type="tel" maxlength="24" autocomplete="tel" placeholder="98765 43210"></div>
+          <div class="fld"><label for="pfInstagram">Instagram</label><input id="pfInstagram" maxlength="120" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="username"></div>
+          <div class="fld"><label for="pfTelegram">Telegram</label><input id="pfTelegram" maxlength="120" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="username"></div>
+          <div class="fld"><label for="pfCountry">Country</label><input id="pfCountry" maxlength="60" autocomplete="country-name" placeholder="India"></div>
+          <div class="fld full"><label for="pfAddress">Address</label><input id="pfAddress" maxlength="160" autocomplete="street-address" placeholder="House number, street, area"></div>
+          <div class="fld"><label for="pfCity">City</label><input id="pfCity" maxlength="60" autocomplete="address-level2"></div>
+          <div class="fld"><label for="pfState">State</label><input id="pfState" maxlength="60" autocomplete="address-level1"></div>
+          <div class="fld"><label for="pfPin">PIN code</label><input id="pfPin" maxlength="12" autocomplete="postal-code"></div>
+          <div class="fld full"><label for="pfAbout">About you <em id="pfAboutN">0/200</em></label><textarea id="pfAbout" rows="3" maxlength="200" placeholder="What do you trade?"></textarea></div>
+        </div>
+        <p class="fine">A new name is used from now on. Certificates and payouts you already have keep the old name.</p>
+        <div class="pf-go"><button class="btn" type="submit" id="pfSave" disabled>Save changes</button><p class="formmsg" id="pfMsg" role="status"></p></div>
+      </div>
+    </form>
+  </section>
     </main>
+  </div>
+</div>
+<div class="pf-crop" id="pfCrop" hidden role="dialog" aria-modal="true" aria-label="Adjust your picture">
+  <div class="glass pf-crop-in">
+    <h3>Adjust your picture</h3>
+    <div class="pf-stage"><canvas id="pfCanvas" tabindex="0" aria-label="Drag to move the picture"></canvas><i></i></div>
+    <div class="pf-tools"><label for="pfZoom">Zoom</label><input type="range" id="pfZoom" min="1" max="4" step="0.01" value="1"><button class="btn ghost sm" type="button" id="pfTurn">Rotate</button></div>
+    <div class="pf-crop-go"><button class="btn ghost" type="button" id="pfCancel">Cancel</button><button class="btn" type="button" id="pfUse">Use this picture</button></div>
   </div>
 </div>
 
 <footer class="tfoot" id="siteFooter"></footer>
 
 <div class="toast" id="toast">Code <b>AJFX</b> copied ✓</div>
-<script src="firebase-config.js?v=89"></script>
-<script src="auth.js?v=89"></script>
-<script src="support.js?v=89"></script>
-<script src="firms.js?v=89"></script>
-<script src="cert.js?v=89"></script>
+<script src="firebase-config.js?v=90"></script>
+<script src="auth.js?v=90"></script>
+<script src="support.js?v=90"></script>
+<script src="firms.js?v=90"></script>
+<script src="cert.js?v=90"></script>
+<script src="profile.js?v=90"></script>
 <script>
   buildNav(); buildFooter(); initFx();
   document.getElementById("demoNote").innerHTML = demoBanner();
@@ -261,7 +302,7 @@
 
   // count-up so new points feel live
   function bump(el, to, fmt = n => n.toLocaleString("en-IN")) {
-    const from = +el.dataset.v || 0; el.dataset.v = to;
+    const from = +el.dataset.num || 0; el.dataset.num = to; // not data-v: that one is for switching pages
     if (from === to) { el.textContent = fmt(to); return; }
     const t0 = performance.now(), d = 700;
     (function step(t) { const k = Math.min(1, (t - t0) / d); el.textContent = fmt(Math.round(from + (to - from) * (1 - Math.pow(1 - k, 3)))); if (k < 1) requestAnimationFrame(step); })(t0);
@@ -521,7 +562,7 @@
     $("vfBox").hidden = !list.length;
     if (list.length && AJ.user) {
       const url = location.origin + "/verified.html?u=" + AJ.user.uid; $("vfUrl").value = url; $("vfOpen").href = url;
-      const d = allTimeFor(AJ.user.name, AJ.user.uid, list), key = JSON.stringify(d);
+      const d = allTimeFor(list[0].name || AJ.user.name, AJ.user.uid, list), key = JSON.stringify(d);
       if (key !== vfKey) { vfKey = key; allTimeImage(d, 0.8).then(src => { if (vfKey === key) $("vfImg").src = src; }); }
       $("vfDl").onclick = () => downloadAllTime(d);
     }
@@ -540,14 +581,15 @@
     const v = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "overview";
     document.querySelectorAll(".dash-main [data-v]").forEach(el => el.classList.toggle("v-off", !el.dataset.v.split(" ").includes(v)));
     document.querySelectorAll("#dsNav [data-go]").forEach(a => a.classList.toggle("on", a.dataset.go === v));
-    document.querySelector(`#dsNav [data-go="${v}"]`)?.scrollIntoView({ block: "nearest", inline: "center" });
+    { const n = $("dsNav"), a = n.querySelector(`[data-go="${v}"]`); n.scrollLeft += a.getBoundingClientRect().left - n.getBoundingClientRect().left - (n.clientWidth - a.offsetWidth) / 2; } // moves only the menu, never the page
     if (v === "certificates") { certKey = ""; paintCerts(); }
   }
   addEventListener("hashchange", () => { showView(); scrollTo({ top: 0 }); });
-  showView();
+  showView(); document.fonts?.ready.then(showView); // again once the font is in, when the menu has its final width
 
   requireLogin().then(u => {
-    $("uName").textContent = u.name; $("uEmail").textContent = u.email; $("sbName").textContent = u.name; $("sbDot").textContent = (u.name || "?")[0].toUpperCase();
+    const who = p => { $("uName").textContent = $("sbName").textContent = p.name; $("sbDot").innerHTML = avatarHtml(p, "acct-dot ds-dot"); };
+    $("uEmail").textContent = u.email; who(u); ProfilePage.start(u, who);
     setupRefer(u); loadCodes(u);
     me = u;
     stop = AJ.watchMine((c, r, f, j) => { claims = c; reds = r; refs = f || []; adjs = j || []; paint(); paintGives(); paintCerts(); });

@@ -77,6 +77,29 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": 
 const cleanData = (v, kinds) => { if (typeof v !== "string") return ""; const m = new RegExp("^data:(" + kinds + ");base64,").exec(v); return m && v.length > m[0].length && !/[^A-Za-z0-9+/=]/.test(v.slice(m[0].length)) ? v : ""; };
 const safeImg = v => cleanData(v, "image/(?:jpeg|png|webp)");
 const safePdf = v => cleanData(v, "application/pdf");
+/* Profile: what a member can change. The limits are also in firestore.rules (profileOk). */
+const AV_COLORS = ["violet", "ocean", "emerald", "sunset", "rose", "graphite"], AV_FRAMES = ["none", "white", "violet", "gold", "emerald", "ice", "rose"];
+const PROFILE_KEYS = ["name", "phone", "photo", "avColor", "avFrame", "address", "city", "state", "pin", "country", "instagram", "telegram", "about"];
+const PHOTO_MAX = 40000; // characters, about 30 KB
+/* Round profile picture, or the first letter of the name on the member's colour. */
+function avatarHtml(u, cls = "", tag = "span") {
+  u = u || {}; const img = safeImg(u.photo), c = AV_COLORS.includes(u.avColor) ? " avc-" + u.avColor : "", f = AV_FRAMES.includes(u.avFrame) && u.avFrame !== "none" ? " avf-" + u.avFrame : "";
+  return `<${tag} class="avt ${cls}${c}${f}">${img ? `<img src="${img}" alt="">` : esc([...String(u.name || "?")][0].toUpperCase())}</${tag}>`;
+}
+function cleanProfile(d) {
+  const t = (k, max, label) => { const v = String(d[k] || "").replace(/\s+/g, " ").trim(); if (v.length > max) throw new Error(`${label} is too long (${max} characters at most).`); if (/[<>]/.test(v)) throw new Error(`${label} can't contain < or >.`); return v; };
+  const o = { name: t("name", 60, "Your name"), phone: cleanPhone(d.phone), address: t("address", 160, "Your address"), city: t("city", 60, "City"), state: t("state", 60, "State"), pin: t("pin", 12, "PIN code"),
+    country: t("country", 60, "Country"), about: t("about", 200, "About you"),
+    instagram: t("instagram", 120, "Instagram").replace(/^(https?:\/\/)?(www\.)?instagram\.com\//i, "").replace(/^@/, "").replace(/[/?].*$/, ""),
+    telegram: t("telegram", 120, "Telegram").replace(/^(https?:\/\/)?(www\.)?(t\.me|telegram\.me)\//i, "").replace(/^@/, "").replace(/[/?].*$/, ""),
+    avColor: AV_COLORS.includes(d.avColor) ? d.avColor : "violet", avFrame: AV_FRAMES.includes(d.avFrame) ? d.avFrame : "none", photo: d.photo ? safeImg(d.photo) : "" };
+  if (o.name.length < 2) throw new Error("Please enter your name.");
+  if (o.pin && !/^[A-Za-z0-9 \-]{3,12}$/.test(o.pin)) throw new Error("That PIN code doesn't look right.");
+  if (o.instagram && !/^[A-Za-z0-9._]{1,30}$/.test(o.instagram)) throw new Error("That Instagram username doesn't look right (example: anuragxlive_).");
+  if (o.telegram && !/^[A-Za-z0-9_]{4,32}$/.test(o.telegram)) throw new Error("That Telegram username doesn't look right.");
+  if ((d.photo && !o.photo) || o.photo.length > PHOTO_MAX) throw new Error("That picture couldn't be used. Please choose it again.");
+  return o;
+}
 function openImage(src, title) {
   const w = window.open(""); if (!w) return;
   const d = w.document, im = d.createElement("img"), ok = safeImg(src);
@@ -92,10 +115,16 @@ const AJ = (() => {
   const userCbs = [];
   let auth, db, FV;
 
+  /* The member's picture is remembered on this device, so the menu can show it on every page without loading the profile each time. */
+  const FACE = "ajfx_face";
+  function applyFace(p) { if (!user) return; const f = { photo: safeImg(p.photo), avColor: p.avColor || "", avFrame: p.avFrame || "" }; Object.assign(user, f); try { localStorage.setItem(FACE, JSON.stringify({ uid: user.uid, t: Date.now(), ...f })); } catch {} paintNav(); }
   function setUser(u) {
     user = u; known = true;
+    let f = null; try { f = JSON.parse(localStorage.getItem(FACE) || "null"); } catch {}
+    if (!u) localStorage.removeItem(FACE); else if (f && f.uid === u.uid) Object.assign(u, { photo: f.photo, avColor: f.avColor, avFrame: f.avFrame }); else f = null;
     userCbs.forEach(cb => cb(u));
     paintNav();
+    if (u && !(f && Date.now() - f.t < 864e5)) impl.profile().then(p => { if (user === u) applyFace(p); }).catch(() => {});
   }
   function onUser(cb) { userCbs.push(cb); if (known) cb(user); }
   const whenUser = () => new Promise(r => onUser(function f(u) { r(u); }));
@@ -112,7 +141,7 @@ const AJ = (() => {
     }
     a.href = user ? "dashboard.html" : "login.html";
     a.innerHTML = user
-      ? `<span class="acct-dot">${esc((user.name || "?")[0].toUpperCase())}</span>Dashboard`
+      ? `${avatarHtml(user, "acct-dot")}Dashboard`
       : `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Log in`;
   }
 
@@ -202,7 +231,7 @@ const AJ = (() => {
     const save = s => { localStorage.setItem(KEY, JSON.stringify(s)); dispatchEvent(new Event("ajfx-demo")); };
     const id = () => Math.random().toString(36).slice(2, 11);
     const hash = async t => { const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("ajfx:" + t)); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, "0")).join(""); };
-    const pub = u => u && { uid: u.uid, email: u.email, name: u.name, referredBy: u.referredBy || null, codes: u.codes || [], phone: u.phone || "", joined: u.joined || null };
+    const pub = u => u && { uid: u.uid, email: u.email, name: u.name, referredBy: u.referredBy || null, codes: u.codes || [], joined: u.joined || null, ...Object.fromEntries(PROFILE_KEYS.slice(1).map(k => [k, u[k] || ""])) };
     const subs = fn => { const h = () => fn(); addEventListener("ajfx-demo", h); addEventListener("storage", h); h(); return () => { removeEventListener("ajfx-demo", h); removeEventListener("storage", h); }; };
 
     return {
@@ -237,6 +266,7 @@ const AJ = (() => {
       },
       async profile() { return Object.values(S().users).find(u => u.uid === user.uid) || {}; },
       async savePhone(phone) { const s = S(); Object.values(s.users).find(u => u.uid === user.uid).phone = phone; save(s); },
+      async saveProfile(d) { const s = S(); Object.assign(Object.values(s.users).find(u => u.uid === user.uid), d); save(s); },
       async codeExists(code) { return Object.values(S().users).some(u => (u.codes || []).includes(code)); },
       async setCode(code) {
         const s = S(), u = Object.values(s.users).find(x => x.uid === user.uid), codes = u.codes || [];
@@ -354,7 +384,9 @@ const AJ = (() => {
         notify("welcome", c.user.uid);
       }),
       signIn: wrap(async (email, pw) => { await auth.signInWithEmailAndPassword(email.trim(), pw); }),
-      google: wrap(async () => { const c = await auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()), isNew = !!(c.additionalUserInfo && c.additionalUserInfo.isNewUser); await saveProfile(c.user, isNew); if (isNew) notify("welcome", c.user.uid); }),
+      google: wrap(async () => { const c = await auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()), isNew = !!(c.additionalUserInfo && c.additionalUserInfo.isNewUser);
+        // an existing member keeps the name they chose in their profile
+        if (isNew || !(await db.collection("users").doc(c.user.uid).get()).exists) await saveProfile(c.user, isNew); if (isNew) notify("welcome", c.user.uid); }),
       reset: wrap(async email => { await auth.sendPasswordResetEmail(email.trim()); }),
       signOut: wrap(async () => { await auth.signOut(); }),
       async isAdmin() { await whenUser(); return admin; },
@@ -384,6 +416,12 @@ const AJ = (() => {
       deleteGiveaway: wrap(async gid => { await db.collection("giveaways").doc(gid).delete(); }),
       profile: wrap(async () => { const d = await db.collection("users").doc(user.uid).get(); return d.exists ? d.data() : {}; }),
       savePhone: wrap(async phone => { const r = db.collection("users").doc(user.uid); if ((await r.get()).exists) await r.update({ phone }); else if (phone) await saveProfile(auth.currentUser, false, phone); }),
+      saveProfile: wrap(async d => {
+        const u = auth.currentUser, r = db.collection("users").doc(u.uid);
+        if (!(await r.get()).exists) await saveProfile(u, false);
+        await r.update({ ...d, email: u.email });
+        if (u.displayName !== d.name) await u.updateProfile({ displayName: d.name });
+      }),
       codeExists: wrap(async code => (await db.collection("codes").doc(code).get()).exists),
       setCode: wrap(async code => {
         const mine = db.collection("users").doc(user.uid), doc = db.collection("codes").doc(code);
@@ -476,7 +514,9 @@ const AJ = (() => {
   return {
     LIVE, ready, onUser, whenUser, totals, packReceipt, paintNav, gwState, gwEntries, checkGiveaway, shortName,
     get user() { return user; },
-    signUp: async (name, email, pw, phone) => impl.signUp(name, email, pw, cleanPhone(phone)), myPhone: async () => (await impl.profile()).phone || "", savePhone: async v => impl.savePhone(cleanPhone(v)), signIn: (...a) => impl.signIn(...a), google: () => impl.google(),
+    signUp: async (name, email, pw, phone) => impl.signUp(name, email, pw, cleanPhone(phone)), myPhone: async () => (await impl.profile()).phone || "", savePhone: async v => impl.savePhone(cleanPhone(v)),
+    myProfile: async () => { const p = await impl.profile(); applyFace(p); return p; },
+    saveProfile: async d => { const p = cleanProfile(d); await impl.saveProfile(p); user.name = p.name; applyFace(p); return p; }, signIn: (...a) => impl.signIn(...a), google: () => impl.google(),
     reset: e => impl.reset(e), signOut: () => impl.signOut(), isAdmin: () => impl.isAdmin(),
     watchMine: cb => impl.watchMine(cb), watchAll: cb => impl.watchAll(cb),
     refFor, myCodes: async () => (await impl.profile()).codes || [], setCode: async c => impl.setCode(checkCode(c, await impl.isAdmin())),

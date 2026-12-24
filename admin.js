@@ -115,7 +115,7 @@
       const key = { new: m => m.seen || 0, pts: m => m.b.available, acc: m => m.accounts, spent: m => m.spent }[sort];
       M.sort((a, b) => key(b) - key(a));
       h = M.length ? `<div class="tbl mtbl"><div class="tr th"><span>Member</span><span>Joined</span><span>Accounts</span><span>Points</span><span>Referrals</span><span></span></div>${M.map(m => `
-        <div class="tr"><span class="mwho"><i class="av">${esc((m.name || "?")[0].toUpperCase())}</i><span><b>${esc(m.name || "—")}</b><small>${esc(m.email || "")}</small></span></span>
+        <div class="tr"><span class="mwho">${avatarHtml(m, "av", "i")}<span><b>${esc(m.name || "—")}</b><small>${esc(m.email || "")}</small></span></span>
         <span>${m.seen ? fmtDate(m.seen) : "—"}</span>
         <span><b>${m.accounts}</b><small>${fmtUSD(m.spent)} spent</small></span>
         <span><b class="tpts">${m.b.available}</b><small>${m.b.earned} earned · ${m.b.spent} redeemed</small></span>
@@ -189,6 +189,11 @@
   }
 
   /* ---------- member panel ---------- */
+  function memberDetails(m) { // what the member filled in on their profile page
+    const adr = [m.address, m.city, m.state, m.pin, m.country].filter(Boolean).join(", "), link = (u, t) => `<a href="${u}${encodeURIComponent(t)}" target="_blank" rel="noopener">@${esc(t)}</a>`;
+    const L = [["Instagram", m.instagram && link("https://instagram.com/", m.instagram)], ["Telegram", m.telegram && link("https://t.me/", m.telegram)], ["Address", esc(adr)], ["About", esc(m.about)]].filter(x => x[1]);
+    return L.length ? `<div class="mb-det">${L.map(([k, v]) => `<div><small>${k}</small><span>${v}</span></div>`).join("")}</div>` : "";
+  }
   function paintMember() {
     const m = members().find(x => x.uid === openUid); if (!m) return;
     const acts = newest([].concat(
@@ -199,7 +204,8 @@
     ).map(x => ({ ...x, created: x.t })));
     const keep = $("mbPts") ? { p: $("mbPts").value, r: $("mbWhy").value } : { p: "", r: "" };
     $("mbView").innerHTML = `
-      <div class="mb-head"><i class="av big">${esc((m.name || "?")[0].toUpperCase())}</i><div><h3>${esc(m.name || "—")}</h3><small>${esc(m.email || "")}${m.phone ? " · " + esc(m.phone) : ""}${m.seen ? " · joined " + fmtDate(m.seen) : ""}${m.refBy ? " · referred by " + esc(m.refBy.name) : ""}</small></div></div>
+      <div class="mb-head">${avatarHtml(m, "av big", "i")}<div><h3>${esc(m.name || "—")}</h3><small>${esc(m.email || "")}${m.phone ? " · " + esc(m.phone) : ""}${m.seen ? " · joined " + fmtDate(m.seen) : ""}${m.refBy ? " · referred by " + esc(m.refBy.name) : ""}</small></div></div>
+      ${memberDetails(m)}
       <div class="mb-stats">
         <div><small>Available</small><b class="acc">${m.b.available}</b><small>${fmtINR(m.b.available * POINT_INR)}</small></div>
         <div><small>Earned</small><b>${m.b.earned}</b><small>${m.b.own} buys · ${m.b.ref} refs · ${m.b.bonus} bonus</small></div>

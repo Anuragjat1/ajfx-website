@@ -32,6 +32,17 @@ service cloud.firestore {
     function linkOk(d) { return (!('link' in d) || refText(d.link)) && (!('linkAt' in d) || d.linkAt is int); }
     // optional phone number, with its country code. Only the member and the admin can read it.
     function phoneOk(d) { return !('phone' in d) || d.phone == '' || (d.phone is string && d.phone.matches('^[+][1-9][0-9]{7,14}$')); }
+    // what members can fill in on their profile page (same limits as cleanProfile in auth.js). Only the member and the admin can read it.
+    function txt(d, k, n) { return !(k in d) || (d[k] is string && d[k].size() <= n && d[k].matches('^[^<>]*$')); }
+    function profileOk(d) {
+      return txt(d, 'address', 160) && txt(d, 'city', 60) && txt(d, 'state', 60) && txt(d, 'pin', 12) && txt(d, 'country', 60) && txt(d, 'about', 200)
+        && (!('instagram' in d) || (d.instagram is string && d.instagram.matches('^[A-Za-z0-9._]{0,30}$')))
+        && (!('telegram' in d) || (d.telegram is string && d.telegram.matches('^[A-Za-z0-9_]{0,32}$')))
+        && (!('avColor' in d) || d.avColor in ['violet', 'ocean', 'emerald', 'sunset', 'rose', 'graphite'])
+        && (!('avFrame' in d) || d.avFrame in ['none', 'white', 'violet', 'gold', 'emerald', 'ice', 'rose'])
+        // a small, complete picture and nothing else
+        && (!('photo' in d) || d.photo == '' || (str(d.photo, 20, 40000) && d.photo.matches('^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$')));
+    }
     function myCodes() { return exists(/databases/$(database)/documents/users/$(me())) ? get(/databases/$(database)/documents/users/$(me())).data.get('codes', []) : []; }
     // Who gets credit for a receipt: a code that exists, or a link. Never the member's own.
     function creditOk(d) {
@@ -66,7 +77,8 @@ service cloud.firestore {
         && (!('joined' in request.resource.data) || request.resource.data.joined == request.time)
         && (!('referredBy' in request.resource.data) || (str(request.resource.data.referredBy, 6, 12) && request.resource.data.referredBy != me()[0:8]));
       allow update: if signedIn() && me() == uid
-        && request.resource.data.keys().hasOnly(['name', 'email', 'referredBy', 'joined', 'link', 'linkAt', 'codes', 'phone']) && linkOk(request.resource.data) && phoneOk(request.resource.data)
+        && request.resource.data.keys().hasOnly(['name', 'email', 'referredBy', 'joined', 'link', 'linkAt', 'codes', 'phone', 'photo', 'avColor', 'avFrame', 'address', 'city', 'state', 'pin', 'country', 'instagram', 'telegram', 'about'])
+        && linkOk(request.resource.data) && phoneOk(request.resource.data) && profileOk(request.resource.data)
         && codesOk(resource.data.get('codes', []), request.resource.data.get('codes', []))
         && str(request.resource.data.name, 1, 80) && request.resource.data.email == myEmail()
         && request.resource.data.get('referredBy', null) == resource.data.get('referredBy', null)
