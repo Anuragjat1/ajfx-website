@@ -14,7 +14,7 @@ const NAMES = FIRMS.map(f => f.name), url = p => SITE + (p === "index.html" ? ""
 function head(html, p, title, desc, { index = true, data } = {}) {
   const b = ["<!-- seo -->", `<title>${att(title)}</title>`, `<meta name="description" content="${att(desc)}">`,
     ...(index ? [`<link rel="canonical" href="${url(p)}">`] : ['<meta name="robots" content="noindex">']),
-    '<link rel="icon" type="image/png" sizes="192x192" href="/images/favicon.png">', '<link rel="apple-touch-icon" href="/images/favicon.png">',
+    '<link rel="icon" href="/favicon.ico" sizes="48x48">', '<link rel="icon" type="image/png" sizes="192x192" href="/images/logo/icon-192.png">', '<link rel="apple-touch-icon" href="/images/logo/apple-180.png">', '<link rel="manifest" href="/site.webmanifest">',
     '<meta property="og:type" content="website">', '<meta property="og:site_name" content="AJFX">', `<meta property="og:title" content="${att(title)}">`, `<meta property="og:description" content="${att(desc)}">`,
     ...(index ? [`<meta property="og:url" content="${url(p)}">`] : []), `<meta property="og:image" content="${SITE}images/share.jpg">`, '<meta property="og:image:width" content="1200">', '<meta property="og:image:height" content="630">', '<meta name="twitter:card" content="summary_large_image">',
     ...(data ? [`<script type="application/ld+json">${JSON.stringify({ "@context": "https://schema.org", "@graph": data }).replace(/</g, "\\u003c")}</script>`] : []), "<!-- /seo -->"].join("\n");

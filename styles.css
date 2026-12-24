@@ -1922,3 +1922,20 @@ html[data-theme] .chip, html[data-theme] .link-rules, html[data-theme] .pop-tag,
 .sp-msgs::-webkit-scrollbar,.spa-list::-webkit-scrollbar,.sp-home::-webkit-scrollbar{width:6px}.sp-msgs::-webkit-scrollbar-thumb,.spa-list::-webkit-scrollbar-thumb,.sp-home::-webkit-scrollbar-thumb{background:rgba(255,255,255,.18);border-radius:6px}
 .sp-msgs::-webkit-scrollbar-button,.spa-list::-webkit-scrollbar-button{display:none}
 .sp-form textarea{scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.18) transparent}.sp-form textarea::-webkit-scrollbar-button{display:none}
+
+/* ---------- logo: pen-lettered AJ mark beside the name (files in images/logo) ---------- */
+html .topnav .brand, html .tf-brand .brand { display: inline-flex; align-items: center; color: #f4efe4; font-weight: 600 !important; letter-spacing: .14em !important; }
+html .topnav .brand { font-size: 19px; }
+html .tf-brand .brand { font-size: 25px; }
+html .topnav .brand span:not(.xmas-hat), html .tf-brand .brand span { color: #f4efe4; -webkit-text-fill-color: #f4efe4; }
+.topnav .brand::before, .tf-brand .brand::before { content: ""; flex: none; width: 46px; height: 42px; margin: -8px 11px -8px 0; background: url("images/logo/mark-light.svg") center / contain no-repeat; }
+.tf-brand .brand::before { width: 66px; height: 60px; margin: 0 15px 0 0; }
+.topnav .xmas-hat { left: 12px; top: -20px; width: 19px; }
+@media (max-width: 1130px) { /* phones and small windows: the mark alone, so the buttons have room */
+  html .topnav .brand { font-size: 0; letter-spacing: 0 !important; }
+  .topnav .brand::before { margin-right: 0; }
+}
+@media (min-width: 1301px) { /* all menu links show here: tighter gaps so they fit beside the name */
+  .topnav-in { gap: 14px; }
+  .topnav .nav > a, .topnav .dd-btn { padding-left: 9px !important; padding-right: 9px !important; }
+}
