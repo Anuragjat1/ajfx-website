@@ -338,40 +338,39 @@ const FIRMS = [
   {
     id: "nextlevelfunded",
     name: "Next Level Funded",
-    codeOff: 55,
+    codeOff: 60, // checked at their checkout with code AJFX: 1-Step Flex 50K $98 → $39.20, Instant Flex 10K $19.80 → $7.92
+    checked: "24 Dec 2026",
     deal: "Buy 1 Get 1 Free (2nd account after your 1st payout)",
     short: "NLF",
     logo: "https://www.google.com/s2/favicons?domain=nextlevelfunded.com&sz=128",
     link: "https://nextlevelfunded.com/?code=AJFX", // your affiliate link
     home: "https://www.nextlevelfunded.com",
     site: "https://nextlevelfunded.com/evaluations",
-    blurb: "1-Step, 2-Step and Instant (Flex, Pro, Crown) accounts up to $500K with up to 100% profit split.",
+    blurb: "1-Step, 2-Step and Instant (Flex, Crown) accounts up to $500K with up to 100% profit split.",
     challenges: [
-      { type: "1-Step", note: "One phase",
-        rules: [["Profit target","8%"],["Daily drawdown","3%"],["Max drawdown","7% static"],["Min days","4"],["Max risk","1.5% per trade"],["Consistency","30%"],["Profit split","Up to 100%"],["Fee refund","With 3rd reward"]],
-        sizes: [[50,99],[100,199],[200,399],[400,799],[500,999]] },
-      { type: "2-Step", note: "Two phases",
-        rules: [["Profit target","8% → 6%"],["Daily drawdown","5%"],["Max drawdown","12% static"],["Min days","5"],["Max risk","1.5% per trade"],["Consistency","30%"],["Profit split","Up to 100%"],["Fee refund","With 3rd reward"]],
-        sizes: [[50,99],[100,199],[200,399],[400,799],[500,999]] },
+      { type: "1-Step Flex", note: "One phase",
+        rules: [["Profit target","10%"],["Daily drawdown","2.5% trailing"],["Max drawdown","5% static"],["Min days","None"],["Max risk","1% per trade when funded"],["Consistency","None"],["Profit split","100%"],["Payouts","On-demand after 10 trades, capped by size"],["Fee refund","With 3rd reward"]],
+        sizes: [[50,98],[100,198],[200,398],[400,798],[500,998]] },
+      { type: "2-Step Flex", note: "Two phases",
+        rules: [["Profit target","6% → 6%"],["Daily drawdown","3% trailing"],["Max drawdown","6% static"],["Min days","None"],["Max risk","1% per trade when funded"],["Consistency","None"],["Profit split","100%"],["Payouts","On-demand after 10 trades, capped by size"],["Fee refund","With 3rd reward"]],
+        sizes: [[50,98],[100,198],[200,398],[400,798],[500,998]] },
       { type: "Instant Flex", note: "No evaluation · most popular",
         rules: [["Profit target","None"],["Daily drawdown","3% trailing"],["Max drawdown","4% static"],["Min trades","10"],["Max risk","1% per trade"],["Consistency","15%"],["Profit split","100%"],["Payouts","On-demand, daily cap by size"]],
         sizes: [[10,19.80],[50,98],[100,194],[200,374],[400,734],[500,894]] },
-      { type: "Instant Pro", note: "No evaluation",
-        rules: [["Profit target","None"],["Daily drawdown","3%"],["Max drawdown","6%"],["Min trades","7"],["Max risk","1.5% per trade"],["Consistency","15%"],["Profit split","Up to 100%"],["Payouts","On-demand"]],
-        sizes: [[5,59],[10,99],[25,239],[50,459],[100,739],[200,1199]] },
       { type: "Instant Crown", note: "No evaluation, no consistency rule",
-        rules: [["Profit target","None"],["Daily drawdown","2%"],["Max drawdown","4%"],["Min trades","10"],["Max risk","1.5% per trade"],["Consistency","None"],["Profit split","Up to 100%"],["Inactivity","21 days"]],
-        sizes: [[50,239],[100,395],[200,695],[400,1195],[500,1375]] },
+        rules: [["Profit target","None"],["Daily drawdown","2% trailing"],["Max drawdown","4% static"],["Min trades","10"],["Max risk","1% per trade"],["Consistency","None"],["Profit split","80% (100% with add-on)"],["Payouts","Every 14 days (on-demand with add-on)"],["Inactivity","21 days"]],
+        sizes: [[5,89],[10,199],[25,459],[50,849],[100,1399],[200,1999]] },
     ],
     faq: [
       ["Can I trade the news?", "Yes on all models, but profit above 0.5% made from trades during red-folder news is removed when you request a payout."],
       ["Can I hold trades over the weekend?", "Yes, weekend holding is allowed on all models."],
       ["Are EAs and copy trading allowed?", "EAs are allowed. Copy trading, signals and copying other traders are not allowed at any stage."],
       ["What strategies are banned?", "Excessive scalping or HFT, martingale stacking, too much risk, exploiting price errors, latency arbitrage, hedging and arbitrage between accounts."],
-      ["What is the two-minute rule?", "Trades must stay open at least 2 minutes and use a stop loss. First break: 50% of the split is removed. Second break: the account is closed."],
+      ["What is the two-minute rule?", "Trades on funded and Instant accounts must stay open at least 2 minutes. First break: 50% of the split is removed. Second break: the account is closed."],
+      ["Do these rules apply to older accounts?", "They apply to accounts bought after 12 December 2026. Some rules may differ on accounts bought before that, so ask Next Level Funded support about yours."],
       ["What about inactivity?", "21 days in a row with no trading closes the account, and that can't be undone."],
       ["Can I use a VPN?", "No. VPNs, VPS and proxies aren't allowed, and you must use the same identity for checkout, trading and payouts."],
-      ["Is the fee refunded?", "On 1-Step and 2-Step, the fee is refunded with your third successful payout."],
+      ["Is the fee refunded?", "On 1-Step Flex and 2-Step Flex, the fee is refunded with your third successful payout."],
     ],
   },
   /* ============================= EARN2TRADE ============================= */
@@ -412,7 +411,7 @@ const FIRMS = [
 /* ---------- general FAQ (about AJFX code + rewards) ---------- */
 const GENERAL_FAQ = [
   ["How do I use code AJFX?", "Click Buy Now on any firm, pick your challenge, and type AJFX in the discount or coupon box at checkout."],
-  ["How much do I save with AJFX?", "Funding Pips 23% off · Blue Guardian and Blue Guardian Futures 40% off · Funded Trader Markets 75% off challenges and 50% off Instant · FTM Perps 50% + 5% extra · Next Level Funded 55% off plus Buy 1 Get 1 Free · Earn2Trade 50% off (40% off Access) · Funded Next and Funded Next Futures: same as their current site offer."],
+  ["How much do I save with AJFX?", "Funding Pips 23% off · Blue Guardian and Blue Guardian Futures 40% off · Funded Trader Markets 75% off challenges and 50% off Instant · FTM Perps 50% + 5% extra · Next Level Funded 60% off plus Buy 1 Get 1 Free · Earn2Trade 50% off (40% off Access) · Funded Next and Funded Next Futures: same as their current site offer."],
   ["How do reward points work?", `You get 100 points for every $${DOLLARS_PER_POINT} you pay for a challenge bought with code AJFX (Funding Pips and Earn2Trade: 100 points for every $30). A $300 challenge earns 2,000 points, or 1,000 points at Funding Pips and Earn2Trade.`],
   ["How do I claim my points?", "After you buy, go to the Rewards page and submit your receipt or order confirmation with the amount you paid. Points are added once it's checked."],
   ["What can I spend points on?", "Cash them out from your dashboard: 1 point = ₹1 by UPI or bank transfer, or 100 points = $1 in USDT (BEP20). The minimum is 50 points by UPI and 1,000 points by bank transfer or USDT. Payouts are usually sent within 3 working days."],
@@ -433,7 +432,7 @@ function firmInfoHtml(f) {
   const faq = [[`What is the ${f.name} discount code?`, o ? `Use code ${CODE} at checkout. The current ${f.name} discount with ${CODE} is ${sameOff(f) ? "" : "up to "}${o}% off, and you earn ${rateText(f).replace("pts per", "reward points for every")} you pay.`
     : `Use code ${CODE} at checkout. You get the same offer as ${f.name}'s own website, and you also earn ${rateText(f).replace("pts per", "reward points for every")} you pay.`], ...f.faq];
   return `<h2>${f.name} code <em>${CODE}</em>: plans and rules</h2>
-    <p class="sub">${f.challenges.length} account types compared. Prices ${o ? `include the ${CODE} discount` : "are the firm's current prices"}, checked ${CHECKED}.</p>
+    <p class="sub">${f.challenges.length} account types compared. Prices ${o ? `include the ${CODE} discount` : "are the firm's current prices"}, checked ${f.checked || CHECKED}.</p>
     <div class="glass sumtable"><div class="srow shead"><span>Plan</span><span>From</span><span>Target</span><span>Max loss</span><span>Split</span></div>
       ${f.challenges.map(c => `<div class="srow"><span><b>${c.type}</b></span><span>${from(c)}</span><span>${get(c, "Profit target")}</span><span>${get(c, "Max loss", "Max drawdown")}</span><span>${get(c, "Profit split")}</span></div>`).join("")}</div>
     <h2>${f.name} <em>questions</em></h2>
@@ -485,7 +484,7 @@ const RATINGS = {
   blueguardianfutures: { pricing: [4, "40% off with AJFX plus a free 5th account; Reserve 50K is $89, one-time."], rules: [4, "Pick your own rules on Reserve and Zero (daily loss, consistency, drawdown type); soft-breach daily loss never fails the account."], split: [4.5, "90% on every plan."], payouts: [4, "Every 3 days on Elite, daily on Zero; $500 minimum and a 3% fee."], flex: [3, "No overnight holding, no fully automated bots, 10-day inactivity."] },
   fundednextfutures: { pricing: [4.5, "Flex 50K from $74.99 on the current sale, one-time fee, cheap resets."], rules: [3.5, "EOD trailing max loss that fails you on an open loss; flat by 3:10 PM CT."], split: [5, "95% on Flex, 90% on the rest."], payouts: [4, "Every 3 days on Rapid Pro, daily on Rapid Daily; up to 3.5% fee; accounts close after 5 rewards."], flex: [3, "No overnight, no HFT; copying your own accounts is fine."] },
   ftmperps: { pricing: [4.5, "50% sale + 5% extra with AJFX: $20K for about $123. Small sizes only (max $20K)."], rules: [3, "No consistency or minimum days, but a tight 3% static max loss on Infinity (5% on Plus)."], split: [4, "80%, rising to 85% on the 5th payout and 90% from the 6th."], payouts: [5, "Any day including weekends, from $50, no cap, doubled if late."], flex: [4.5, "24/7 markets, news, weekends, bots and hedging inside one account allowed. New program."] },
-  nextlevelfunded: { pricing: [4.5, "55% off with AJFX plus Buy 1 Get 1 Free; 1-Step 100K for about $90."], rules: [3, "1.5% max risk per trade, 2-minute rule, 30% consistency and news profit capped at 0.5%."], split: [5, "Up to 100%."], payouts: [4.5, "On-demand, paid within 12 hours or a $1,000 bonus; $15 fee."], flex: [3, "No copy trading or VPNs; 21-day inactivity closes the account."] },
+  nextlevelfunded: { pricing: [4.5, "60% off with AJFX plus Buy 1 Get 1 Free; 1-Step Flex 100K for about $79."], rules: [3, "1% max risk per trade, 2-minute rule and news profit capped at 0.5%. No consistency rule, except 15% on Instant Flex."], split: [5, "100% on Flex plans; Crown is 80%, or 100% with an add-on."], payouts: [4.5, "On-demand on Flex, paid within 12 hours or a $1,000 bonus; $15 fee. Each payout is capped ($500 on a 50K Flex)."], flex: [3, "No copy trading or VPNs; 21-day inactivity closes the account."] },
   earn2trade: { pricing: [3, "Career Path and Gauntlet Mini are monthly subscriptions; Access is one-time with 40% off."], rules: [3.5, "EOD trailing drawdown, daily loss and close by 3:50 PM CT, but consistency won't fail you."], split: [2.5, "Only 50% until $3K profit, then 80%; Access pays 90%."], payouts: [3.5, "Weekly, $100 minimum."], flex: [3.5, "News allowed, many platforms and free data; no overnight holding."] },
 };
 function ratingOf(f) {
