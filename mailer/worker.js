@@ -172,11 +172,11 @@ async function mySpins(env, uid) {
 }
 async function spinRoute(path, req, env) {
   if (!env.SPINS) throw new Error("spin storage missing");
+  const odds = path === "/spin" ? spinOdds(env) : null;   // checked first, long before the spin is locked
   const token = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
   const me = await verifyFirebaseToken(token);
   const body = await req.json().catch(() => ({}));
   if (path === "/spin/me" || path === "/spin") {
-    const odds = path === "/spin" ? spinOdds(env) : null;   // checked before the spin is locked
     const [earned, used] = await Promise.all([approvedAccounts(me.uid, token), mySpins(env, me.uid)]);
     if (path === "/spin/me") return { earned, spins: used, left: Math.max(0, earned - used.length) };
     if (used.length >= earned) throw Object.assign(new Error(earned ? "You've used all your spins. Buy another account with code AJFX to get one more." : "Buy a challenge with code AJFX and send your receipt to get a free spin."), { status: 409 });
