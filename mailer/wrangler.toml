@@ -1,5 +1,6 @@
 # AJFX mailer (Cloudflare Worker). Deploy with:  npx wrangler deploy
 # The Resend key is a secret:              npx wrangler secret put RESEND_API_KEY
+# The wheel settings are a secret too:     npx wrangler secret put SPIN_ODDS
 name = "ajfx-mailer"
 main = "worker.js"
 compatibility_date = "2026-12-01"

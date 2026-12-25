@@ -691,7 +691,7 @@ function giveawayPopup() {
   let st = {}; try { st = JSON.parse(localStorage.getItem(GW_POP_KEY) || "{}"); } catch {}
   if (st.entered === gwMonth() || (st.closed && Date.now() - st.closed < 3 * 864e5)) return;
   setTimeout(() => {
-    if (document.querySelector(".gwp")) return;
+    if (document.querySelector(".gwp, .modal:not([hidden])") || document.body.dataset.busy) return; // never over a prize or while the wheel turns
     const w = document.createElement("div"); w.className = "gwp"; w.setAttribute("role", "dialog"); w.setAttribute("aria-modal", "true"); w.setAttribute("aria-label", "Monthly giveaway");
     const mon = new Date().toLocaleString("en-US", { month: "long" });
     w.innerHTML = `<div class="gwp-card">

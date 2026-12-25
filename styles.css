@@ -1686,14 +1686,52 @@ html[data-theme] .chip, html[data-theme] .link-rules, html[data-theme] .pop-tag,
 .spin-copy .fine { max-width: 520px; text-align: left; }
 .spin-box { display: flex; flex-direction: column; align-items: center; gap: 18px; }
 .wheel-wrap { position: relative; width: min(500px, 88vw); aspect-ratio: 1; }
-.wheel-wrap canvas { width: 100%; height: 100%; display: block; border-radius: 50%; }
-.wheel-pin { position: absolute; top: -14px; left: 50%; transform: translateX(-50%); z-index: 2; width: 0; height: 0; border-left: 22px solid transparent; border-right: 22px solid transparent; border-top: 40px solid #ffd84d; filter: drop-shadow(0 4px 4px rgba(0,0,0,.4)); }
-.wheel-hub { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 21%; aspect-ratio: 1; border-radius: 50%; border: 6px solid #fff; background: #0f0c1c; color: #fff; font: 900 clamp(14px, 2.4vw, 20px)/1 Inter, system-ui, sans-serif; letter-spacing: 1px; cursor: pointer; }
+.wheel-hub { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 3; width: 21%; aspect-ratio: 1; border-radius: 50%; border: 0; cursor: pointer; color: #fff; font: 800 clamp(14px, 2.4vw, 20px)/1 "Mona Sans", Inter, system-ui, sans-serif; letter-spacing: 2px; transition: transform .15s; }
+.wheel-hub:active { transform: translate(-50%, -50%) scale(.96); }
+.wh, .wh > svg, .wh-metal { position: absolute; inset: 0; width: 100%; height: 100%; }
+.wh-dial { will-change: transform; }
+.wh-fix { pointer-events: none; }
+.wh-pin { position: absolute; z-index: 2; left: 50%; transform-origin: 50% 20%; }
+.wh-pin svg { display: block; width: 100%; height: auto; }
+.wl text { text-anchor: middle; font-family: "Mona Sans", Inter, system-ui, sans-serif; }
+.spin-fair { max-width: 420px; text-align: center; margin: -8px 0 0; }
+
+/* the menu is wider than a phone screen: stop it stretching this page, or the prize card gets cut off */
+@media (max-width: 900px) { [data-wheel] .topnav { overflow-x: clip; } }
+
+#winModal { z-index: 400; }
+[data-wheel] .wrap { overflow-x: clip; } /* the corners of the turning wheel would widen the page */
+/* wheel 1: black dial */
+[data-wheel="noir"] .wh-metal { border-radius: 50%; background: conic-gradient(from 20deg, #8c7647, #efe2bd 24deg, #a98f58 52deg, #6f5c35 90deg, #d9c48f 128deg, #f6ecd0 150deg, #9a8250 186deg, #6a5731 224deg, #cdb67f 262deg, #f1e5c3 290deg, #8c7647 330deg, #8c7647); box-shadow: 0 30px 60px -20px rgba(0,0,0,.8), inset 0 0 0 1px rgba(255,255,255,.35); }
+[data-wheel="noir"] .wh-metal::after { content: ""; position: absolute; inset: 1.6%; border-radius: 50%; border: 1px solid rgba(60,45,15,.55); }
+.n-well { fill: #0a0a0c; stroke: #3b301a; stroke-width: 3; }
+.n-tick { stroke: #d8c594; stroke-width: 2.2; } .n-tick.s { stroke-width: 1; opacity: .55; } .n-tick.l { stroke-width: 5; }
+.n-seg { fill: #111114; } .n-seg.offer { fill: #19191d; } .n-seg.boost { fill: #1d2a24; } .n-seg.acct { fill: #eadfc4; }
+.n-line { stroke: #b79d63; stroke-width: 1.6; }
+.n-hair { fill: none; stroke: #b79d63; stroke-width: 2; } .n-hair.b { stroke-width: 3; }
+.n-core { fill: #0c0c0f; } .n-rose ellipse { fill: none; stroke: #b79d63; stroke-width: .9; opacity: .5; }
+.n-pin { fill: #f2e6c6; } .n-pin.d { fill: #b89d62; }
+[data-wheel="noir"] .wh-pin { width: 7%; margin-left: -3.5%; top: -2.2%; filter: drop-shadow(0 4px 5px rgba(0,0,0,.6)); }
+[data-wheel="noir"] .wl text { fill: #ece2c8; }
+[data-wheel="noir"] .wl .wb { font-size: 72px; font-weight: 600; font-stretch: 78%; letter-spacing: -1px; } [data-wheel="noir"] .wl .wb.long { font-size: 52px; } [data-wheel="noir"] .wl .wb.mid { font-size: 66px; }
+[data-wheel="noir"] .wl .ws, [data-wheel="noir"] .wl .wt { font-size: 19px; font-weight: 600; letter-spacing: 3px; fill: #b8a26c; } [data-wheel="noir"] .wl .ws.mid { letter-spacing: 1px; font-size: 17px; } [data-wheel="noir"] .wl .ws.long { font-size: 14.5px; letter-spacing: 1px; }
+[data-wheel="noir"] .wl.acct text { fill: #17130a; } [data-wheel="noir"] .wl.acct .ws, [data-wheel="noir"] .wl.acct .wt { fill: #7b6328; }
+[data-wheel="noir"] .wl.boost text { fill: #cfe6d8; } [data-wheel="noir"] .wl.boost .ws, [data-wheel="noir"] .wl.boost .wt { fill: #8db7a0; }
+[data-wheel="noir"] .wheel-hub { background: #0c0c0f; color: #f2e6c6; box-shadow: 0 0 0 2px #b79d63, 0 0 0 7px #0c0c0f, 0 0 0 8px rgba(183,157,99,.6); font-weight: 600; letter-spacing: 4px; text-indent: 4px; }
+
+
 .spin-go { min-width: 240px; justify-content: center; }
 .spin-msg { color: var(--muted); font-size: 14px; text-align: center; min-height: 20px; margin: 0; }
 .win-in { max-width: 440px; text-align: center; padding: 34px 28px !important; display: flex; flex-direction: column; align-items: center; gap: 10px; }
-.win-big { font-size: 64px; line-height: 1; }
-.win-tag { font: 700 12px/1 var(--mono, monospace); letter-spacing: 3px; color: rgb(var(--ac-lite, 183 156 255)); }
+.tk { --tkb: #111114; --tkc: #ece2c8; --tkm: #b8a26c; --tkl: #b79d63; width: 100%; border-radius: 16px; background: var(--tkb); color: var(--tkc); border: 1px solid var(--tkl); overflow: hidden; margin-bottom: 8px; }
+.tk-main { display: grid; justify-items: center; gap: 6px; padding: 24px 18px 22px; }
+.tk-main em { font: italic 400 26px/1 "Serif", Georgia, serif; color: var(--tkm); }
+.tk-main strong { font: 700 clamp(52px, 15vw, 72px)/.95 "Mona Sans", Inter, sans-serif; font-stretch: 85%; letter-spacing: -2px; }
+.tk-main > span { font: 600 13px/1.3 "Mona Sans", Inter, sans-serif; color: var(--tkm); }
+.tk-logo .tile { width: 46px; height: 46px; border-radius: 12px; display: block; }
+.tk-stub { border-top: 2px dashed var(--tkl); padding: 13px; font: 600 14px/1.2 "Mona Sans", Inter, sans-serif; } .tk-stub b { font-size: 18px; }
+.tk.t-acct { --tkb: #eadfc4; --tkc: #17130a; --tkm: #7b6328; } .tk.t-boost .tk-stub { background: #1d2a24; color: #cfe6d8; }
+.spin-past .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 8px; background: #8d8aa0; } .spin-past .dot.t-acct { background: #eadfc4; } .spin-past .dot.t-pts { background: #b79d63; } .spin-past .dot.t-boost { background: #7fb79a; }
 .win-in h2 { font-size: 26px; margin: 0; text-align: center; } .win-in p { color: var(--muted); margin: 0 0 8px; text-align: center; }
 @media (max-width: 900px) { .spin-page { grid-template-columns: 1fr; padding-top: 20px; } .spin-box { order: -1; } }
 

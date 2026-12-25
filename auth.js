@@ -281,15 +281,17 @@ const AJ = (() => {
       async getReceipt(cid) { return S().rcpt[cid] || null; },
       async bioEvents() { return []; },
       async allLeads() { return S().leads || []; },
-      async spinCall(path, body) {   // local test only: same rules and odds as the server
+      async spinCall(path, body) {   // local test only: always a plain deal, unless a test picks another prize
         const s = S(); s.spins ||= {};
         const earned = s.claims.filter(c => c.uid === user.uid && c.status === "approved").length;
         const used = Object.values(s.spins).filter(x => x.uid === user.uid).sort((a, b) => a.n - b.n);
         if (path === "/spin/me") return { earned, spins: used, left: Math.max(0, earned - used.length) };
         if (path === "/spin") {
           if (used.length >= earned) throw new Error(earned ? "You've used all your spins. Buy another account with code AJFX to get one more." : "Buy a challenge with code AJFX and send your receipt to get a free spin.");
-          const n = used.length + 1, r = Math.random(), r2 = Math.random(), F = ["fundednext", "fundingpips", "ftm", "blueguardian", "nextlevelfunded", "earn2trade"];
-          const p = r < 1 / 5000 ? { kind: "acct5k", label: "FREE $5K account", points: 0 } : r2 < .98 ? { kind: "offer", firm: F[Math.floor(Math.random() * 6)], label: "Exclusive deal", points: 0 } : r2 < .998 ? { kind: "pts50", label: "+50 points", points: 50 } : { kind: "pts100", label: "+100 points", points: 100 };
+          const n = used.length + 1, F = ["fundednext", "fundingpips", "ftm", "blueguardian", "nextlevelfunded", "earn2trade"], one = l => l[Math.floor(Math.random() * l.length)];
+          const D = { offer: () => ({ kind: "offer", firm: one(F), label: "Exclusive deal", points: 0 }), boost: () => { const boost = 1 + Math.floor(Math.random() * 100); return { kind: "offer", firm: one(F), boost, label: `Exclusive deal + ${boost}% extra points`, points: 0 }; },
+            pts50: () => ({ kind: "pts50", label: "+50 points", points: 50 }), pts100: () => ({ kind: "pts100", label: "+100 points", points: 100 }), acct5k: () => ({ kind: "acct5k", label: "FREE $5K account", points: 0 }) };
+          const p = (D[localStorage.getItem("ajfx_demo_prize")] || D.offer)();
           const key = `spin:${user.uid}:${n}`;
           s.spins[key] = { key, n, uid: user.uid, email: user.email, name: user.name, ...p, at: Date.now(), credited: false }; save(s); return { spin: s.spins[key], earned, left: earned - n };
         }

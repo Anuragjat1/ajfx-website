@@ -19,6 +19,9 @@
   const edits = {};
   const draftOf = c => { const d = edits[c.id] || {}, amt = d.amt ?? String(+c.amount || 0), rp = d.pts ?? String(pts(+amt || 0, firmOfClaim(c))); return { amt, pts: rp, ref: d.ref ?? String(refPointsFor(rp)), force: !!d.force }; };
   const highNote = (c, usd) => { const p = amountTooHigh(firmOfClaim(c), c.challenge, usd); return p ? `${fmtUSD(usd)} looks too high, maybe rupees. ${c.challenge} is ${fmtUSD(p.code)} with code AJFX. Check the receipt and correct the amount.` : ""; };
+  /* Extra points won on the wheel (1-100%): used once, on the member's first receipt sent after that spin. */
+  const boostFor = c => (spinList || []).filter(x => x.boost && !x.credited && x.uid === c.uid && x.at < (c.created || 0)).sort((a, b) => a.at - b.at)[0] || null;
+  const boostPts = (p, x) => x && p > 0 ? Math.max(1, Math.round(p * x.boost / 100)) : 0;
   const overdrawn = r => { const b = balOf(r.uid); return b.earned - b.spent < 0; };
   const codeOwner = code => code ? U.find(u => refCodeOf(u.uid) === code) || U.find(u => (u.codes || []).includes(String(code).toUpperCase())) || null : null;
   /* Who gets the 10% for this receipt: typed code, else link opened in the last 15 days, else whoever invited them under the old rules. */
@@ -90,7 +93,7 @@
     const pc = C.filter(c => c.status === "pending"), pr = R.filter(r => r.status === "pending");
     let h = "";
     if (tab === "claims") {
-      h = pc.length ? newest(pc).map(c => { const cr = creditFor(c), ref = cr && cr.u, rp = rightPoints(c), dup = sameOrder(c), done = dup.find(x => x.status === "approved"), d = draftOf(c), high = highNote(c, +d.amt || 0); return `
+      h = pc.length ? newest(pc).map(c => { const cr = creditFor(c), ref = cr && cr.u, rp = rightPoints(c), dup = sameOrder(c), done = dup.find(x => x.status === "approved"), d = draftOf(c), high = highNote(c, +d.amt || 0), bo = boostFor(c); return `
         <div class="arow" data-id="${esc(c.id)}">
           <div class="who"><b class="mlink" data-uid="${esc(c.uid)}">${esc(c.name)}</b><small>${esc(c.email)}</small><small>${fmtDate(c.created)}</small></div>
           <div class="what"><b>${esc((firmOfClaim(c) || {}).name || c.firmName || c.firm)}</b><small>${esc(c.challenge)}</small><small>Order #${esc(String(c.order).replace(/^#+/, ""))} · member entered ${fmtUSD(c.amount)}</small>${c.instagram ? `<small>IG ${esc(c.instagram)}</small>` : ""}
@@ -102,8 +105,10 @@
             ${ref ? `<label title="10% of this member's points, for the member who referred them">Referrer<input type="number" min="0" step="1" class="pts-in ref-in" value="${esc(d.ref)}"></label>` : ""}
             ${done && !d.force ? `<button class="btn sm" disabled title="This order is already approved">Already approved</button>` : `<button class="btn sm ok-c">Approve</button>`}<button class="btn ghost sm no-c">Reject</button></div>
           ${done && !d.force ? `<div class="dup-note">Bought two accounts in one order, or is it a different order? <button type="button" class="linkbtn force-c">Unlock approval</button></div>` : ""}
+          ${bo ? `<div class="ref-note">Won <b>${bo.boost}% extra points</b> on the wheel · <span class="boost-calc">${boostPts(+d.pts, bo)}</span> pts more are added when you approve</div>` : ""}
           ${ref ? `<div class="ref-note">${cr.how} <b>${esc(ref.name)}</b> (${esc(ref.email)}) · they get 10% of the points (<span class="ref-calc">${esc(d.ref)}</span> pts) when you approve</div>` : ""}
         </div>`; }).join("") : `<div class="empty"><b>All caught up</b><span>No receipts waiting.</span></div>`;
+      if (spinErr && pc.length) h = `<small class="warn">⚠ Couldn't check who won extra points on the wheel (${esc(spinErr)}). Refresh before approving.</small>` + h;
     } else if (tab === "reds") {
       h = pr.length ? newest(pr).map(r => { const b = balOf(r.uid), over = overdrawn(r); return `
         <div class="arow" data-id="${esc(r.id)}">
@@ -155,8 +160,8 @@
           ${owe.length ? `<div class="lead-act" style="margin:4px 0 14px"><button class="btn sm" id="spinCreditAll" type="button">Add all ${owe.length} points prizes</button></div>` : ""}
           ${spinList.length ? `<div class="tbl"><div class="tr th spin-row"><span>Member</span><span>Prize</span><span>Spun on</span><span>Status</span><span></span></div>
           ${spinList.map(x => `<div class="tr spin-row${x.kind.startsWith("acct") ? " jp" : ""}"><span><b>${esc(x.name || "Member")}</b><small>${esc(x.email)}</small></span>
-            <span>${x.kind.startsWith("acct") ? "🏆 " : x.points ? "⭐ " : "🎁 "}${esc(x.kind === "offer" ? "Deal: " + ((FIRMS.find(f => f.id === x.firm) || {}).name || x.firm) : x.label)}</span><span>${fmtDate(x.at)}</span>
-            <span>${x.kind === "offer" ? `<small>Nothing to do</small>` : x.credited ? `<span class="chip st-approved">Done</span>` : `<span class="chip st-pending">${x.points ? "Add points" : "Give account"}</span>`}</span>
+            <span>${x.kind.startsWith("acct") ? "🏆 " : x.points ? "⭐ " : "🎁 "}${esc(x.kind === "offer" ? "Deal: " + (((FIRMS.find(f => f.id === x.firm) || {}).name || x.firm) + (x.boost ? ` + ${x.boost}% extra points` : "")) : x.label)}</span><span>${fmtDate(x.at)}</span>
+            <span>${x.boost ? (x.credited ? `<span class="chip st-approved">Used</span>` : `<small>Added with their next receipt</small>`) : x.kind === "offer" ? `<small>Nothing to do</small>` : x.credited ? `<span class="chip st-approved">Done</span>` : `<span class="chip st-pending">${x.points ? "Add points" : "Give account"}</span>`}</span>
             <span>${!x.credited && x.kind !== "offer" ? `<button class="btn ghost sm" data-spc="${esc(x.key)}" type="button">${x.points ? "Add " + x.points + " pts" : "Mark given"}</button>` : ""}</span></div>`).join("")}</div>`
           : `<div class="empty"><b>No spins yet</b><span>When members spin the wheel on the Spin & Win page, every result shows here.</span></div>`}`;
       }
@@ -341,7 +346,7 @@
   let leadList = null, leadErr = "", leadMonth = "", leadWin = null, spinList = null, spinErr = "";
   const monthName = m => new Date(m + "-01T12:00:00").toLocaleString("en-IN", { month: "long", year: "numeric" });
   async function loadLeads() { leadList = null; leadErr = ""; if (tab === "leads") paintBody(); try { leadList = await AJ.allLeads(); } catch (e) { leadList = []; leadErr = e.message; } if (tab === "leads") paintBody(); }
-  async function loadSpins() { spinList = null; spinErr = ""; if (tab === "spins") paintBody(); try { spinList = (await AJ.allSpins()).spins.sort((a, b) => b.at - a.at); } catch (e) { spinList = []; spinErr = e.message; } if (tab === "spins") paintBody(); }
+  async function loadSpins() { spinList = null; spinErr = ""; if (tab === "spins") paintBody(); try { spinList = (await AJ.allSpins()).spins.sort((a, b) => b.at - a.at); } catch (e) { spinList = []; spinErr = e.message; } if (tab === "spins" || tab === "claims") paintBody(); }
   async function creditSpin(x) {
     if (x.points) await AJ.adjust(x.uid, x.points, "Spin & Win prize");
     await AJ.creditSpin(x.key); x.credited = true;
@@ -468,6 +473,7 @@
     if (k === "amt") pi.value = d.pts;
     if (ri && k !== "ref") ri.value = d.ref;
     if (rc) rc.textContent = d.ref;
+    const bc = row.querySelector(".boost-calc"); if (bc) bc.textContent = boostPts(+d.pts, boostFor(c));
     note.hidden = !high; note.querySelector("span").textContent = high;
   });
   $("adBody").addEventListener("click", async e => {
@@ -502,7 +508,14 @@
       const ref = (creditFor(c) || {}).u, ri = row.querySelector(".ref-in");
       const rp = ri ? Math.max(0, Math.floor(+ri.value || 0)) : 0;
       const credit = ref && rp ? { uid: ref.uid, fromUid: c.uid, fromName: String(c.name || "").split(" ")[0].slice(0, 30), firm: c.firm, firmName: c.firmName || c.firm, challenge: c.challenge, amount, points: rp } : null;
-      return act(() => AJ.setClaim(id, { status: "approved", points: p, amount }, credit), e.target);
+      const bo = boostFor(c), extra = boostPts(p, bo);
+      return act(async () => {
+        await AJ.setClaim(id, { status: "approved", points: p, amount }, credit);
+        if (!extra) return;
+        // marked as used first, so it can never be added twice
+        try { await AJ.creditSpin(bo.key); bo.credited = true; await AJ.adjust(c.uid, extra, `Spin & Win: ${bo.boost}% extra points`); }
+        catch (err) { alert(`The receipt is approved, but the ${extra} extra points from the wheel weren't added (${err.message}). Add them from Members → Manage.`); }
+      }, e.target);
     }
     if (e.target.classList.contains("force-c")) { const c = C.find(x => x.id === id);
       if (!confirm(`Order #${String(c.order).replace(/^#+/, "")} was already approved.\n\nApproving it again adds another purchase, another giveaway entry and another spin. Only unlock it if this really is a second account.`)) return;
@@ -522,7 +535,7 @@
     $("adminUI").hidden = false;
     AJ.watchAll((c, r, u, f, j) => { C = c; R = r; U = u; F = f || []; J = j || []; if (tab !== "members" || !document.activeElement || document.activeElement.id !== "mSearch") paint(); else paintBody(); });
     AJ.watchGiveaways(g => { G = g; if (!(tab === "gives" && showNewGw)) paint(); });
-    loadPP(); loadSupport(); setInterval(() => { if (!document.hidden) loadSupport(); }, 20000);
+    loadPP(); loadSpins(); loadSupport(); setInterval(() => { if (!document.hidden) loadSupport(); }, 20000);
     if (location.hash === "#support") document.querySelector('.ad-tabs button[data-t="support"]').click();
     setInterval(() => { if (tab === "gives" && !showNewGw) paintBody(); }, 30000);
   });

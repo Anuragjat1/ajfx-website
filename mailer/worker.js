@@ -136,16 +136,27 @@ export default {
    1. Spin number n is locked in Firestore as spinLocks/{uid}_{n} with "must not exist yet",
       so the same spin can't be used twice, even if it is sent many times at once.
    2. Results are kept in KV (only this worker can write it), so nobody can fake a prize. */
-const JACKPOTS = [[1 / 60000, "acct100k", "FREE $100K account"], [1 / 30000, "acct50k", "FREE $50K account"], [1 / 20000, "acct10k", "FREE $10K account"], [1 / 5000, "acct5k", "FREE $5K account"]];
+const JACKPOTS = [["acct100k", "FREE $100K account"], ["acct50k", "FREE $50K account"], ["acct10k", "FREE $10K account"], ["acct5k", "FREE $5K account"]];
 const OFFER_FIRMS = ["fundednext", "fundingpips", "ftm", "blueguardian", "nextlevelfunded", "earn2trade"];
 const rand = () => crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296;
-function drawPrize() {
+/* The chances live in the private SPIN_ODDS setting (npx wrangler secret put SPIN_ODDS), not in this public file.
+   No valid setting = no spin, and the member keeps it. */
+function spinOdds(env) {
+  let o = null; try { o = JSON.parse(env.SPIN_ODDS); } catch (e) {}
+  const keys = [...JACKPOTS.map(j => j[0]), "pts50", "pts100", "extraSmall", "extraBig"];
+  if (!o || keys.some(k => typeof o[k] !== "number" || !(o[k] >= 0 && o[k] <= 1))) throw Object.assign(new Error("The wheel is being updated. Try again in a few minutes. Your spin is safe."), { status: 503 });
+  return o;
+}
+function drawPrize(o) {
   let r = rand(), acc = 0;
-  for (const [p, kind, label] of JACKPOTS) { acc += p; if (r < acc) return { kind, label, points: 0 }; }
-  const r2 = rand();
-  if (r2 < 0.98) return { kind: "offer", firm: OFFER_FIRMS[Math.floor(rand() * OFFER_FIRMS.length)], points: 0, label: "Exclusive deal" };
-  if (r2 < 0.998) return { kind: "pts50", points: 50, label: "+50 points" };
-  return { kind: "pts100", points: 100, label: "+100 points" };
+  for (const [kind, label] of JACKPOTS) { acc += o[kind]; if (r < acc) return { kind, label, points: 0 }; }
+  r = rand();
+  if (r < o.pts100) return { kind: "pts100", points: 100, label: "+100 points" };
+  if (r < o.pts100 + o.pts50) return { kind: "pts50", points: 50, label: "+50 points" };
+  // exclusive deal, sometimes with 1-100% extra points on the member's next purchase
+  r = rand();
+  const boost = r < o.extraBig ? 6 + Math.floor(rand() * 95) : r < o.extraBig + o.extraSmall ? 1 + Math.floor(rand() * 5) : 0;
+  return { kind: "offer", firm: OFFER_FIRMS[Math.floor(rand() * OFFER_FIRMS.length)], points: 0, label: boost ? `Exclusive deal + ${boost}% extra points` : "Exclusive deal", ...(boost ? { boost } : {}) };
 }
 async function approvedAccounts(uid, token) {
   const r = await fetch(`${FS}:runQuery`, { method: "POST", headers: { authorization: "Bearer " + token, "content-type": "application/json" },
@@ -165,6 +176,7 @@ async function spinRoute(path, req, env) {
   const me = await verifyFirebaseToken(token);
   const body = await req.json().catch(() => ({}));
   if (path === "/spin/me" || path === "/spin") {
+    const odds = path === "/spin" ? spinOdds(env) : null;   // checked before the spin is locked
     const [earned, used] = await Promise.all([approvedAccounts(me.uid, token), mySpins(env, me.uid)]);
     if (path === "/spin/me") return { earned, spins: used, left: Math.max(0, earned - used.length) };
     if (used.length >= earned) throw Object.assign(new Error(earned ? "You've used all your spins. Buy another account with code AJFX to get one more." : "Buy a challenge with code AJFX and send your receipt to get a free spin."), { status: 409 });
@@ -175,7 +187,7 @@ async function spinRoute(path, req, env) {
         updateTransforms: [{ fieldPath: "at", setToServerValue: "REQUEST_TIME" }], currentDocument: { exists: false } }] }) });
     if (!lock.ok) throw Object.assign(new Error("That spin was already used. Refresh the page."), { status: 409 });
     const u = await fsGet(`users/${me.uid}`, token) || {};
-    const spin = { key: `spin:${me.uid}:${n}`, n, uid: me.uid, email: me.email || u.email || "", name: u.name || "", ...drawPrize(), at: Date.now(), credited: false };
+    const spin = { key: `spin:${me.uid}:${n}`, n, uid: me.uid, email: me.email || u.email || "", name: u.name || "", ...drawPrize(odds), at: Date.now(), credited: false };
     await env.SPINS.put(spin.key, JSON.stringify(spin));
     if (spin.kind.startsWith("acct") && spin.email) {
       try { await resend(env, spin.email, `🎉 You won a ${spin.label} on the AJFX wheel!`, spinWon(spin)); } catch (e) {}
