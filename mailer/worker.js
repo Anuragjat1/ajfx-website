@@ -15,6 +15,8 @@
      RESEND_API_KEY
    ===================================================================== */
 
+import { countdownGif } from "./timer.js";
+
 const PROJECT = "ajfx-rewards";
 const FS = `https://firestore.googleapis.com/v1/projects/${PROJECT}/databases/(default)/documents`;
 const FROM = "AJFX Rewards <rewards@anuragjat.com>";
@@ -34,6 +36,11 @@ export default {
     if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
     const url = new URL(req.url);
     if (req.method === "GET" && url.pathname === "/") return reply(200, { ok: true, service: "ajfx-mailer" });
+    /* Countdown picture for offer emails: /timer/<end, unix seconds>.gif. Drawn when the email is opened, so it must never be cached. */
+    const tm = /^\/timer\/(\d{10})\.gif$/.exec(url.pathname);
+    if (tm && (req.method === "GET" || req.method === "HEAD")) {
+      return new Response(req.method === "HEAD" ? null : countdownGif(+tm[1] * 1000), { headers: { "content-type": "image/gif", "cache-control": "no-store, no-cache, must-revalidate, max-age=0", expires: "0", pragma: "no-cache" } });
+    }
     if (url.pathname.startsWith("/support/")) {
       if (req.method === "GET" && url.pathname.startsWith("/support/f/")) return supportFile(req, url, env);
       if (req.method !== "POST") return reply(404, { error: "not found" });

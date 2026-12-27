@@ -1340,6 +1340,7 @@ form.redeem { display: flex !important; flex-direction: column !important; text-
 .amt-warn { grid-column: 1 / -1; padding: 13px 16px; border-radius: 12px; background: rgba(255,184,107,.08); border: 1px solid rgba(255,184,107,.35); text-align: left; }
 .amt-warn[hidden] { display: none; } .amt-warn b { display: block; color: #ffc98f; font-size: 14px; line-height: 1.5; }
 .amt-warn label { display: flex; gap: 9px; align-items: center; margin-top: 10px; font-size: 13.5px; color: #fff; cursor: pointer; } .amt-warn input { width: 17px; height: 17px; flex: none; accent-color: rgb(var(--ac-lite)); }
+.arow .offer-note { display: flex; gap: 9px; align-items: center; cursor: pointer; }
 .arow .ref-note b { display: inline; color: #fff; }
 .accts-head > div:first-child, .accts-head .card-h { text-align: left !important; }
 .acc-filter.seg { gap: 4px; padding: 4px; border-radius: 12px; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.1); flex-wrap: nowrap; }

@@ -22,6 +22,11 @@
   /* Extra points won on the wheel (1-100%): used once, on the member's first receipt sent after that spin. */
   const boostFor = c => (spinList || []).filter(x => x.boost && !x.credited && x.uid === c.uid && x.at < (c.created || 0)).sort((a, b) => a.at - b.at)[0] || null;
   const boostPts = (p, x) => x && p > 0 ? Math.max(1, Math.round(p * x.boost / 100)) : 0;
+  /* Timed email offer: extra points on accounts of one firm bought before the timer ended. The receipt may come up to a week later. */
+  const OFFER = { firm: "nextlevelfunded", pct: 12, from: Date.parse("2026-12-27T21:47:00+05:30"), to: Date.parse("2026-12-28T10:10:00+05:30"), late: 7 * 864e5, why: "Next Level Funded offer: 12% extra points" };
+  const offerFor = c => c.firm === OFFER.firm && c.created >= OFFER.from && c.created <= OFFER.to + OFFER.late;
+  const offerOn = c => offerFor(c) && ((edits[c.id] || {}).offer ?? c.created <= OFFER.to);
+  const offerPts = (c, p) => offerOn(c) && p > 0 ? Math.round(p * OFFER.pct / 100) : 0;
   const overdrawn = r => { const b = balOf(r.uid); return b.earned - b.spent < 0; };
   const codeOwner = code => code ? U.find(u => refCodeOf(u.uid) === code) || U.find(u => (u.codes || []).includes(String(code).toUpperCase())) || null : null;
   /* Who gets the 10% for this receipt: typed code, else link opened in the last 15 days, else whoever invited them under the old rules. */
@@ -106,6 +111,7 @@
             ${done && !d.force ? `<button class="btn sm" disabled title="This order is already approved">Already approved</button>` : `<button class="btn sm ok-c">Approve</button>`}<button class="btn ghost sm no-c">Reject</button></div>
           ${done && !d.force ? `<div class="dup-note">Bought two accounts in one order, or is it a different order? <button type="button" class="linkbtn force-c">Unlock approval</button></div>` : ""}
           ${bo ? `<div class="ref-note">Won <b>${bo.boost}% extra points</b> on the wheel · <span class="boost-calc">${boostPts(+d.pts, bo)}</span> pts more are added when you approve</div>` : ""}
+          ${offerFor(c) ? `<label class="ref-note offer-note"><input type="checkbox" class="offer-in"${offerOn(c) ? " checked" : ""}> <span><b>${OFFER.pct}% offer</b> · bought before ${new Date(OFFER.to).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}? <span class="offer-calc">${offerPts(c, +d.pts)}</span> pts more are added when you approve</span></label>` : ""}
           ${ref ? `<div class="ref-note">${cr.how} <b>${esc(ref.name)}</b> (${esc(ref.email)}) · they get 10% of the points (<span class="ref-calc">${esc(d.ref)}</span> pts) when you approve</div>` : ""}
         </div>`; }).join("") : `<div class="empty"><b>All caught up</b><span>No receipts waiting.</span></div>`;
       if (spinErr && pc.length) h = `<small class="warn">⚠ Couldn't check who won extra points on the wheel (${esc(spinErr)}). Refresh before approving.</small>` + h;
@@ -474,7 +480,13 @@
     if (ri && k !== "ref") ri.value = d.ref;
     if (rc) rc.textContent = d.ref;
     const bc = row.querySelector(".boost-calc"); if (bc) bc.textContent = boostPts(+d.pts, boostFor(c));
+    const oc = row.querySelector(".offer-calc"); if (oc) oc.textContent = offerPts(c, +d.pts);
     note.hidden = !high; note.querySelector("span").textContent = high;
+  });
+  $("adBody").addEventListener("change", e => {
+    if (!e.target.classList.contains("offer-in")) return;
+    const row = e.target.closest(".arow"), c = C.find(x => x.id === row.dataset.id); if (!c) return;
+    (edits[c.id] ||= {}).offer = e.target.checked; row.querySelector(".offer-calc").textContent = offerPts(c, +draftOf(c).pts);
   });
   $("adBody").addEventListener("click", async e => {
     const ml = e.target.closest(".mlink"); if (ml) return openMember(ml.dataset.uid);
@@ -508,9 +520,11 @@
       const ref = (creditFor(c) || {}).u, ri = row.querySelector(".ref-in");
       const rp = ri ? Math.max(0, Math.floor(+ri.value || 0)) : 0;
       const credit = ref && rp ? { uid: ref.uid, fromUid: c.uid, fromName: String(c.name || "").split(" ")[0].slice(0, 30), firm: c.firm, firmName: c.firmName || c.firm, challenge: c.challenge, amount, points: rp } : null;
-      const bo = boostFor(c), extra = boostPts(p, bo);
+      const bo = boostFor(c), extra = boostPts(p, bo), offer = offerPts(c, p);
       return act(async () => {
         await AJ.setClaim(id, { status: "approved", points: p, amount }, credit);
+        if (offer) try { await AJ.adjust(c.uid, offer, OFFER.why); }
+        catch (err) { alert(`The receipt is approved, but the ${offer} extra points from the ${OFFER.pct}% offer weren't added (${err.message}). Add them from Members → Manage.`); }
         if (!extra) return;
         // marked as used first, so it can never be added twice
         try { await AJ.creditSpin(bo.key); bo.credited = true; await AJ.adjust(c.uid, extra, `Spin & Win: ${bo.boost}% extra points`); }
