@@ -183,6 +183,8 @@ const AJ = (() => {
       if (!statuses.includes(c.status) || c.created < g.start || c.created > g.end || (+c.amount || 0) < min) return;
       (map[c.uid] ||= { uid: c.uid, name: c.name, email: c.email, n: 0 }).n++;
     });
+    // entries the admin added by hand
+    if (statuses.includes("approved")) (g.extra || []).forEach(x => { (map[x.uid] ||= { uid: x.uid, name: x.name, email: "", n: 0 }).n += 1; });
     return Object.values(map);
   }
   function checkGiveaway(d) {

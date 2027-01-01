@@ -21,7 +21,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <!-- /seo -->
 <meta name="theme-color" content="#050507">
-<link rel="stylesheet" href="styles.css?v=95">
+<link rel="stylesheet" href="styles.css?v=96">
 <script id="themeBoot">(function(){var q=new URLSearchParams(location.search).get("theme"),t=q==="off"?"":(["emerald","violet","sunset"].indexOf(q)>-1?q:(localStorage.getItem("ajfx_theme_preview")||"violet"));if(t)document.documentElement.dataset.theme=t;})();</script>
 </head>
 <body class="tf acct-page dashboard-page">
@@ -266,12 +266,12 @@
 <footer class="tfoot" id="siteFooter"></footer>
 
 <div class="toast" id="toast">Code <b>AJFX</b> copied ✓</div>
-<script src="firebase-config.js?v=95"></script>
-<script src="auth.js?v=95"></script>
-<script src="support.js?v=95"></script>
-<script src="firms.js?v=95"></script>
-<script src="cert.js?v=95"></script>
-<script src="profile.js?v=95"></script>
+<script src="firebase-config.js?v=96"></script>
+<script src="auth.js?v=96"></script>
+<script src="support.js?v=96"></script>
+<script src="firms.js?v=96"></script>
+<script src="cert.js?v=96"></script>
+<script src="profile.js?v=96"></script>
 <script>
   buildNav(); buildFooter(); initFx();
   document.getElementById("demoNote").innerHTML = demoBanner();
@@ -399,7 +399,7 @@
       .sort((a, b) => ({ live: 0, upcoming: 1, closed: 2, ended: 3 }[AJ.gwState(a)] - { live: 0, upcoming: 1, closed: 2, ended: 3 }[AJ.gwState(b)]) || a.end - b.end);
     $("gwSec").hidden = !show.length;
     $("gwList").innerHTML = show.map(g => {
-      const st = AJ.gwState(g, now), mine = AJ.gwEntries(g, claims)[0], wait = AJ.gwEntries(g, claims, ["pending"])[0];
+      const st = AJ.gwState(g, now), mine = AJ.gwEntries(g, claims).find(e => e.uid === me.uid), wait = AJ.gwEntries(g, claims, ["pending"])[0];
       const won = (g.winners || []).some(w => w.uid === me.uid), n = mine ? mine.n : 0;
       return `<div class="gw-m gw-${st}${won ? " won" : ""}">
         <div class="gw-m-top"><span class="chip gw-${st}">${{ live: "Live now", upcoming: "Coming soon", closed: "Drawing soon", ended: "Winners drawn" }[st]}</span>

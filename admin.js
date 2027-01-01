@@ -418,17 +418,24 @@
       } catch (err) { msg.className = "formmsg err"; msg.textContent = err.message; btn.disabled = false; }
     };
   }
+  // full name and email for everyone in the draw, also for entries added by hand
+  const gwPeople = g => AJ.gwEntries(g, C).map(e => { const u = U.find(x => x.uid === e.uid); return u && !e.email ? { ...e, name: u.name || e.name, email: u.email } : e; });
+  function gwAdd(g) {
+    const has = new Set((g.extra || []).map(x => x.uid)), list = U.filter(u => !has.has(u.uid)).sort((a, b) => (a.name || "").localeCompare(b.name || ""));
+    return `<div class="gw-add"><div class="gw-add-row"><select class="gw-pick" aria-label="Member to add"><option value="">Add a member by hand…</option>${list.map(u => `<option value="${esc(u.uid)}">${esc(u.name || "Member")} · ${esc(u.email)}</option>`).join("")}</select><button class="btn ghost sm gw-addgo" type="button">Add entry</button></div>${
+      has.size ? `<div class="gw-top"><small>Added by hand:</small>${g.extra.map(x => `<span>${esc((U.find(u => u.uid === x.uid) || x).name)} <button class="linkbtn gw-unadd" type="button" data-uid="${esc(x.uid)}" aria-label="Remove this entry">✕</button></span>`).join("")}</div>` : ""}</div>`;
+  }
   function gwCard(g) {
-    const st = AJ.gwState(g), ent = AJ.gwEntries(g, C), pend = AJ.gwEntries(g, C, ["pending"]);
+    const st = AJ.gwState(g), ent = gwPeople(g), pend = AJ.gwEntries(g, C, ["pending"]);
     const total = ent.reduce((a, e) => a + e.n, 0), pendN = pend.reduce((a, e) => a + e.n, 0);
-    const top = [...ent].sort((a, b) => b.n - a.n).slice(0, 5);
+    const top = [...ent].sort((a, b) => b.n - a.n).slice(0, 12);
     return `<div class="gw-card gw-${st}" data-gid="${g.id}">
       <div class="gw-main">
         <div class="gw-title">${gwChip(st)}<h3>${esc(g.title)}</h3></div>
         <p class="gw-prize">🏆 ${esc(g.prize)}</p>
         ${g.details ? `<p class="fine">${esc(g.details)}</p>` : ""}
         <p class="gw-when">${dtl(g.start)} → ${dtl(g.end)} · ${g.winnersCount} winner${g.winnersCount > 1 ? "s" : ""}${g.minAmount ? ` · min purchase ${fmtUSD(g.minAmount)}` : ""}</p>
-        ${st === "ended" ? `<div class="gw-winners"><b>Winners</b>${g.winners.map((w, i) => `<span class="win">#${i + 1} ${esc((U.find(u => u.uid === w.uid) || {}).name || w.full || w.name)} <small>${w.entries} entr${w.entries > 1 ? "ies" : "y"}</small> <button class="linkbtn mlink" data-uid="${esc(w.uid)}">Give points</button></span>`).join("")}</div>` : ""}
+        ${st === "ended" ? `<div class="gw-winners"><b>Winners</b>${g.winners.map((w, i) => `<span class="win">#${i + 1} ${esc((U.find(u => u.uid === w.uid) || {}).name || w.full || w.name)} <small>${w.entries} entr${w.entries > 1 ? "ies" : "y"}</small> <button class="linkbtn mlink" data-uid="${esc(w.uid)}">Give points</button></span>`).join("")}</div>` : gwAdd(g)}
       </div>
       <div class="gw-side">
         <div class="gw-num"><strong>${total}</strong><span>entries · ${ent.length} people</span>${pendN ? `<small>+${pendN} waiting for receipt approval</small>` : ""}</div>
@@ -453,7 +460,7 @@
     return out;
   }
   async function draw(g) {
-    const ent = AJ.gwEntries(g, C), win = pickWinners(ent, g.winnersCount), names = ent.map(e => e.name);
+    const ent = gwPeople(g), win = pickWinners(ent, g.winnersCount), names = ent.map(e => e.name);
     $("drawModal").hidden = false;
     $("drawView").innerHTML = `<div class="draw"><span class="mono-pill">${esc(g.title)}</span><p class="gw-prize">🏆 ${esc(g.prize)}</p><div class="draw-reel" id="reel">…</div><div class="draw-list" id="drawList"></div><p class="fine" id="drawNote">Drawing from ${ent.reduce((a, e) => a + e.n, 0)} entries…</p></div>`;
     for (let k = 0; k < win.length; k++) {
@@ -493,6 +500,12 @@
     const gc = e.target.closest(".gw-card");
     if (gc) {
       const g = G.find(x => x.id === gc.dataset.gid); if (!g) return;
+      if (e.target.classList.contains("gw-addgo")) {
+        const u = U.find(x => x.uid === gc.querySelector(".gw-pick").value); if (!u) return;
+        e.target.disabled = true;
+        return AJ.setGiveaway(g.id, { extra: [...(g.extra || []), { uid: u.uid, name: AJ.shortName(u.name) }] }).catch(err => { alert(err.message); e.target.disabled = false; });
+      }
+      if (e.target.classList.contains("gw-unadd")) { const x = e.target.dataset.uid; return AJ.setGiveaway(g.id, { extra: (g.extra || []).filter(y => y.uid !== x) }).catch(err => alert(err.message)); }
       if (e.target.classList.contains("gw-draw")) { if (AJ.gwState(g) === "live" && !confirm("This giveaway is still running. Draw now and close it?")) return; return draw(g); }
       if (e.target.classList.contains("gw-redraw")) { if (!confirm("Draw new winners? The current winners will be replaced.")) return; return draw(g); }
       if (e.target.classList.contains("gw-end")) { if (!confirm("End the giveaway now? No new entries after this.")) return; return AJ.setGiveaway(g.id, { end: Date.now() }).catch(err => alert(err.message)); }
@@ -551,5 +564,5 @@
     AJ.watchGiveaways(g => { G = g; if (!(tab === "gives" && showNewGw)) paint(); });
     loadPP(); loadSpins(); loadSupport(); setInterval(() => { if (!document.hidden) loadSupport(); }, 20000);
     if (location.hash === "#support") document.querySelector('.ad-tabs button[data-t="support"]').click();
-    setInterval(() => { if (tab === "gives" && !showNewGw) paintBody(); }, 30000);
+    setInterval(() => { if (tab === "gives" && !showNewGw && !(document.activeElement && document.activeElement.classList.contains("gw-pick"))) paintBody(); }, 30000);
   });

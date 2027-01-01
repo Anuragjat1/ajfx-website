@@ -2013,3 +2013,7 @@ a.ds-user { color: inherit; text-decoration: none; } a.ds-user:hover b { text-de
 @media (max-width: 900px) { .pf-form { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 560px) { .dashboard-page .topnav .nav-r > .btn { display: none; } } /* it was off the right edge and made the page slide sideways */
 @media (max-width: 560px) { .pf-grid, .mb-det { grid-template-columns: minmax(0, 1fr); } .pf-det { padding: 20px !important; } }
+/* giveaway: add an entry by hand (admin) */
+.gw-add { display: grid; gap: 10px; margin-top: 16px; padding-top: 14px; border-top: 1px solid rgba(255,255,255,.1); }
+.gw-add-row { display: flex; flex-wrap: wrap; gap: 8px; } .gw-pick { flex: 1 1 220px; min-width: 0; padding: 9px 12px; border-radius: 11px; border: 1px solid rgba(255,255,255,.16); background: rgba(255,255,255,.05); color: #fff; font: inherit; font-size: 14px; } .gw-pick option { background: #0b0d12; }
+.gw-add .gw-top { align-items: center; } .gw-add .gw-top small { color: var(--muted); } .gw-unadd { text-decoration: none; margin-left: 4px; }
